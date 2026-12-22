@@ -502,13 +502,14 @@ internal sealed class Service
 
 	public void SetCalibration(Dictionary<string, BaseKey> learned)
 	{
-		Cfg.Save(Cfg.Calib, learned);
 		lock (stateLock)
 		{
 			engine.Base = learned;
 			currentKey = "\0";
 			UpdateEngineLocked(force: true);
 		}
+		// Last: the calibration works until LiteSynapse exits even when the file cannot be written.
+		Cfg.Save(Cfg.Calib, learned);
 	}
 
 	public void SetDefaults(string mouseName, string keyboardName)
@@ -568,7 +569,6 @@ internal sealed class Service
 		{
 			from = MoveExeLocked(rule, exe);
 		}
-		SaveGames(rule.Profile);
 		ForceRecheck();
 		return from;
 	}

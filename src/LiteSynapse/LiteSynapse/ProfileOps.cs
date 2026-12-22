@@ -40,6 +40,16 @@ internal static class ProfileOps
 
 	private static readonly char[] BadFileChars = "<>:\"/\\|?*".ToCharArray();
 
+	// Everything a row of the Linked games page shows, as one text to compare.
+	public static string GamesState(IEnumerable<GameRule> games, IEnumerable<KbProfile> keyboards)
+	{
+		return JsonSerializer.Serialize(new
+		{
+			keyboards = keyboards.Select(k => k.Name),
+			games = games.Select(g => new { g.Profile, g.KeyboardProfile, g.HasAntiCheat, g.Exes })
+		});
+	}
+
 	// ---- Names -------------------------------------------------------------------------------------------
 
 	// Trimmed name; throws when empty, too long or holding control characters.

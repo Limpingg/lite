@@ -28,6 +28,9 @@ internal class MainForm : Form
 
 	private readonly DarkCombo cbProfile;
 
+	// What the rows on the Linked games page show (GamesState).
+	private string gamesShown;
+
 	private readonly IconBtn btnMore;
 
 	private readonly PillTabs pills;
@@ -1037,8 +1040,9 @@ internal class MainForm : Form
 			if (kb.SelectedItem != null)
 			{
 				g.KeyboardProfile = ((string)kb.SelectedItem == "(none)") ? "" : (string)kb.SelectedItem;
-				app.SaveGames();
+				SaveGames();
 				app.ForceRecheck();
+				gamesShown = GamesState();
 			}
 		};
 		PillButton pick = Ui.Fit(new PillButton { Text = "PICK GAME" }, 24);
@@ -1064,8 +1068,9 @@ internal class MainForm : Form
 		antiCheat.CheckedChanged += () =>
 		{
 			app.Edit(() => g.HasAntiCheat = antiCheat.Checked);
-			app.SaveGames();
+			SaveGames();
 			app.ForceRecheck();
+			gamesShown = GamesState();
 		};
 		Label antiCheatText = Lbl(known ? "Anti-cheat game: macros are off" : "This game has anti-cheat", Theme.Dim, 9.5f);
 		row.Controls.AddRange(new Control[6] { kb, pick, edit, del, antiCheat, antiCheatText });
@@ -1111,7 +1116,7 @@ internal class MainForm : Form
 		List<Control> rows = GameRows().Where((Control r) => MatchesSearch((GameRule)r.Tag)).ToList();
 		int i = rows.FindIndex((Control r) => r.Tag == g);
 		app.Edit(() => app.Games.Remove(g));
-		app.SaveGames();
+		SaveGames();
 		if (i >= 0)
 		{
 			Control next = (i + 1 < rows.Count) ? rows[i + 1] : (i > 0) ? rows[i - 1] : null;
@@ -1119,6 +1124,7 @@ internal class MainForm : Form
 			gamesList.Controls.Remove(rows[i]);
 			rows[i].Dispose();
 		}
+		gamesShown = GamesState();
 		FilterGames();
 	}
 
@@ -1152,7 +1158,6 @@ internal class MainForm : Form
 		}
 		List<string> added = exes.Except(g.Exes, StringComparer.OrdinalIgnoreCase).ToList();
 		app.Edit(() => g.Exes = exes.Except(added).ToList());
-		app.SaveGames(g.Profile);
 		app.ForceRecheck();
 		LinkPrograms(g, added);
 	}
@@ -1169,6 +1174,7 @@ internal class MainForm : Form
 				moved.Add($"{exe} moved from {from} to {g.Profile}.");
 			}
 		}
+		SaveGames(g.Profile);
 		FillGames(g);
 		if (moved.Count > 0)
 		{
@@ -1191,7 +1197,7 @@ internal class MainForm : Form
 					Profile = name
 				};
 				app.Edit(() => app.Games.Add(item));
-				app.SaveGames();
+				SaveGames();
 				// A search that hides the new game would look like nothing was added.
 				txtSearch.Text = "";
 				FillGames(item);
@@ -1863,8 +1869,9 @@ internal class MainForm : Form
 		((Control)card).Location = new Point(20, 20);
 		((Control)card).Size = new Size(640, 360);
 		Card card2 = card;
-		lblMacroKeys.Location = new Point(40, 78);
-		card2.Controls.Add(lblMacroKeys);
+		Label pick = Lbl("Pick a macro for each arrow key.", Theme.Dim);
+		pick.Location = new Point(40, 78);
+		card2.Controls.Add(pick);
 		int y = 124;
 		(string, string)[] array = new (string, string)[4]
 		{
@@ -1913,6 +1920,13 @@ internal class MainForm : Form
 		}
 		card2.Height = y + 20;
 		pKbCustom.Controls.Add(card2);
+		Card where = new Card { Title = "Where macros run", Bounds = new Rectangle(680, 20, 460, 210) };
+		lblMacroKeys.Location = new Point(40, 78);
+		PillButton macros = Ui.Fit(new PillButton { Text = "MAKE OR EDIT MACROS" });
+		macros.Location = new Point(40, 146);
+		macros.Click += (object _, EventArgs _) => Goto(1, 0);
+		where.Controls.AddRange(new Control[2] { lblMacroKeys, macros });
+		pKbCustom.Controls.Add(where);
 		Scrolls(pKbCustom);
 		BuildLighting(pKbLight, kbBrightOn, kbBright, "The BlackWidow Lite has a single-color backlight: brightness is the only lighting control.");
 		kbBright.Committed += () =>
@@ -2168,15 +2182,12 @@ internal class MainForm : Form
 	// changedMouse: the mouse profile that was edited, for the service to put on the mouse again.
 	private void SaveProfiles(string changedMouse = null)
 	{
-		try
-		{
-			app.SaveProfiles(changedMouse);
-		}
-		catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-		{
-			Cfg.Log("profiles not saved: " + ex.Message);
-			MessageBox.Show((IWin32Window)(object)this, "Your change is in use, but could not be saved to disk: " + ex.Message, "LiteSynapse");
-		}
+		Ui.TrySave(this, "profiles", () => app.SaveProfiles(changedMouse));
+	}
+
+	private void SaveGames(string changedProfile = null)
+	{
+		Ui.TrySave(this, "games", () => app.SaveGames(changedProfile));
 	}
 
 	private void SelectProfile(string name)
@@ -2549,7 +2560,7 @@ internal class MainForm : Form
 			app.SetDefaults(null, n);
 		}
 		SaveProfiles();
-		app.SaveGames();
+		SaveGames();
 		LoadAll();
 	}
 
@@ -2670,7 +2681,7 @@ internal class MainForm : Form
 				}
 			}
 			SaveProfiles();
-			app.SaveGames();
+			SaveGames();
 			app.ForceRecheck();
 			LoadAll();
 		}
@@ -2770,7 +2781,7 @@ internal class MainForm : Form
 			((Control)lblCalibWarn).Text = LiveLine();
 			ShowStatus();
 			ShowAutoOff();
-			lblMacroKeys.Text = (app.MacrosEverywhere ? "Works everywhere." : "Works while a linked game is in front.") + " Never in CS2 and other anti-cheat games.";
+			lblMacroKeys.Text = (app.MacrosEverywhere ? "Everywhere." : "While a linked game is in front.") + "\nNever in CS2 and other anti-cheat games.";
 			if (mp != null)
 			{
 				dpi.Value = mp.Dpi;
@@ -2861,27 +2872,34 @@ internal class MainForm : Form
 		}
 	}
 
+	private string GamesState()
+	{
+		return ProfileOps.GamesState(app.Games, app.Store.Keyboard);
+	}
+
 	// focus: the game whose row gets the focus, which also scrolls it into view.
 	private void FillGames(GameRule focus = null)
 	{
 		gamesList.SuspendLayout();
-		foreach (Control c in GameRows().ToList())
+		string state = GamesState();
+		// Rows that already show this stay: building them is slow, and loses the place in the list. RELOAD CONFIG makes
+		// new rules with the same contents, and rows of the old ones would edit nothing.
+		if (state != gamesShown || !GameRows().Select((Control r) => r.Tag).SequenceEqual(app.Games))
 		{
-			gamesList.Controls.Remove(c);
-			c.Dispose();
-		}
-		Control focusRow = null;
-		foreach (GameRule g in app.Games)
-		{
-			Control row = GameRow(g);
-			gamesList.Controls.Add(row);
-			if (g == focus)
+			foreach (Control c in GameRows().ToList())
 			{
-				focusRow = row;
+				gamesList.Controls.Remove(c);
+				c.Dispose();
 			}
+			foreach (GameRule g in app.Games)
+			{
+				gamesList.Controls.Add(GameRow(g));
+			}
+			gamesShown = state;
 		}
 		FilterGames();
 		gamesList.ResumeLayout();
+		Control focusRow = (focus == null) ? null : GameRows().FirstOrDefault((Control r) => r.Tag == focus);
 		if (focusRow != null)
 		{
 			focusRow.Controls.OfType<PillButton>().First().Focus();

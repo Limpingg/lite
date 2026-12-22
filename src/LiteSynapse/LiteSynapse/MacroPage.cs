@@ -52,9 +52,9 @@ internal sealed class MacroPage : Panel
 		base.Padding = new Padding(24);
 
 		Card left = new Card { Title = "Macros" };
-		((Control)left).Dock = (DockStyle)4; // Left
+		((Control)left).Dock = DockStyle.Left;
 		((Control)left).Width = 320;
-		((Control)left).Padding = new Padding(20, 70, 20, 20);
+		((Control)left).Padding = new Padding(40, 70, 28, 20);
 
 		StyleList(lstMacros, nameList: true);
 		lstMacros.SelectedIndexChanged += (object _, EventArgs _) => { if (!loading) { SelectFromList(); } };
@@ -72,7 +72,7 @@ internal sealed class MacroPage : Panel
 
 		Card right = new Card { Title = "Steps" };
 		((Control)right).Dock = (DockStyle)5; // Fill
-		((Control)right).Padding = new Padding(24, 70, 24, 20);
+		((Control)right).Padding = new Padding(40, 70, 40, 20);
 
 		((Control)lblName).SetBounds(0, 0, 10, 10);
 		lblName.AutoSize = true;
@@ -123,11 +123,13 @@ internal sealed class MacroPage : Panel
 		stepButtons.Add(Add(stepBtns, "ADD MOUSE", AddMouse));
 		stepButtons.Add(Add(stepBtns, "ADD DELAY", AddDelay));
 		stepButtons.Add(Add(stepBtns, "ADD TEXT", AddText));
+		stepBtns.SetFlowBreak(stepButtons[stepButtons.Count - 1], true);
 		stepButtons.Add(Add(stepBtns, "MOVE UP", () => MoveStep(-1)));
 		stepButtons.Add(Add(stepBtns, "MOVE DOWN", () => MoveStep(1)));
 		stepButtons.Add(Add(stepBtns, "EDIT", ToggleStep));
 		stepButtons.Add(Add(stepBtns, "REMOVE", RemoveStep));
 		btnSave = Add(stepBtns, "SAVE", Save, primary: true);
+		btnSave.Margin = new Padding(20, 0, 8, 8);
 		btnRevert = Add(stepBtns, "REVERT", Revert);
 
 		((Control)right).Controls.Add((Control)(object)lstSteps);
@@ -137,8 +139,10 @@ internal sealed class MacroPage : Panel
 		((Control)right).Controls.Add((Control)(object)lblName);
 
 		base.Controls.Add((Control)(object)right);
-		base.Controls.Add((Control)new Panel { Dock = (DockStyle)4, Width = 20, BackColor = Theme.Bg });
+		base.Controls.Add((Control)new Panel { Dock = DockStyle.Left, Width = 16, BackColor = Theme.Bg });
 		base.Controls.Add((Control)(object)left);
+		left.TabIndex = 0;
+		right.TabIndex = 1;
 
 		DarkScroll.Apply((Control)(object)lstMacros);
 		DarkScroll.Apply((Control)(object)lstSteps);
@@ -230,8 +234,10 @@ internal sealed class MacroPage : Panel
 				lblBinds.Text = VacNote;
 				foreach (PillButton b in stepButtons)
 				{
-					((Control)b).Enabled = ((Control)b).Text == "RECORD" ? false : ((Control)b).Text == "SAVE" || ((Control)b).Text == "REVERT" ? false : false;
+					((Control)b).Enabled = false;
 				}
+				btnSave.Enabled = false;
+				btnRevert.Enabled = false;
 				return;
 			}
 			lblName.Text = editing.Name + (dirty ? "  *" : "");
@@ -244,6 +250,11 @@ internal sealed class MacroPage : Panel
 			foreach (PillButton b in stepButtons)
 			{
 				((Control)b).Enabled = true;
+			}
+			if (!dirty && (btnSave.Focused || btnRevert.Focused))
+			{
+				// A button that goes grey hands the focus to the tabs at the top.
+				lstSteps.Focus();
 			}
 			((Control)btnSave).Enabled = dirty;
 			((Control)btnRevert).Enabled = dirty;
@@ -693,7 +704,10 @@ internal sealed class MacroPage : Panel
 				stored.Steps = MacroEdit.Copy(editing).Steps;
 			}
 		});
-		Persist();
+		if (!Persist())
+		{
+			return;
+		}
 		dirty = false;
 		ShowEditing();
 		lblInfo.Text = "Saved. The macro is live now.";
@@ -720,10 +734,12 @@ internal sealed class MacroPage : Panel
 	}
 
 	// Writes data/profiles.json and re-pushes the macros to the input engine, so a saved change runs at once.
-	private void Persist()
+	// False when the file could not be written; the user has been told and the change still runs.
+	private bool Persist()
 	{
-		Cfg.Save(Cfg.Profiles, app.Store);
+		bool saved = Ui.TrySave(owner, "macros", () => Cfg.Save(Cfg.Profiles, app.Store));
 		app.ApplyNames(app.ActiveMouse, app.ActiveKeyboard, app.InGame);
+		return saved;
 	}
 
 	private bool ConfirmDiscard()

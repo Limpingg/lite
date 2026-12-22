@@ -23,13 +23,14 @@ internal class PillButton : PressControl
 		g.Clear(Behind);
 		using GraphicsPath path = Theme.Round(new RectangleF(1f, 1f, base.Width - 3, base.Height - 3), (float)(base.Height - 3) / 2f);
 		// A filled surface with a hairline edge rather than an empty outline: reads as a button at a glance.
-		// Primary and hover light the edge in the accent.
+		// The main button is filled with the accent; a bright green edge is only ever the keyboard focus.
 		bool hot = hover && base.Enabled;
-		using (SolidBrush b = new SolidBrush(hot ? Theme.Hover : Theme.Raised))
+		bool main = Primary && base.Enabled;
+		using (SolidBrush b = new SolidBrush(main ? (hot ? Theme.GreenDim : Theme.GreenDark) : hot ? Theme.Hover : Theme.Raised))
 		{
 			g.FillPath(b, path);
 		}
-		using (Pen pen = new Pen((Primary || hot) ? Theme.Green : Theme.Edge, 1f))
+		using (Pen pen = new Pen(main ? Theme.GreenDim : hot ? Theme.Line : Theme.Edge, 1f))
 		{
 			g.DrawPath(pen, path);
 		}

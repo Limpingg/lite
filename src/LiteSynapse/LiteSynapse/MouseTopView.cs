@@ -259,7 +259,7 @@ internal class MouseTopView : MouseView
 						Color col;
 						if (c.Id == "LeftClick")
 						{
-							col = Theme.GreenDim;
+							col = Theme.Dim;
 						}
 						else
 						{
