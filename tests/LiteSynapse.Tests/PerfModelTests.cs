@@ -40,6 +40,76 @@ public class PerfModelTests
 	}
 
 	[Theory]
+	// The user's choice: only the side that costs something is neutral.
+	[InlineData("on", Tweaks.Caution, PerfModel.Choice, PerfModel.Choice)]
+	[InlineData("part", Tweaks.Caution, PerfModel.Choice, PerfModel.Choice)]
+	[InlineData("off", Tweaks.Caution, PerfModel.Choice, PerfModel.Helping)]
+	// Either is fine: both sides are.
+	[InlineData("on", Tweaks.Safe, PerfModel.Either, PerfModel.Either)]
+	[InlineData("off", Tweaks.Safe, PerfModel.Either, PerfModel.Either)]
+	// A security feature that is on stays a safe default, and what cannot be read stays unknown.
+	[InlineData("on", Tweaks.Risky, PerfModel.Either, PerfModel.SafeDefault)]
+	[InlineData("other", Tweaks.Safe, PerfModel.Either, PerfModel.Unknown)]
+	[InlineData("unknown", Tweaks.Caution, PerfModel.Choice, PerfModel.Unknown)]
+	public void ANeutralRowIsNotCalledHurting(string state, string risk, string neutral, string verdict)
+	{
+		Assert.Equal(verdict, PerfModel.Verdict(state, helpsWhenOn: false, risk, neutral));
+	}
+
+	[Theory]
+	[InlineData(false, true, Tweaks.Caution, PerfModel.Choice)]
+	[InlineData(false, true, Tweaks.Safe, "")]
+	[InlineData(false, true, Tweaks.Risky, "")]
+	// It cannot be switched here, so there is no choice to make: it counts as hurting.
+	[InlineData(false, false, Tweaks.Caution, "")]
+	[InlineData(true, true, Tweaks.Caution, PerfModel.Either)]
+	[InlineData(true, false, Tweaks.Safe, PerfModel.Either)]
+	public void WhichRowsAreNeutral(bool either, bool can, string risk, string neutral)
+	{
+		Assert.Equal(neutral, PerfModel.NeutralFor(either, can, risk));
+	}
+
+	[Theory]
+	[InlineData("manual", false, false, false, false, true)]
+	[InlineData("manual", true, false, false, false, false)]
+	[InlineData("auto", false, false, false, false, false)]
+	[InlineData("disabled", false, false, false, false, false)]
+	// Windows would not say what is running.
+	[InlineData("manual", null, false, false, false, false)]
+	// One that should stay on is judged as usual.
+	[InlineData("manual", false, true, false, false, false)]
+	// A per-user template: only its instances say whether it runs.
+	[InlineData("manual", false, false, true, false, false)]
+	[InlineData("manual", false, false, true, true, true)]
+	public void AServiceThatOnlyStartsWhenAskedIsIdle(string state, bool? running, bool keepOn, bool perUser, bool hasInstance, bool idle)
+	{
+		Assert.Equal(idle, PerfModel.IsIdle(state, running, keepOn, perUser, hasInstance));
+	}
+
+	[Fact]
+	public void TheCountsKeepChoicesApart()
+	{
+		Assert.Equal("12 hurting  ·  7 your choice  ·  5 helping", PerfModel.Counts(12, 7, 5));
+		Assert.Equal("5 helping", PerfModel.Counts(0, 0, 5));
+		Assert.Equal("", PerfModel.Counts(0, 0, 0));
+	}
+
+	[Fact]
+	public void EveryVerdictSaysWhatAFlipToItDoes()
+	{
+		string[] verdicts = { PerfModel.Helping, PerfModel.Hurting, PerfModel.Choice, PerfModel.Either, PerfModel.SafeDefault };
+		Assert.Equal(verdicts.Length, verdicts.Select(PerfModel.Effect).Distinct().Count());
+	}
+
+	[Fact]
+	public void AOneWaySwitchIsNeverOfferedTheOtherSide()
+	{
+		bool? want = PerfModel.NextWant(current: null, want: null, helpsWhenOn: false, oneWay: true);
+		Assert.Equal(false, want);
+		Assert.Null(PerfModel.NextWant(null, want, false, oneWay: true));
+	}
+
+	[Theory]
 	[InlineData("disabled", "off")]
 	[InlineData("absent", "off")]
 	[InlineData("manual", "on")]
@@ -117,6 +187,8 @@ public class PerfModelTests
 		Assert.Equal("HELPING", PerfModel.VerdictLabel(PerfModel.Helping));
 		Assert.Equal("HURTING", PerfModel.VerdictLabel(PerfModel.Hurting));
 		Assert.Equal("SAFE DEFAULT", PerfModel.VerdictLabel(PerfModel.SafeDefault));
+		Assert.Equal("YOUR CHOICE", PerfModel.VerdictLabel(PerfModel.Choice));
+		Assert.Equal("EITHER IS FINE", PerfModel.VerdictLabel(PerfModel.Either));
 		Assert.Equal("CAN'T TELL", PerfModel.VerdictLabel(PerfModel.Unknown));
 	}
 

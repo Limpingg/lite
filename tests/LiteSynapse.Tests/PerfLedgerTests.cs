@@ -75,11 +75,20 @@ public class PerfLedgerTests
 			PerfLedger empty = PerfLedger.Load(file);
 			Assert.Null(empty.Get("nagle"));
 			empty.Set("nagle", true, Boot);
+			empty.Set("telemetry", true, Boot, new Dictionary<string, string> { ["AllowTelemetry"] = "1", ["Enabled"] = null });
 			empty.Set("DEP", false, Boot.AddHours(1));
 			empty.Save();
 			PerfLedger back = PerfLedger.Load(file);
 			Assert.True(back.Get("nagle").On);
 			Assert.Equal(Boot, back.Get("nagle").At);
+			Assert.Null(back.Get("nagle").Before);
+			Assert.Equal("1", back.Get("telemetry").Before["AllowTelemetry"]);
+			Assert.Null(back.Get("telemetry").Before["Enabled"]);
+			back.Remove("nagle");
+			Assert.Null(back.Get("nagle"));
+			// A file from before "Before" existed.
+			File.WriteAllText(file, "{\"nagle\":{\"On\":true,\"At\":\"2026-10-10T08:00:00Z\"}}");
+			Assert.True(PerfLedger.Load(file).Get("nagle").On);
 			// Ids are matched without regard to case.
 			Assert.False(back.Get("dep").On);
 			File.WriteAllText(file, "{ not json");
@@ -95,6 +104,69 @@ public class PerfLedgerTests
 			{
 			}
 		}
+	}
+
+	private static Dictionary<string, string> CaptureOf(string id, Func<Tweaks.Reg, object> value)
+	{
+		return Tweaks.Capture(Tweaks.Find(id), (Tweaks.Reg r) => (true, value(r)));
+	}
+
+	private static string Undo(string id, Dictionary<string, string> was)
+	{
+		return Tweaks.Script(new[] { (id, false) }, Tweaks.UserScope, before: (string _) => was)
+			+ Tweaks.Script(new[] { (id, false) }, Tweaks.MachineScope, before: (string _) => was);
+	}
+
+	[Fact]
+	public void AnUndoPutsBackWhatThePcHad()
+	{
+		// Network throttling at a value of the user's own, where Windows' default is 10.
+		Dictionary<string, string> was = CaptureOf("netthrottle", (Tweaks.Reg r) => 70);
+		Assert.Contains("-Name 'NetworkThrottlingIndex' -PropertyType DWord -Value 70 ", Undo("netthrottle", was));
+		Assert.Contains("-Value 10 ", Undo("netthrottle", null));
+		// Not there before: removed again, not written with the default.
+		was = CaptureOf("bgapps", (Tweaks.Reg r) => null);
+		Assert.Contains("Remove-ItemProperty", Undo("bgapps", was));
+		Assert.DoesNotContain("New-ItemProperty", Undo("bgapps", was));
+		// Turning it on never uses the record.
+		Assert.Equal(Tweaks.Script(new[] { ("netthrottle", true) }),
+			Tweaks.Script(new[] { ("netthrottle", true) }, before: (string _) => new Dictionary<string, string> { ["NetworkThrottlingIndex"] = "70" }));
+	}
+
+	[Fact]
+	public void OnlyWhatCanBeGoneBackToIsRecorded()
+	{
+		// Already applied, by the user or another tool: there is nothing of LiteSynapse's to undo.
+		Assert.Null(CaptureOf("bgapps", (Tweaks.Reg r) => 1));
+		// Off always means the safe default for a security feature; one-way values and key lists are left alone.
+		Assert.Null(CaptureOf("uac", (Tweaks.Reg r) => 1));
+		Assert.Null(CaptureOf("pointerspeed", (Tweaks.Reg r) => "6"));
+		Assert.Null(CaptureOf("windowed", (Tweaks.Reg r) => "SwapEffectUpgradeEnable=0;"));
+		// The outline dragging an older version set is repaired, not kept.
+		Assert.False(CaptureOf("visualfx", (Tweaks.Reg r) => "0").ContainsKey("DragFullWindows"));
+		// A value Windows would not let us read is not recorded as missing.
+		Assert.Null(Tweaks.Capture(Tweaks.Find("bgapps"), (Tweaks.Reg r) => (false, null)));
+	}
+
+	[Theory]
+	// Not a number, too large for the value, or one that would leave the setting applied: the catalog's 10.
+	[InlineData("1; Remove-Item C:\\ -Recurse")]
+	[InlineData("99999999999")]
+	[InlineData("0xFFFFFFFF")]
+	[InlineData("")]
+	public void AnEditedRecordCannotSteerTheScript(string recorded)
+	{
+		string script = Undo("netthrottle", new Dictionary<string, string> { ["NetworkThrottlingIndex"] = recorded, ["Evil"] = "1" });
+		Assert.Equal(Undo("netthrottle", null), script);
+	}
+
+	[Fact]
+	public void ARestoredTextIsQuotedAndASecurityFeatureIgnoresTheRecord()
+	{
+		string script = Undo("visualfx", new Dictionary<string, string> { ["MenuShowDelay"] = "1'; calc; '" });
+		Assert.Contains("-Value '1\u0027\u0027; calc; \u0027\u0027'", script);
+		Assert.Contains("-Value '400'", Undo("visualfx", new Dictionary<string, string> { ["MenuShowDelay"] = "1\ncalc" }));
+		Assert.Equal(Undo("uac", null), Undo("uac", new Dictionary<string, string> { ["EnableLUA"] = "0" }));
 	}
 
 	[Fact]

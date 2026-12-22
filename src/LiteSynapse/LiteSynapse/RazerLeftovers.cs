@@ -453,7 +453,7 @@ public class RazerLeftovers
 		return p;
 	}
 
-	// Which of these services are running right now.
+	// Which of these services are running right now; null when Windows would not say.
 	internal static HashSet<string> RunningServices(IEnumerable<string> names)
 	{
 		try
@@ -462,7 +462,7 @@ public class RazerLeftovers
 		}
 		catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException)
 		{
-			return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			return null;
 		}
 	}
 
@@ -1444,15 +1444,15 @@ public class RazerLeftovers
 			return k != null;
 		}
 
-		// dwCurrentState of a service (1 stopped ... 4 running), 0 when it cannot be read.
-		// Which of these services are running now (SERVICE_RUNNING), one service-manager connection for all.
+		// Which of these services are running now (SERVICE_RUNNING), one service-manager connection for all; null
+		// when there is no connection.
 		public static HashSet<string> Running(IEnumerable<string> names)
 		{
 			HashSet<string> running = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 			nint scm = OpenSCManager(null, null, SC_MANAGER_CONNECT);
 			if (scm == IntPtr.Zero)
 			{
-				return running;
+				return null;
 			}
 			try
 			{
@@ -1471,6 +1471,7 @@ public class RazerLeftovers
 			return running;
 		}
 
+		// dwCurrentState of a service (1 stopped ... 4 running), 0 when it cannot be read.
 		private static int RunState(nint scm, string name)
 		{
 			if (scm == IntPtr.Zero)

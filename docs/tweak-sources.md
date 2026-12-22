@@ -44,8 +44,8 @@ wrong twice over: it took the choice away, and on several of them the guide's va
 Three entries are still presented with the Windows value as the recommended one, with the reason on the row:
 
 - **Mouse and keyboard buffer size** (`MouseDataQueueSize` / `KeyboardDataQueueSize`). The guides use 16;
-  Windows uses 100. The row offers 16 and says what the risk is - below 16 Windows starts dropping input, and
-  the Event Log reports a ring-buffer overflow when it happens. Both values are one click apart.
+  Windows uses 100. A smaller buffer has no measured benefit and one that is too small loses input, so the rows only
+  warn about a value under 16 and put 100 back.
 - **Windows Font Cache** and **Windows Event Log** appear on the services list, as the guides have them, but
   their rows say plainly that turning them off makes text slower and removes the log that would tell you a
   buffer is too small. They are offered; they are not recommended.
@@ -57,7 +57,7 @@ Three entries are still presented with the Windows value as the recommended one,
 Each registry path and value in `Tweaks.cs` was cross-checked against at least one of the two guides, and the
 ones marked `ms` against Microsoft's documentation. `tests/LiteSynapse.Tests/SystemScanTests.cs` asserts that
 
-- every entry has both an on-state and an off-state, so nothing is one-directional,
+- every entry has both an on-state and an off-state, or is marked one-way,
 - every entry that gives something up has a written cost, and every entry in the security group has a long one,
 - nothing in the catalog touches the kernel input stack (`mouclass`, `mouhid`, `kbdclass`, `kbdhid`,
   `mshidkmdf`, `HidUsb`) or deletes anything,

@@ -101,7 +101,7 @@ internal static class Tweaks
 		public string Absent;
 
 		// Other values that count as On. Another optimizer (FR33THY's script, WinUtil, a tweak pack) often
-		// picks a different but equally good number - a mouse buffer of 20 rather than 16, a foreground boost
+		// picks a different but equally good number - a mouse buffer of 50 rather than 100, a foreground boost
 		// of 2A hex rather than 26 - and a PC tuned that way has done the job. It read "set by something else"
 		// before, as if nothing had been done. A numeric value in [OnMin, OnMax], or any of OnAny, is On.
 		public long? OnMin;
@@ -143,8 +143,8 @@ internal static class Tweaks
 		// cmdlets fail with SysMain off, and EnablePrefetcher=0 then said "applied").
 		public bool CommandsFirst;
 
-		// Can only be applied, not undone from here: its Off is NotOn ("any other value"), so there is no
-		// value to put back. The Performance tab offers the switch only while it is not applied.
+		// Can only be applied, not undone from here: its Off is NotOn ("any other value"), or nobody should want
+		// the other side (HPET forced). The Performance tab offers the switch only while it is not applied.
 		public bool OneWay;
 
 		// Read and shown, never written: the user's own choice, which LiteSynapse leaves exactly as it is (the
@@ -196,6 +196,10 @@ internal static class Tweaks
 
 	private const string GameConfig = "System\\GameConfigStore";
 
+	internal const string GameDvr = "Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR";
+
+	internal const string GameDvrPolicy = "SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR";
+
 	private const string GraphicsDrivers = "SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers";
 
 	private const string MouClass = "SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters";
@@ -225,6 +229,8 @@ internal static class Tweaks
 				new Reg("HKCU", Mouse, "MouseThreshold1", "string", "0", "6"),
 				new Reg("HKCU", Mouse, "MouseThreshold2", "string", "0", "10")
 			},
+			// The command saves these three values itself, so a restored one has to be written after it.
+			CommandsFirst = true,
 			OnCommands = new[] { "[LiteSynapse.Pointer]::Acceleration($false)" },
 			OffCommands = new[] { "[LiteSynapse.Pointer]::Acceleration($true)" }
 		},
@@ -246,50 +252,48 @@ internal static class Tweaks
 		},
 		new Tweak
 		{
-			Id = "rawthrottle",
+			// Up to 1.2.27 this was "rawthrottle", which turned the cap off. The new id leaves its ledger entry behind.
+			Id = "rawcap",
 			Group = "input",
-			Title = "Background raw-input cap off",
+			Title = "Background raw-input cap on",
 			Thing = "Background raw-input cap",
-			PerfOn = false,
-			What = "Windows 11 caps raw mouse input at 125 Hz for a window that is not in front. A 1000 Hz mouse " +
-				"drops to 125 Hz whenever the game loses focus - alt-tabbed, a borderless overlay, a second monitor. " +
-				"This removes the cap.",
+			PerfOn = true,
+			What = "Windows limits mouse messages to programs behind the game so they cannot make it stutter. The game " +
+				"in front always gets every report. Leave this on.",
 			Cost = "Takes effect at the next sign-in.",
-			Source = "fr33thy",
+			Source = "ms",
 			NeedsReboot = true,
-			Values = new[] { new Reg("HKCU", Mouse, "RawMouseThrottleEnabled", "dword", "0", Delete) }
+			Values = new[] { new Reg("HKCU", Mouse, "RawMouseThrottleEnabled", "dword", Delete, "0") { OnAny = new[] { "1" } } }
 		},
 		new Tweak
 		{
-			Id = "mousequeue",
+			// Up to 1.2.27 this was "mousequeue" (and "kbdqueue" below), which made the buffer smaller.
+			Id = "mousebuffer",
 			Group = "input",
-			Title = "Mouse buffer at 16 reports",
-			Thing = "Smaller mouse buffer (16 reports)",
-			PerfOn = true,
-			What = "How many mouse reports the driver holds in non-paged memory before the system reads them. " +
-				"Windows uses 100; the guides use 16 so a backlog cannot build up.",
-			Cost = "Below 16 Windows starts dropping input. If the System log ever reports a ring-buffer overflow, " +
-				"turn this back off.",
-			Risk = Caution,
-			Source = "fr33thy",
+			Title = "Mouse buffer large enough",
+			Thing = "Mouse buffer too small (under 16 reports)",
+			PerfOn = false,
+			What = "How many mouse reports Windows can hold until it reads them; it uses 100. Making this smaller gives no " +
+				"measured benefit; too small loses input.",
+			Source = "lite",
 			NeedsAdmin = true,
 			NeedsReboot = true,
-			Values = new[] { new Reg("HKLM", MouClass, "MouseDataQueueSize", "dword", "16", "100") { OnMin = 1, OnMax = 99 } }
+			OneWay = true,
+			Values = new[] { new Reg("HKLM", MouClass, "MouseDataQueueSize", "dword", "100", NotOn) { Absent = "100", OnMin = 16 } }
 		},
 		new Tweak
 		{
-			Id = "kbdqueue",
+			Id = "kbdbuffer",
 			Group = "input",
-			Title = "Keyboard buffer at 16 reports",
-			Thing = "Smaller keyboard buffer (16 reports)",
-			PerfOn = true,
-			What = "The same buffer for the keyboard.",
-			Cost = "Takes effect after a restart.",
-			Risk = Caution,
-			Source = "fr33thy",
+			Title = "Keyboard buffer large enough",
+			Thing = "Keyboard buffer too small (under 16 reports)",
+			PerfOn = false,
+			What = "The same buffer for the keyboard. Making it smaller gives no measured benefit; too small loses input.",
+			Source = "lite",
 			NeedsAdmin = true,
 			NeedsReboot = true,
-			Values = new[] { new Reg("HKLM", KbdClass, "KeyboardDataQueueSize", "dword", "16", "100") { OnMin = 1, OnMax = 99 } }
+			OneWay = true,
+			Values = new[] { new Reg("HKLM", KbdClass, "KeyboardDataQueueSize", "dword", "100", NotOn) { Absent = "100", OnMin = 16 } }
 		},
 		new Tweak
 		{
@@ -338,10 +342,17 @@ internal static class Tweaks
 			Thing = "CPU reserved for background work",
 			PerfOn = false,
 			What = "SystemResponsiveness is the share of the processor Windows keeps back for background tasks. " +
-				"It ships at 20%; 10 gives most of it to the game. Audio keeps its own reservation either way.",
+				"It ships at 20%; 10 gives most of it to the game. Windows ignores values under 10 and uses 20 instead. " +
+				"Audio keeps its own reservation either way.",
 			Source = "ms",
 			NeedsAdmin = true,
-			Values = new[] { new Reg("HKLM", SystemProfile, "SystemResponsiveness", "dword", "10", "20") { OnMin = 0, OnMax = 10 } }
+			Values = new[] { new Reg("HKLM", SystemProfile, "SystemResponsiveness", "dword", "10", "20")
+			{
+				// Windows rounds down to a multiple of 10, and treats anything under 10 as 20.
+				OnMin = 10,
+				OnMax = 19,
+				OffAny = new[] { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" }
+			} }
 		},
 		new Tweak
 		{
@@ -389,7 +400,7 @@ internal static class Tweaks
 			PerfOn = false,
 			What = "Leaves the platform clock alone so Windows picks the fastest timer the CPU offers (the " +
 				"invariant TSC on anything modern) instead of being pinned to HPET, which is slower to read. " +
-				"Turning this ON removes any useplatformclock / useplatformtick / tscsyncpolicy value another " +
+				"Turning this OFF removes any useplatformclock, useplatformtick or tscsyncpolicy value another " +
 				"tool set.",
 			Cost = "Needs a restart. If your BIOS has HPET off as well, this changes nothing.",
 			Source = "fr33thy",
@@ -401,7 +412,7 @@ internal static class Tweaks
 				Optional + "bcdedit.exe /deletevalue useplatformtick",
 				Optional + "bcdedit.exe /deletevalue tscsyncpolicy"
 			},
-			OffCommands = new[] { "bcdedit.exe /set useplatformclock true" }
+			OneWay = true
 		},
 		new Tweak
 		{
@@ -432,6 +443,18 @@ internal static class Tweaks
 				"FR33THY and Chris Titus plans do. Clocks that drop while you play are a common cause of stutter.",
 			Source = "fr33thy",
 			// The power plan is the user's: shown so they can see what it does, never changed from here.
+			ReportOnly = true
+		},
+		new Tweak
+		{
+			// Listed only on a dual-chiplet X3D (SystemScanner.TweakRows).
+			Id = "vcache",
+			Group = "sched",
+			Title = "AMD 3D V-Cache optimizer running",
+			Thing = "AMD 3D V-Cache optimizer",
+			PerfOn = true,
+			What = "AMD's driver service that keeps games on the cores with the extra cache. ON means it is installed and running.",
+			Source = "lite",
 			ReportOnly = true
 		},
 		new Tweak
@@ -487,7 +510,7 @@ internal static class Tweaks
 			PerfOn = true,
 			What = "Stops Windows quietly turning a game's exclusive fullscreen into a borderless window. " +
 				"Exclusive fullscreen hands the display to the game and takes the desktop compositor out of the " +
-				"path, which is a frame of latency on its own.",
+				"path, which can help older games; modern borderless games are usually about as fast.",
 			Source = "fr33thy",
 			Values = new[]
 			{
@@ -501,19 +524,33 @@ internal static class Tweaks
 		{
 			Id = "gamedvr",
 			Group = "gpu",
-			Title = "Game DVR and background recording off",
-			Thing = "Game DVR and background recording",
+			Title = "Game Bar background recording off",
+			Thing = "Game Bar background recording",
 			PerfOn = false,
-			What = "The Xbox Game Bar's always-on capture. It hooks every game's present path to be ready to " +
-				"record the last 30 seconds, whether or not you ever use it.",
-			Cost = "No Game Bar recording or screenshots. Game Mode is a separate setting and stays on.",
-			Source = "winutil",
+			What = "Records your last few minutes while you play, if you turned that on in Settings.",
+			Cost = "Game Bar can no longer save what just happened. Recording and screenshots you start yourself still work.",
+			Source = "ms",
+			Values = new[] { new Reg("HKCU", GameDvr, "HistoricalCaptureEnabled", "dword", "0", "1") { Absent = "0" } }
+		},
+		new Tweak
+		{
+			// The way back from what "gamedvr" wrote up to 1.2.27. Listed only while the policy is set.
+			Id = "gamedvrpolicy",
+			Group = "gpu",
+			Title = "Game Bar recording allowed again",
+			Thing = "Game Bar recording blocked by policy",
+			PerfOn = false,
+			What = "A policy on this PC stops all Game Bar recording. LiteSynapse 1.2.27 and older, and some tweak tools, set it.",
+			Cost = "It costs no performance. Turn it OFF only if you want to record or take screenshots with Game Bar.",
+			Risk = Caution,
+			Source = "lite",
 			NeedsAdmin = true,
+			OneWay = true,
 			Values = new[]
 			{
-				new Reg("HKCU", GameConfig, "GameDVR_Enabled", "dword", "0", "1"),
-				new Reg("HKCU", "Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", "AppCaptureEnabled", "dword", "0", "1"),
-				new Reg("HKLM", "SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR", "AllowGameDVR", "dword", "0", Delete)
+				new Reg("HKLM", GameDvrPolicy, "AllowGameDVR", "dword", Delete, NotOn),
+				new Reg("HKCU", GameConfig, "GameDVR_Enabled", "dword", "1", NotOn) { Absent = "1" },
+				new Reg("HKCU", GameDvr, "AppCaptureEnabled", "dword", "1", NotOn) { Absent = "1" }
 			}
 		},
 		new Tweak
@@ -523,8 +560,8 @@ internal static class Tweaks
 			Title = "Hardware-accelerated GPU scheduling on",
 			Thing = "Hardware-accelerated GPU scheduling",
 			PerfOn = true,
-			What = "Lets the GPU manage its own work queue instead of the CPU driver doing it. Needed for NVIDIA " +
-				"Reflex to work properly, and it takes scheduling work off the CPU.",
+			What = "Lets the GPU manage its own work queue instead of the CPU driver doing it. Needed for DLSS Frame " +
+				"Generation. Little or no change in CS2.",
 			Cost = "Needs a restart, a recent driver and a GPU that supports it. A few older games dislike it.",
 			Source = "ms",
 			NeedsAdmin = true,
@@ -551,28 +588,21 @@ internal static class Tweaks
 		},
 		new Tweak
 		{
-			Id = "flip",
+			// Up to 1.2.27 this was "flip", which turned it off (and the variable-refresh option with it).
+			Id = "windowed",
 			Group = "gpu",
-			Title = "Optimizations for windowed games off",
+			Title = "Optimizations for windowed games on",
 			Thing = "Optimizations for windowed games",
-			PerfOn = false,
-			What = "Windows 11 upgrades a windowed game's swap chain to the flip model and adds its own frame " +
-				"pacing. For a game that already uses exclusive fullscreen it is one more thing between the frame " +
-				"and the panel. This turns off that upgrade and the variable-refresh-rate optimization with it, " +
-				"which is how the guide sets it.",
-			Cost = "If you play borderless-windowed, this is the setting that gives borderless its low latency - " +
-				"leave it off in that case. It also turns off the VRR optimization for windowed games, so on a " +
-				"G-Sync or FreeSync monitor judder in windowed games is worth watching for.",
+			PerfOn = true,
+			What = "Gives DirectX 10 and 11 games in a window or borderless the faster way of showing frames that newer games " +
+				"use: lower latency, Auto HDR and variable refresh rate. It does nothing for exclusive fullscreen.",
+			Cost = "An older game may flicker or misbehave with it on. If one does, switch this OFF.",
 			Risk = Caution,
-			Source = "fr33thy",
+			Source = "ms",
 			Values = new[]
 			{
-				// Off removes the value rather than writing the other half of it: with no value Windows uses
-				// its own defaults for both settings, which is what "off" has to mean. Writing
-				// "VRROptimizeEnable=0;SwapEffectUpgradeEnable=1;" would have left the VRR optimization
-				// switched off in the off state, which is not the Windows default and not what was asked for.
 				new Reg("HKCU", "Software\\Microsoft\\DirectX\\UserGpuPreferences", "DirectXUserGlobalSettings",
-					"keylist", "VRROptimizeEnable=0;SwapEffectUpgradeEnable=0;", Delete)
+					"keylist", "SwapEffectUpgradeEnable=1;", "SwapEffectUpgradeEnable=0;")
 			}
 		},
 		new Tweak
@@ -582,14 +612,19 @@ internal static class Tweaks
 			Title = "Window animations off",
 			Thing = "Window animations",
 			PerfOn = false,
-			What = "Menus, window minimise and the taskbar stop animating, so a click acts immediately instead of " +
-				"after a 200 ms slide. Nothing to do with frame rate; everything to do with how the PC feels.",
-			Cost = "Windows looks plainer. Takes effect at the next sign-in.",
+			What = "Menus, windows and the taskbar stop sliding and fading, so a click acts at once. Nothing to do with " +
+				"frame rate; everything to do with how the PC feels.",
+			Cost = "Windows looks plainer. Some of it takes effect at the next sign-in.",
 			Source = "winutil",
+			// The commands save MinAnimate themselves, so the values (a restored one included) go last.
+			CommandsFirst = true,
+			OnCommands = new[] { "[LiteSynapse.Pointer]::Animations($false)" },
+			OffCommands = new[] { "[LiteSynapse.Pointer]::Animations($true)" },
 			Values = new[]
 			{
 				new Reg("HKCU", "Control Panel\\Desktop", "MenuShowDelay", "string", "0", "400"),
-				new Reg("HKCU", "Control Panel\\Desktop", "DragFullWindows", "string", "0", "1"),
+				// Up to 1.2.27 this row set 0, which drags windows as an outline: either side puts it right.
+				new Reg("HKCU", "Control Panel\\Desktop", "DragFullWindows", "string", "1", "1"),
 				new Reg("HKCU", "Control Panel\\Desktop\\WindowMetrics", "MinAnimate", "string", "0", "1"),
 				new Reg("HKCU", "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects", "VisualFXSetting", "dword", "3", "1") { OffAny = new[] { "0" } },
 				new Reg("HKCU", "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "TaskbarAnimations", "dword", "0", "1"),
@@ -653,8 +688,9 @@ internal static class Tweaks
 			PerfOn = false,
 			What = "Stops the network card from idling down, sleeping between packets or green-ethernet " +
 				"negotiating. Each of those shows up as an occasional ping spike.",
-			Cost = "A watt or two. Wake-on-LAN stops working. Switching it back removes these driver settings so the driver's " +
-				"own defaults apply - it does not restore values you had set by hand.",
+			Cost = "A watt or two, and Wake-on-LAN stops working. The adapter's own values are saved first and put back when " +
+				"you switch this ON again.",
+			Risk = Caution,
 			Source = "fr33thy",
 			NeedsAdmin = true,
 			NeedsReboot = true,
@@ -687,7 +723,7 @@ internal static class Tweaks
 			Title = "Telemetry and advertising ID off",
 			Thing = "Telemetry and advertising ID",
 			PerfOn = false,
-			What = "Stops the usage reporting that runs in the background and uploads while you play.",
+			What = "Cuts reporting to the minimum Windows allows. Home and Pro still send basic data.",
 			Source = "winutil",
 			NeedsAdmin = true,
 			Values = new[]
@@ -780,7 +816,8 @@ internal static class Tweaks
 				"current CPU up to 10-15% on an older one.",
 			Cost = "A malicious or vulnerable driver is no longer contained by the hypervisor. This is a real " +
 				"reduction in security, not a cosmetic one. Do not do this on a PC you bank on. Needs a restart, " +
-				"and Windows Security will report the PC as needing attention.",
+				"and Windows Security will report the PC as needing attention. FACEIT requires this ON for some players and " +
+				"will not let them play without it.",
 			Risk = Risky,
 			Source = "fr33thy",
 			NeedsAdmin = true,
@@ -1015,19 +1052,9 @@ internal static class Tweaks
 		foreach (Reg r in t.Values)
 		{
 			object actual = read(r);
-			// A key list is ours when our keys are in it with our values, and "off" otherwise - whatever
-			// else Windows keeps in the same value (Auto HDR, its own toggle for these keys) is not ours.
-			if (r.Kind == "keylist")
+			// A key list without our key says nothing: Windows decides then, per PC.
+			if (r.Kind == "keylist" && !(IsKeyList(actual as string) && Pairs(r.On).Keys.All(Pairs((string)actual).ContainsKey)))
 			{
-				known++;
-				if (Matches(r.On, actual))
-				{
-					on++;
-				}
-				else
-				{
-					off++;
-				}
 				continue;
 			}
 			// A missing value is Windows' default, which is how most of these ship.
@@ -1079,6 +1106,68 @@ internal static class Tweaks
 		return "part";
 	}
 
+	// ---- What a setting was before ------------------------------------------------------------------
+
+	// What a setting's values are now, by name, for PerfLedger.Entry.Before; a null value was not there. null when
+	// there is nothing to go back to: it is applied already, or it is a security row, whose Off is always the safe
+	// default. read: false when Windows would not let the value be read, which must not be recorded as "not there".
+	internal static Dictionary<string, string> Capture(Tweak t, Func<Reg, (bool Read, object Value)> read)
+	{
+		if (t == null || t.Risk == Risky || StateOf(t, (Reg r) => read(r).Value) == "on")
+		{
+			return null;
+		}
+		Dictionary<string, string> was = new Dictionary<string, string>();
+		foreach (Reg r in t.Values.Where(HasBefore))
+		{
+			(bool ok, object value) = read(r);
+			if (ok && (value == null || value is string || value is int || value is long))
+			{
+				was[r.Name] = (value == null) ? null : Convert.ToString(value, CultureInfo.InvariantCulture);
+			}
+		}
+		return (was.Count > 0) ? was : null;
+	}
+
+	// A one-way value is never undone, a key list only ever has our own key changed, and a value both sides want
+	// is a repair.
+	private static bool HasBefore(Reg r)
+	{
+		return r.Off != NotOn && r.Kind != "keylist" && r.On != r.Off;
+	}
+
+	// The recorded values, or null when they must not be used. The ledger is a file any program of this account can
+	// edit, so a record that would leave the setting applied - an undo that undoes nothing - is ignored.
+	private static Dictionary<string, string> Restorable(Tweak t, Dictionary<string, string> was)
+	{
+		if (was == null || t.Risk == Risky)
+		{
+			return null;
+		}
+		string after = StateOf(t, (Reg r) => OffValue(r, was) is string v && v != Delete && v != NotOn ? v : null);
+		return (after == "on") ? null : was;
+	}
+
+	// What Off writes for one value: the recorded one when it fits the catalog's kind, else the catalog's Off.
+	internal static string OffValue(Reg r, Dictionary<string, string> was)
+	{
+		if (was == null || !HasBefore(r) || !was.TryGetValue(r.Name, out string v))
+		{
+			return r.Off;
+		}
+		if (v == null)
+		{
+			return Delete;
+		}
+		if (r.Kind == "string")
+		{
+			return v.Any(char.IsControl) ? r.Off : v;
+		}
+		return TryNumber(v, out long n) && (r.Kind == "qword" || (n >= int.MinValue && n <= uint.MaxValue))
+			? n.ToString(CultureInfo.InvariantCulture)
+			: r.Off;
+	}
+
 	// ---- What only an administrator can read ----------------------------------------------------------
 
 	// The boot settings (bcdedit) and TCP auto-tuning have no value an ordinary account can read, so on a
@@ -1106,6 +1195,7 @@ internal static class Tweaks
 
 	// The file AdminReadScript writes, as tweak states (on = applied): dynamictick, platformclock, dep and
 	// autotuning, each only when it could be read. bcdedit's value names are not translated; its yes/no are.
+	// "platformclock-extra" and "prefetch-mm" are the parts of those rows their main value does not show.
 	internal static Dictionary<string, string> ParseAdminRead(string text)
 	{
 		Dictionary<string, string> states = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1116,6 +1206,9 @@ internal static class Tweaks
 			states["dynamictick"] = (tick != null && YesWords.Contains(tick)) ? "on" : "off";
 			string clock = BcdValue(t, "useplatformclock");
 			states["platformclock"] = (clock != null && YesWords.Contains(clock)) ? "off" : "on";
+			string tick2 = BcdValue(t, "useplatformtick");
+			bool leftover = (tick2 != null && YesWords.Contains(tick2)) || BcdValue(t, "tscsyncpolicy") != null;
+			states["platformclock-extra"] = leftover ? "off" : "on";
 			string nx = BcdValue(t, "nx");
 			states["dep"] = (nx == null || nx.Equals("OptIn", StringComparison.OrdinalIgnoreCase)) ? "off"
 				: (nx.Equals("AlwaysOff", StringComparison.OrdinalIgnoreCase) ? "on" : "other");
@@ -1215,9 +1308,9 @@ internal static class Tweaks
 	// the two, because an elevated PowerShell's HKCU: is the elevating administrator's profile, which on a
 	// standard-user account is somebody else's.
 	//
-	// Nothing in here is built from text the user typed or from anything read off the PC: every key, value and
-	// command comes from the catalog above, and strings are still quoted through Ps() so a stray apostrophe
-	// cannot end a literal.
+	// Nothing in here is built from text the user typed: every key, name and command comes from the catalog above,
+	// and so does every value except a restored one (before). Strings are quoted through Ps() so a stray
+	// apostrophe cannot end a literal.
 	//
 	// resultFile: when given, the script also writes there the ids of the settings whose every step succeeded,
 	// one per line. The exit code only says how many steps failed, not which, and a setting Windows cannot be
@@ -1225,8 +1318,13 @@ internal static class Tweaks
 	//
 	// force: write the result file even when there is no setting to apply, because a services half merged in
 	// front of this one reports through it too.
+	//
+	// before: what a setting's values were before LiteSynapse first applied it (PerfLedger.Entry.Before), or null.
+	// Off puts those back rather than the catalog's Off; OffValue says what is accepted from it.
+	//
+	// dropOldVrr: also remove the VRROptimizeEnable=0 that "flip" (up to 1.2.27) left beside windowed's own key.
 	internal static string Script(IEnumerable<(string Id, bool On)> choices, string scope = MachineScope, string resultFile = null,
-		bool force = false)
+		bool force = false, Func<string, Dictionary<string, string>> before = null, bool dropOldVrr = false)
 	{
 		StringBuilder sb = new StringBuilder();
 		sb.Append("$failed = 0\n");
@@ -1300,6 +1398,7 @@ internal static class Tweaks
 				sb.Append("$step = $failed\n");
 			}
 			bool commands = CommandsInScope(t, scope);
+			Dictionary<string, string> was = on ? null : Restorable(t, before?.Invoke(t.Id));
 			StringBuilder values = new StringBuilder();
 			foreach (Reg r in t.Values)
 			{
@@ -1307,16 +1406,15 @@ internal static class Tweaks
 				{
 					continue;
 				}
-				string want = on ? r.On : r.Off;
+				string want = on ? r.On : OffValue(r, was);
 				if (want == NotOn)
 				{
 					// No single value to put back (see Tweak.OneWay).
 					continue;
 				}
-				if (want == Delete && r.Kind == "keylist")
+				if (r.Kind == "keylist")
 				{
-					// Only our keys come out of a key list; what Windows keeps beside them (Auto HDR) stays.
-					values.Append(UnmergeKeyList(r));
+					values.Append(MergeKeyList(r, want, dropOldVrr));
 					continue;
 				}
 				values.Append(want == Delete ? RemoveValue(r) : SetValue(r, want));
@@ -1390,10 +1488,6 @@ internal static class Tweaks
 
 	private static string SetValue(Reg r, string want)
 	{
-		if (r.Kind == "keylist")
-		{
-			return MergeKeyList(r, want);
-		}
 		string type = r.Kind switch
 		{
 			"string" => "String",
@@ -1411,7 +1505,7 @@ internal static class Tweaks
 	// Reads the list that is there, replaces only the keys we own, and writes it back - so turning this on
 	// does not throw away whatever else Windows put in the same value. Overwriting the whole string dropped
 	// the user's global Auto HDR preference, and nothing put it back.
-	private static string MergeKeyList(Reg r, string want)
+	private static string MergeKeyList(Reg r, string want, bool dropOldVrr)
 	{
 		string path = Path(r);
 		string name = RazerLeftovers.Ps(r.Name);
@@ -1424,6 +1518,10 @@ internal static class Tweaks
 		sb.Append("    $at = $part.IndexOf('=')\n");
 		sb.Append("    if ($at -gt 0) { $map[$part.Substring(0, $at)] = $part.Substring($at + 1) }\n");
 		sb.Append("  }\n");
+		if (dropOldVrr)
+		{
+			sb.Append("  if ($map['VRROptimizeEnable'] -eq '0') { $map.Remove('VRROptimizeEnable') }\n");
+		}
 		foreach (KeyValuePair<string, string> kv in Pairs(want))
 		{
 			sb.Append($"  $map[{RazerLeftovers.Ps(kv.Key)}] = {RazerLeftovers.Ps(kv.Value)}\n");
@@ -1431,34 +1529,6 @@ internal static class Tweaks
 		sb.Append("  $out = ''\n");
 		sb.Append("  foreach ($k in $map.Keys) { $out += \"$k=$($map[$k]);\" }\n");
 		sb.Append($"  New-ItemProperty -LiteralPath {path} -Name {name} -PropertyType String -Value $out -Force -ErrorAction Stop | Out-Null\n");
-		sb.Append("} catch { $failed++ }\n");
-		return sb.ToString();
-	}
-
-	// The off side of a key list: our keys are taken out and the rest written back; the value goes only when
-	// nothing is left in it. Deleting the whole value, as before, also deleted Windows' own Auto HDR choice.
-	private static string UnmergeKeyList(Reg r)
-	{
-		string path = Path(r);
-		string name = RazerLeftovers.Ps(r.Name);
-		StringBuilder sb = new StringBuilder();
-		sb.Append("try {\n");
-		sb.Append($"  $cur = (Get-ItemProperty -LiteralPath {path} -Name {name} -ErrorAction SilentlyContinue).{r.Name}\n");
-		sb.Append("  if ($null -ne $cur) {\n");
-		sb.Append("    $map = [ordered]@{}\n");
-		sb.Append("    foreach ($part in ($cur -split ';')) {\n");
-		sb.Append("      $at = $part.IndexOf('=')\n");
-		sb.Append("      if ($at -gt 0) { $map[$part.Substring(0, $at)] = $part.Substring($at + 1) }\n");
-		sb.Append("    }\n");
-		foreach (KeyValuePair<string, string> kv in Pairs(r.On))
-		{
-			sb.Append($"    $map.Remove({RazerLeftovers.Ps(kv.Key)})\n");
-		}
-		sb.Append("    $out = ''\n");
-		sb.Append("    foreach ($k in $map.Keys) { $out += \"$k=$($map[$k]);\" }\n");
-		sb.Append($"    if ($out.Length -gt 0) {{ New-ItemProperty -LiteralPath {path} -Name {name} -PropertyType String -Value $out -Force -ErrorAction Stop | Out-Null }}\n");
-		sb.Append($"    else {{ Remove-ItemProperty -LiteralPath {path} -Name {name} -ErrorAction Stop }}\n");
-		sb.Append("  }\n");
 		sb.Append("} catch { $failed++ }\n");
 		return sb.ToString();
 	}
@@ -1508,7 +1578,7 @@ internal static class Tweaks
 			(optional ? "} catch { }\n" : "} catch { $failed++ }\n");
 	}
 
-	// SystemParametersInfo, so acceleration and pointer speed take effect now instead of at the next sign-in.
+	// SystemParametersInfo, so acceleration, pointer speed and animations change now instead of at the next sign-in.
 	// SPI_SETMOUSE = 4 with three zeros turns acceleration off; SPI_SETMOUSESPEED = 113 (0x71) sets the notch.
 	private const string PointerHelper = @"if (-not ('LiteSynapse.Pointer' -as [type])) {
   Add-Type -ErrorAction SilentlyContinue -TypeDefinition @'
@@ -1523,6 +1593,12 @@ namespace LiteSynapse {
     public static void Acceleration(bool on) {
       int[] v = on ? new int[] { 6, 10, 1 } : new int[] { 0, 0, 0 };
       if (!SystemParametersInfo(4, 0, v, 3)) throw new Exception(""SPI_SETMOUSE failed"");
+    }
+    // Menus, tooltips and controls (SPI_SETCLIENTAREAANIMATION), then minimize and restore (SPI_SETANIMATION).
+    public static void Animations(bool on) {
+      int v = on ? 1 : 0;
+      if (!SystemParametersInfo(0x1043, 0, (IntPtr)v, 3)) throw new Exception(""SPI_SETCLIENTAREAANIMATION failed"");
+      if (!SystemParametersInfo(0x0049, 8, new int[] { 8, v }, 3)) throw new Exception(""SPI_SETANIMATION failed"");
     }
     public static void Speed(int notch) {
       if (notch < 1) notch = 1;
@@ -1570,6 +1646,10 @@ namespace LiteSynapse {
         }
       }
     }
+    // Every adapter's own values, saved before the first change under Backup\<adapter id>.
+    const string Backup = @""SOFTWARE\LiteSynapse\NicBackup"";
+    const string PnP = ""PnPCapabilities"";
+    const string PnPAbsent = ""PnPCapabilities was not there"";
     public static void AdapterPower(bool on) {
       using (RegistryKey root = Registry.LocalMachine.OpenSubKey(NetClass, true)) {
         if (root == null) return;
@@ -1578,19 +1658,68 @@ namespace LiteSynapse {
           using (RegistryKey k = root.OpenSubKey(name, true)) {
             if (k == null) continue;
             if (k.GetValue(""DriverDesc"") == null) continue;
+            string id = k.GetValue(""NetCfgInstanceId"") as string;
+            if (string.IsNullOrEmpty(id)) continue;
             if (on) {
-              foreach (string w in PowerWords) k.DeleteValue(w, false);
-              k.DeleteValue(""PnPCapabilities"", false);
+              Restore(k, id);
+              // Written up to 1.2.27; it does nothing.
               k.DeleteValue(""EnhancedPowerManagementEnabled"", false);
-            } else {
-              // Only values the driver already declares: writing one it does not know does nothing useful.
-              foreach (string w in PowerWords) if (k.GetValue(w) != null) k.SetValue(w, ""0"", RegistryValueKind.String);
-              k.SetValue(""PnPCapabilities"", 24, RegistryValueKind.DWord);
-              k.SetValue(""EnhancedPowerManagementEnabled"", 0, RegistryValueKind.DWord);
+              continue;
             }
+            // Physical adapters only (NCF_PHYSICAL). SystemScanner.PhysicalNic is the same test.
+            object kind = k.GetValue(""Characteristics"");
+            if (!(kind is int) || ((int)kind & 4) == 0) continue;
+            Save(k, id);
+            // Only values the driver already declares: writing one it does not know does nothing useful.
+            foreach (string w in PowerWords) if (k.GetValue(w) != null) k.SetValue(w, ""0"", RegistryValueKind.String);
+            k.SetValue(PnP, 24, RegistryValueKind.DWord);
           }
         }
       }
+    }
+    static bool Changed(RegistryKey k) {
+      object v = k.GetValue(PnP);
+      return v is int && (int)v == 24;
+    }
+    static void Save(RegistryKey k, string id) {
+      using (RegistryKey old = Registry.LocalMachine.OpenSubKey(Backup + ""\\"" + id)) {
+        // Changed before there were backups: what is there now is not the adapter's own any more.
+        if (old == null && Changed(k)) return;
+      }
+      using (RegistryKey b = Registry.LocalMachine.CreateSubKey(Backup + ""\\"" + id)) {
+        // A value already saved stays as it is: a second run would save our own zeros.
+        foreach (string w in PowerWords) {
+          if (k.GetValue(w) != null && b.GetValue(w) == null) b.SetValue(w, k.GetValue(w), k.GetValueKind(w));
+        }
+        if (b.GetValue(PnP) == null && b.GetValue(PnPAbsent) == null) {
+          if (k.GetValue(PnP) == null) b.SetValue(PnPAbsent, 1, RegistryValueKind.DWord);
+          else b.SetValue(PnP, k.GetValue(PnP), k.GetValueKind(PnP));
+        }
+      }
+    }
+    static void Restore(RegistryKey k, string id) {
+      string path = Backup + ""\\"" + id;
+      using (RegistryKey b = Registry.LocalMachine.OpenSubKey(path)) {
+        if (b == null) {
+          if (!Changed(k)) return;
+          foreach (string w in PowerWords) {
+            if (k.GetValue(w) == null) continue;
+            using (RegistryKey p = k.OpenSubKey(@""Ndi\Params\"" + w)) {
+              object d = p == null ? null : p.GetValue(""default"");
+              if (d == null) k.DeleteValue(w, false);
+              else k.SetValue(w, d.ToString(), RegistryValueKind.String);
+            }
+          }
+          k.DeleteValue(PnP, false);
+          return;
+        }
+        foreach (string w in PowerWords) {
+          if (b.GetValue(w) != null) k.SetValue(w, b.GetValue(w), b.GetValueKind(w));
+        }
+        if (b.GetValue(PnP) != null) k.SetValue(PnP, b.GetValue(PnP), b.GetValueKind(PnP));
+        else k.DeleteValue(PnP, false);
+      }
+      Registry.LocalMachine.DeleteSubKeyTree(path, false);
     }
   }
 }

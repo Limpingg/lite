@@ -23,6 +23,12 @@ internal sealed class PerfLedger
 
 		// UTC.
 		public DateTime At { get; set; }
+
+		// What the PC had before LiteSynapse first applied this, by value name; a null value was not there. For a
+		// service: "Start" and "DelayedAutostart". null when nothing was recorded (older files have none), and
+		// again once it was undone. Read back only through Tweaks.OffValue and ServiceCatalog.StartType, because
+		// any program of this account can edit this file and the restore runs as administrator.
+		public Dictionary<string, string> Before { get; set; }
 	}
 
 	private readonly Dictionary<string, Entry> entries;
@@ -61,7 +67,7 @@ internal sealed class PerfLedger
 		return (id != null && entries.TryGetValue(id, out Entry e)) ? e : null;
 	}
 
-	public void Set(string id, bool on, DateTime atUtc)
+	public void Set(string id, bool on, DateTime atUtc, Dictionary<string, string> before = null)
 	{
 		if (string.IsNullOrEmpty(id))
 		{
@@ -70,8 +76,14 @@ internal sealed class PerfLedger
 		entries[id] = new Entry
 		{
 			On = on,
-			At = atUtc
+			At = atUtc,
+			Before = before
 		};
+	}
+
+	public void Remove(string id)
+	{
+		entries.Remove(id);
 	}
 
 	public void Save()

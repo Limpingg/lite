@@ -92,7 +92,7 @@ internal static class ServiceCatalog
 
 	internal static readonly Row[] All = new Row[]
 	{
-		// ---- Safe: telemetry, indexing, prefetch, things a gaming PC does not use -------------------
+		// ---- Telemetry, indexing, prefetch, things most gaming PCs do not use --------------------------
 		new Row("DiagTrack", "Connected User Experiences and Telemetry",
 			"Collects usage data and uploads it to Microsoft in the background, using your connection.",
 			"Nothing you use. Some feedback and diagnostics stop reporting.", Tweaks.Safe, Auto),
@@ -107,7 +107,7 @@ internal static class ServiceCatalog
 			"Nothing you use.", Tweaks.Safe, Manual),
 		new Row("DPS", "Diagnostic Policy Service",
 			"Runs Windows' problem detection in the background, which is constant small CPU and disk work.",
-			"The Windows troubleshooters stop working.", Tweaks.Safe, Auto),
+			"The Windows troubleshooters stop working.", Tweaks.Caution, Auto),
 		new Row("WdiServiceHost", "Diagnostic Service Host",
 			"Hosts the same diagnostics.",
 			"The Windows troubleshooters stop working.", Tweaks.Safe, Manual),
@@ -116,10 +116,10 @@ internal static class ServiceCatalog
 			"The Windows troubleshooters stop working.", Tweaks.Safe, Manual),
 		new Row("SysMain", "SysMain (Superfetch)",
 			"Reads programs into memory ahead of time. On an SSD it is mostly background disk work.",
-			"Nothing noticeable on an SSD. On a hard disk, programs may open a little slower.", Tweaks.Safe, Auto),
+			"Nothing noticeable on an SSD. On a hard disk, programs may open a little slower. The prefetcher row on the Windows page can only be changed while this is ON.", Tweaks.Caution, Auto),
 		new Row("WSearch", "Windows Search",
 			"Indexes your files in the background: real disk and CPU while you play.",
-			"Start-menu and File Explorer search get slower and less complete.", Tweaks.Safe, Auto),
+			"Start-menu and File Explorer search get slower and less complete.", Tweaks.Caution, Auto),
 		new Row("WerSvc", "Windows Error Reporting",
 			"Collects and uploads crash dumps.",
 			"Crashes are no longer reported to Microsoft. You can still read them in Event Viewer.", Tweaks.Safe, Manual),
@@ -137,19 +137,19 @@ internal static class ServiceCatalog
 			"The Maps app stops using offline maps.", Tweaks.Safe, Auto),
 		new Row("lfsvc", "Geolocation Service",
 			"Keeps your location available to apps.",
-			"Apps that ask for your location stop getting it, including the weather and time-zone features.", Tweaks.Safe, Manual),
+			"Apps that ask for your location stop getting it, including the weather and time-zone features.", Tweaks.Caution, Manual),
 		new Row("TrkWks", "Distributed Link Tracking Client",
 			"Tracks files moved between NTFS volumes so shortcuts keep working.",
 			"A shortcut to a file you later move may stop resolving.", Tweaks.Safe, Auto),
 		new Row("WpnService", "Windows Push Notifications",
 			"Keeps a connection open to deliver toast notifications.",
-			"Store-app and Windows notifications stop arriving.", Tweaks.Safe, Auto),
+			"Store-app and Windows notifications stop arriving.", Tweaks.Caution, Auto),
 		new Row("CDPSvc", "Connected Devices Platform",
 			"Keeps a connection open so your PC can talk to your other Microsoft devices.",
-			"Phone Link, shared clipboard and Nearby Sharing stop working.", Tweaks.Safe, Auto),
+			"Phone Link, shared clipboard and Nearby Sharing stop working.", Tweaks.Caution, Auto),
 		new Row("CDPUserSvc", "Connected Devices Platform (user)",
 			"The per-account half of the same thing.",
-			"Phone Link, shared clipboard and Nearby Sharing stop working. Takes effect at the next sign-in: this one runs per account, so there is no instance to stop now.", Tweaks.Safe, Auto, perUser: true),
+			"Phone Link, shared clipboard and Nearby Sharing stop working. Takes effect at the next sign-in: this one runs per account, so there is no instance to stop now.", Tweaks.Caution, Auto, perUser: true),
 		new Row("DusmSvc", "Data Usage",
 			"Measures how much data each app uses.",
 			"The data-usage page in Settings stops filling in.", Tweaks.Safe, Auto),
@@ -212,7 +212,7 @@ internal static class ServiceCatalog
 			"Smart-card sign-in.", Tweaks.Caution, Manual),
 		new Row("stisvc", "Windows Image Acquisition",
 			"Talks to scanners and cameras.",
-			"Scanning from this PC.", Tweaks.Safe, Auto),
+			"Scanning from this PC.", Tweaks.Caution, Auto),
 		new Row("WpdBusEnum", "Portable Device Enumerator",
 			"Applies policy to portable media players.",
 			"Media-transfer sync with an MP3 player or phone over MTP.", Tweaks.Safe, Manual),
@@ -221,7 +221,7 @@ internal static class ServiceCatalog
 			"Printer notifications. Printing itself still works.", Tweaks.Safe, Manual),
 		new Row("Spooler", "Print Spooler",
 			"Runs all the time even with no printer, and is a long-standing target for attacks.",
-			"Printing, from everything. Only turn it off if you do not print from this PC.", Tweaks.Safe, Auto),
+			"Printing, from everything. Only turn it off if you do not print from this PC.", Tweaks.Caution, Auto),
 		new Row("PeerDistSvc", "BranchCache",
 			"Caches network content for other PCs.",
 			"Nothing on a home PC.", Tweaks.Safe, Manual),
@@ -447,13 +447,17 @@ internal static class ServiceCatalog
 		return NeverOffer.Any((string n) => string.Equals(n, want, StringComparison.OrdinalIgnoreCase));
 	}
 
-	// The PowerShell for a set of service changes. on = put it back to the start type Windows ships and start
-	// it; off = disable it and then stop it, in that order, so nothing restarts it in between.
+	// The PowerShell for a set of service changes. on = put it back to the start type it had (else the one Windows
+	// ships) and start it; off = disable it and then stop it, in that order, so nothing restarts it in between.
 	//
 	// Service names come from this catalog, never from anything read off the PC, and are quoted anyway.
+	// before: the start type a service had before LiteSynapse turned it off (PerfLedger.Entry.Before), or null; see
+	// StartType for what is accepted from it.
+	//
 	// report: also add "svc:<name>" to $okIds for each service whose every step succeeded, for the result file
 	// the settings half writes (see Tweaks.Script) - so a refused service is named, not reported as changed.
-	internal static string Script(IEnumerable<(string Service, bool On)> choices, bool report = false)
+	internal static string Script(IEnumerable<(string Service, bool On)> choices, bool report = false,
+		Func<string, Dictionary<string, string>> before = null)
 	{
 		List<(Row Row, bool On)> list = new List<(Row, bool)>();
 		if (choices != null)
@@ -478,10 +482,10 @@ internal static class ServiceCatalog
 			}
 			if (on)
 			{
-				string start = row.Default == Auto ? "auto" : (row.Default == Manual ? "demand" : "disabled");
+				string start = StartType(row, before?.Invoke(row.Service));
 				sb.Append($"sc.exe config {n} start= {start} | Out-Null\n");
 				sb.Append("if ($LASTEXITCODE -ne 0) { $failed++ }\n");
-				if (row.Default == Auto && !row.PerUser)
+				if ((start == "auto" || start == "delayed-auto") && !row.PerUser)
 				{
 					// A service that will not start is not counted as a failure: several of these start on
 					// demand even when they are set to automatic.
@@ -507,5 +511,27 @@ internal static class ServiceCatalog
 		}
 		sb.Append("exit $failed\n");
 		return sb.ToString();
+	}
+
+	// The "sc config start=" word that turns a service back on: the start type recorded before it was turned off, or
+	// the one Windows ships. Only automatic and manual are accepted from the record, and for a security service only
+	// the type Windows ships (delayed or not), so an edited record cannot leave one weaker.
+	internal static string StartType(Row row, Dictionary<string, string> was)
+	{
+		int start = row.Default;
+		if (was != null && was.TryGetValue("Start", out string s) && (s == "2" || s == "3")
+			&& (row.Risk != Tweaks.Risky || s == row.Default.ToString()))
+		{
+			start = (s == "2") ? Auto : Manual;
+		}
+		switch (start)
+		{
+		case Auto:
+			return (was != null && was.TryGetValue("DelayedAutostart", out string d) && d == "1") ? "delayed-auto" : "auto";
+		case Manual:
+			return "demand";
+		default:
+			return "disabled";
+		}
 	}
 }
