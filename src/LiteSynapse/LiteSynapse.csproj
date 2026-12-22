@@ -17,6 +17,8 @@
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Without this, switching the keyboard language while the window has focus throws and the switch is lost. -->
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
     <!-- Needed for the low-latency GC mode in linked games (InputEngine.GcMode): without it .NET ignores that
          setting without an error. A full collection then runs next to the other threads instead of stopping them. -->
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>

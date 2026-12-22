@@ -550,39 +550,6 @@ internal sealed class Service
 		Notify();
 	}
 
-	// Adds the last game that was in front to that profile's game rule (creating the rule if needed) and takes it
-	// out of other rules, so it switches to this profile from now on. Returns the exe, or null.
-	public string LinkRunningGame(string profile)
-	{
-		string exe = LastGameExe;
-		if (string.IsNullOrEmpty(exe) || string.IsNullOrEmpty(profile))
-		{
-			return null;
-		}
-		lock (stateLock)
-		{
-			if (FindMouse(profile) == null)
-			{
-				return null;
-			}
-			// Not a rule narrowed to one path: the program would only match there.
-			GameRule rule = games.FirstOrDefault((GameRule x) => x.Profile == profile && string.IsNullOrEmpty(x.PathContains));
-			if (rule == null)
-			{
-				rule = new GameRule
-				{
-					Profile = profile
-				};
-				games.Add(rule);
-			}
-			MoveExeLocked(rule, exe);
-		}
-		SaveGames(profile);
-		Evaluate(force: false);
-		Notify();
-		return exe;
-	}
-
 	// Links a program to this rule's game and takes it out of the other rules, so it switches to that profile from now
 	// on. Anti-cheat protection it had there comes along. Returns the profile it was moved from, or null.
 	public string LinkExe(GameRule rule, string exe)
