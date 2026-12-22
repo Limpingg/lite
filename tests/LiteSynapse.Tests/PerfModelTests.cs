@@ -257,4 +257,23 @@ public class PerfModelTests
 			Assert.True(PerfModel.TweakOn(PerfModel.AsBool(thing).Value, t.PerfOn), t.Id);
 		}
 	}
+
+	[Theory]
+	// This account's own program: FIX ALL may turn it off.
+	[InlineData(false, false, false, false, Tweaks.Safe, PerfModel.Hurting)]
+	// One that starts for every account may be a driver's helper: the user's choice.
+	[InlineData(false, false, false, true, Tweaks.Caution, PerfModel.Choice)]
+	[InlineData(false, false, true, true, Tweaks.Caution, PerfModel.Choice)]
+	[InlineData(true, false, false, true, Tweaks.Risky, PerfModel.SafeDefault)]
+	public void AProgramForEveryAccountIsTheUsersChoice(bool security, bool helps, bool flagged, bool everyone, string risk, string verdict)
+	{
+		Assert.Equal(risk, PerfModel.StartupRisk(security, helps, flagged, everyone));
+		Assert.Equal(verdict, PerfModel.Verdict("on", helps, risk, everyone ? PerfModel.NeutralFor(false, can: true, risk) : ""));
+	}
+
+	[Fact]
+	public void AHelpingProgramStaysSafeToTurnBackOn()
+	{
+		Assert.Equal(Tweaks.Safe, PerfModel.StartupRisk(security: false, helps: true, flagged: false, everyone: true));
+	}
 }

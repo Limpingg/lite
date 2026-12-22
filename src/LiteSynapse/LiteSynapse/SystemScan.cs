@@ -235,6 +235,9 @@ public sealed class TweakRow
 
 	// The state came from the last read made with administrator rights, at this time (UTC).
 	public DateTime? FromAdmin { get; set; }
+
+	// LiteSynapse applied it, at this time (UTC), and it still is.
+	public DateTime? ChangedAt { get; set; }
 }
 
 // One thing the scan found.
@@ -282,11 +285,23 @@ public sealed class ScanItem
 	// For a service: it costs nothing now (PerfModel.IsIdle).
 	public bool Idle { get; set; }
 
-	// The Run value's name, or the service name: what the turn-off step works on.
+	// The Run value's name, the file's name in the Startup folder, or the service name: what the turn-off step works on.
 	public string Id { get; set; } = "";
 
-	// HKCU | HKLM: which Run key the value is in.
-	public string Scope { get; set; } = "";
+	// For a start-up entry: which of Task Manager's lists has its switch (see StartupApproved). HKCU | HKLM, and
+	// Run | Run32 | StartupFolder.
+	public string Hive { get; set; } = "";
+
+	public string List { get; set; } = "";
+
+	// Names one start-up entry: the same program can be in several lists.
+	public string StartupId => Hive + "|" + List + "|" + Id;
+
+	// It starts for every account on the PC.
+	public bool Everyone => Hive == "HKLM";
+
+	// LiteSynapse turned this service off, at this time (UTC), and it still is.
+	public DateTime? ChangedAt { get; set; }
 
 	// It holds a network connection right now.
 	public bool Network { get; set; }
@@ -436,12 +451,14 @@ internal static class SystemScanner
 	private static List<ScanItem> StartupItems()
 	{
 		List<ScanItem> list = new List<ScanItem>();
-		foreach ((RegistryHive hive, string scope) in new[] { (RegistryHive.CurrentUser, "HKCU"), (RegistryHive.LocalMachine, "HKLM") })
+		foreach ((RegistryHive hive, string hiveName) in new[] { (RegistryHive.CurrentUser, "HKCU"), (RegistryHive.LocalMachine, "HKLM") })
 		{
 			foreach (RegistryView view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
 			{
 				using RegistryKey root = RegistryKey.OpenBaseKey(hive, view);
 				using RegistryKey run = root.OpenSubKey(RunKey);
+				// This account's Run key is one key in both views; the machine's are two, each with its own switches.
+				string listName = (hive == RegistryHive.LocalMachine && view == RegistryView.Registry32) ? "Run32" : "Run";
 				if (run == null)
 				{
 					continue;
@@ -453,7 +470,7 @@ internal static class SystemScanner
 					{
 						continue;
 					}
-					if (list.Any((ScanItem i) => i.Id == name && i.Scope == scope))
+					if (list.Any((ScanItem i) => i.Id == name && i.Hive == hiveName && i.List == listName))
 					{
 						continue;
 					}
@@ -462,7 +479,7 @@ internal static class SystemScanner
 					try
 					{
 						string command = run.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
-						ScanItem item = Describe(name, command, scope, view);
+						ScanItem item = Describe(name, command, hiveName, listName);
 						// LiteSynapse does not put itself on the list.
 						if (!string.Equals(name, "LiteSynapse", StringComparison.OrdinalIgnoreCase))
 						{
@@ -471,14 +488,14 @@ internal static class SystemScanner
 					}
 					catch (Exception ex)
 					{
-						Cfg.Log($"scan (startup {scope}\\{name}): " + ex.Message);
+						Cfg.Log($"scan (startup {hiveName}\\{name}): " + ex.Message);
 					}
 				}
 			}
 		}
 		foreach (Environment.SpecialFolder folder in new[] { Environment.SpecialFolder.Startup, Environment.SpecialFolder.CommonStartup })
 		{
-			RegistryHive approvedIn = (folder == Environment.SpecialFolder.Startup) ? RegistryHive.CurrentUser : RegistryHive.LocalMachine;
+			string hiveName = (folder == Environment.SpecialFolder.Startup) ? "HKCU" : "HKLM";
 			string dir = Environment.GetFolderPath(folder);
 			if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
 			{
@@ -502,7 +519,8 @@ internal static class SystemScanner
 				{
 					continue;
 				}
-				bool off = StartupApproved.IsDisabledElsewhere(approvedIn, "StartupFolder", System.IO.Path.GetFileName(file));
+				string fileName = System.IO.Path.GetFileName(file);
+				bool off = StartupApproved.IsDisabledElsewhere(Hive(hiveName), "StartupFolder", fileName);
 				// A shortcut is judged by the program it points to (ScanRules.FolderEntryFlag): the row shows that
 				// program's path and signature, and Defender can be pointed at it.
 				bool isShortcut = file.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
@@ -521,14 +539,16 @@ internal static class SystemScanner
 				{
 					Kind = "startup",
 					Name = name,
-					Id = file,
-					Scope = "folder",
+					Id = fileName,
+					Hive = hiveName,
+					List = "StartupFolder",
 					Path = program,
 					Publisher = publisher,
 					Costs = "Starts with Windows from the Startup folder" + ((target != null) ? " (a shortcut to " + program + ")." : "."),
 					Lose = "It no longer starts by itself. You can still open it yourself.",
 					State = off ? "off" : "on",
-					CanDisable = false,
+					CanDisable = !off,
+					CanEnable = off,
 					Flag = ScanRules.FolderEntryFlag(file, isShortcut, target, exists, publisher.Length > 0, publisher)
 				});
 			}
@@ -537,7 +557,7 @@ internal static class SystemScanner
 	}
 
 	// One Run value: where its program is, who signed it, and whether Task Manager has it turned off.
-	private static ScanItem Describe(string name, string command, string scope, RegistryView view)
+	private static ScanItem Describe(string name, string command, string hive, string list)
 	{
 		string path = RazerLeftovers.BinaryPath(Environment.ExpandEnvironmentVariables(command ?? ""));
 		bool exists = false;
@@ -549,25 +569,28 @@ internal static class SystemScanner
 		{
 		}
 		string publisher = exists ? Signer(path) : "";
-		string state = (scope == "HKCU") ? StartupApproved.State(name)
-			: (StartupApproved.IsDisabledElsewhere(RegistryHive.LocalMachine, (view == RegistryView.Registry32) ? "Run32" : "Run", name)
-				? "disabled" : "enabled");
+		bool off = StartupApproved.IsDisabledElsewhere(Hive(hive), list, name);
 		return new ScanItem
 		{
 			Kind = "startup",
 			Name = name,
 			Id = name,
-			Scope = scope,
+			Hive = hive,
+			List = list,
 			Path = path,
 			Publisher = publisher,
 			Flag = ScanRules.Flag(exists, publisher.Length > 0, publisher, path),
-			Costs = "Starts with Windows" + ((scope == "HKLM") ? " for every account." : "."),
+			Costs = "Starts with Windows" + ((hive == "HKLM") ? " for every account." : "."),
 			Lose = "It no longer starts by itself. You can still open it yourself.",
-			State = (state == "disabled") ? "off" : "on",
-			// Turning a Run value off is what Task Manager's Startup apps does, and only for this account.
-			CanDisable = scope == "HKCU" && state != "disabled",
-			CanEnable = scope == "HKCU" && state == "disabled"
+			State = off ? "off" : "on",
+			CanDisable = !off,
+			CanEnable = off
 		};
+	}
+
+	private static RegistryHive Hive(string name)
+	{
+		return (name == "HKLM") ? RegistryHive.LocalMachine : RegistryHive.CurrentUser;
 	}
 
 	// The program a .lnk shortcut points to (environment variables expanded), or null when it cannot be read.
@@ -662,12 +685,12 @@ internal static class SystemScanner
 				int start = (k.GetValue("Start") is int st) ? st : 3;
 				string image = k.GetValue("ImagePath", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
 				string state = (start == 4) ? "disabled" : ((start == 3) ? "manual" : "auto");
+				PerfLedger.Entry last = (row == null) ? null : ledger.Get("svc:" + row.Service);
 				list.Add(new ScanItem
 				{
 					Kind = "service",
 					Name = row?.Title ?? (hog?.Title + " (service)"),
 					Id = name,
-					Scope = "service",
 					Path = RazerLeftovers.BinaryPath(image),
 					Costs = row?.Costs ?? hog?.What ?? "",
 					Lose = row?.Lose ?? "It stops running in the background.",
@@ -678,7 +701,8 @@ internal static class SystemScanner
 					// Nothing to put back when the start type Windows ships is "disabled" too: offering it
 					// would write the value it already has and then report a change that did not happen.
 					CanEnable = row != null && start == 4
-						&& ServiceCatalog.StartType(row, ledger.Get("svc:" + row.Service)?.Before) != "disabled",
+						&& ServiceCatalog.StartType(row, last?.Before) != "disabled",
+					ChangedAt = PerfLedger.ChangedAt(last, changedTo: false, still: start == 4),
 					Network = hog.HasValue || online.Contains(name)
 				});
 			}
@@ -777,8 +801,8 @@ internal static class SystemScanner
 				leftovers = true;
 			}
 			// A report-only row is never set from here, so what an older build once set says nothing about it now.
-			(string state, bool remembered, bool restart) = PerfLedger.Resolve(read, t.ReportOnly ? null : ledger.Get(t.Id),
-				t.NeedsReboot, running, boot);
+			PerfLedger.Entry last = t.ReportOnly ? null : ledger.Get(t.Id);
+			(string state, bool remembered, bool restart) = PerfLedger.Resolve(read, last, t.NeedsReboot, running, boot);
 			restart |= waits && state == read;
 			if (fromAdmin && state == read)
 			{
@@ -803,7 +827,8 @@ internal static class SystemScanner
 				State = state,
 				Remembered = remembered,
 				Restart = restart,
-				FromAdmin = fromAdmin && state == read ? adminAt : (DateTime?)null
+				FromAdmin = fromAdmin && state == read ? adminAt : (DateTime?)null,
+				ChangedAt = PerfLedger.ChangedAt(last, changedTo: true, still: state == "on")
 			};
 			if (leftovers)
 			{
@@ -811,7 +836,7 @@ internal static class SystemScanner
 			}
 			else if (t.Id == "platformclock" && !restart && !admin.ContainsKey("platformclock-extra"))
 			{
-				row.Note = "Press CHECK AS ADMIN to look for leftovers from other tweak tools.";
+				row.Note = "Press CHECK AGAIN to look for leftovers from other tweak tools.";
 			}
 			else if (t.Id == "gamedvr" && recordingBlocked)
 			{
@@ -1028,7 +1053,7 @@ internal static class SystemScanner
 		return (new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), DateTime.MinValue);
 	}
 
-	// Reads the settings only an administrator can see (one UAC prompt). null when it ran, or what went wrong.
+	// Reads the settings only an administrator can see. null when it ran, or what went wrong.
 	public static string ReadAsAdmin()
 	{
 		try
@@ -1254,10 +1279,9 @@ internal static class SystemScanner
 	// ticking a service could disable a start-up program the user never ticked while leaving the service
 	// running.
 	//
-	// Start-up entries are this account's own (Task Manager's switch, no elevation). Services and settings go
-	// into one elevated script, so the whole selection costs at most one consent prompt - except the settings
-	// that live in this account's registry, which need none.
-	public static string Apply(IReadOnlyList<(string Kind, string Id, bool On)> choices)
+	// Start-up entries go through Task Manager's own switches (StartupApproved). Services and settings go into one
+	// elevated script, except the settings that live in this account's registry.
+	public static PerfResult Apply(IReadOnlyList<(string Kind, string Id, bool On)> choices)
 	{
 		if (choices == null || choices.Count == 0)
 		{
@@ -1280,10 +1304,9 @@ internal static class SystemScanner
 			{
 			case "start":
 			{
-				// Only this account's entries have a switch, and an HKLM entry can carry the same name.
 				ScanItem item = before.Items.FirstOrDefault((ScanItem i) =>
-					i.Kind == "startup" && i.Scope == "HKCU" && string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
-				if (item == null || string.IsNullOrWhiteSpace(item.Id))
+					i.Kind == "startup" && string.Equals(i.StartupId, id, StringComparison.OrdinalIgnoreCase));
+				if (item == null)
 				{
 					continue;
 				}
@@ -1298,18 +1321,18 @@ internal static class SystemScanner
 				{
 					if (on)
 					{
-						StartupApproved.Enable(item.Id);
+						StartupApproved.Enable(Hive(item.Hive), item.List, item.Id);
 					}
 					else
 					{
-						StartupApproved.Disable(item.Id);
+						StartupApproved.Disable(Hive(item.Hive), item.List, item.Id);
 					}
 					done.Add(item.Name + (on ? " ON" : " OFF"));
-					Cfg.Log($"system scan: start-up \"{item.Id}\" turned {(on ? "on" : "off")}");
+					Cfg.Log($"system scan: start-up \"{item.StartupId}\" turned {(on ? "on" : "off")}");
 				}
 				catch (Exception ex)
 				{
-					Cfg.Log("system scan (startup " + item.Id + "): " + ex.Message);
+					Cfg.Log("system scan (startup " + item.StartupId + "): " + ex.Message);
 					refused.Add(item.Name);
 				}
 				continue;
@@ -1350,7 +1373,6 @@ internal static class SystemScanner
 				{
 					batch.Was[t.Id] = Tweaks.Capture(t, TryRead);
 				}
-				reboot |= t.NeedsReboot;
 				continue;
 			}
 			}
@@ -1444,14 +1466,14 @@ internal static class SystemScanner
 			{
 				Record(batch, okUser, null);
 				bool any = done.Count > 0 || (okUser?.Count ?? 0) > 0;
-				return "Cancelled: Windows did not get administrator permission, so " +
-					(any ? "only the changes that do not need it were made." : "nothing was changed.");
+				return new PerfResult("Cancelled: Windows did not get administrator permission, so " +
+					(any ? "only the changes that do not need it were made." : "nothing was changed."), Problem: true);
 			}
 			catch (Exception ex2)
 			{
 				Cfg.Log("system scan: " + ex2.Message);
 				Record(batch, okUser, null);
-				return "Could not finish: " + ex2.Message;
+				return new PerfResult("Could not finish: " + ex2.Message, Problem: true);
 			}
 		}
 		foreach ((string id, bool on) in tweaks)
@@ -1462,6 +1484,7 @@ internal static class SystemScanner
 				// Named by the thing and the side it is now on: "Pointer acceleration OFF".
 				bool thingOn = on ? t.PerfOn : !t.PerfOn;
 				done.Add(t.Thing + (thingOn ? " ON" : " OFF"));
+				reboot |= t.NeedsReboot;
 			}
 			else
 			{
@@ -1712,7 +1735,7 @@ internal static class SystemScanner
 		return body;
 	}
 
-	private static string Report(List<string> done, List<string> refused, List<string> already, bool reboot)
+	internal static PerfResult Report(List<string> done, List<string> refused, List<string> already, bool reboot)
 	{
 		// What did not go through, and the restart, first: they are what the user must not miss.
 		List<string> parts = new List<string>();
@@ -1720,15 +1743,15 @@ internal static class SystemScanner
 		{
 			parts.Add("Not changed: " + string.Join(", ", refused) + ".");
 		}
-		if (reboot && done.Count > 0)
+		if (reboot)
 		{
-			parts.Add("Restart the PC for all of it to take effect.");
+			parts.Add("Restart the PC for all of it to take effect: " + PerfModel.RestartHow);
 		}
 		if (done.Count > 0)
 		{
 			parts.Add("Changed: " + string.Join(", ", done) + ".");
 		}
-		if (already != null && already.Count > 0)
+		if (already.Count > 0)
 		{
 			parts.Add("Already like that: " + string.Join(", ", already) + ".");
 		}
@@ -1736,16 +1759,16 @@ internal static class SystemScanner
 		{
 			return "Nothing was changed.";
 		}
-		return string.Join(" ", parts);
+		return new PerfResult(string.Join(" ", parts), Problem: refused.Count > 0);
 	}
 
 	// Asks Microsoft Defender to scan one file or folder. LiteSynapse never judges a file itself.
-	public static string DefenderScan(string path)
+	public static PerfResult DefenderScan(string path)
 	{
 		string target = (path ?? "").Trim();
 		if (target.Length == 0 || !File.Exists(target))
 		{
-			return "That program's file is not there any more, so there is nothing to scan.";
+			return new PerfResult("That program's file is not there any more, so there is nothing to scan.", Problem: true);
 		}
 		try
 		{
@@ -1757,7 +1780,8 @@ internal static class SystemScanner
 			Cfg.Log($"defender scan of {target} -> exit code {code}");
 			if (code == 9)
 			{
-				return "Microsoft Defender reported something for this file. Open Windows Security › Protection history to see what it found and what to do.";
+				return new PerfResult("Microsoft Defender reported something for this file. Open Windows Security › Protection history to see what it found and what to do.",
+					Problem: true);
 			}
 			if (code == 0)
 			{
@@ -1765,17 +1789,17 @@ internal static class SystemScanner
 			}
 			if (code == -2)
 			{
-				return "The scan is still running. Look in Windows Security › Protection history in a moment.";
+				return new PerfResult("The scan is still running. Look in Windows Security › Protection history in a moment.", Problem: true);
 			}
-			return $"The scan did not finish (exit code {code}). Run it from Windows Security instead.";
+			return new PerfResult($"The scan did not finish (exit code {code}). Run it from Windows Security instead.", Problem: true);
 		}
 		catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
 		{
-			return "Cancelled: Windows did not get administrator permission, so nothing was scanned.";
+			return new PerfResult("Cancelled: Windows did not get administrator permission, so nothing was scanned.", Problem: true);
 		}
 		catch (Exception ex2)
 		{
-			return "Could not start the scan: " + ex2.Message;
+			return new PerfResult("Could not start the scan: " + ex2.Message, Problem: true);
 		}
 	}
 

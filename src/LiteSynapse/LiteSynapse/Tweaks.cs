@@ -362,7 +362,7 @@ internal static class Tweaks
 			Thing = "System-wide 0.5 ms timer requests",
 			PerfOn = true,
 			What = "Windows 11 made timer-resolution requests per-process, so one program asking for a 0.5 ms timer " +
-				"no longer speeds up the clock for everything. This restores the old system-wide behaviour: any " +
+				"no longer speeds up the clock for everything. This restores the old system-wide behavior: any " +
 				"program's request - a browser playing video, Discord - speeds up the clock for the whole PC, also " +
 				"in the background. The game in front already gets the resolution it asks for either way.",
 			Cost = "Takes effect after a restart. More timer interrupts on every core all day: higher idle power and heat, " +
@@ -1176,7 +1176,7 @@ internal static class Tweaks
 	// The boot settings (bcdedit) and TCP auto-tuning have no value an ordinary account can read, so on a
 	// PC someone already tuned - with FR33THY's script, WinUtil or by hand - those rows could only say
 	// "can't tell". This reads them with administrator rights into a file the scan picks up: on its own
-	// (CHECK AS ADMIN on the Windows page) and at the end of every elevated apply, so what was just set is
+	// (CHECK AGAIN on the Windows page, and its first opening) and at the end of every elevated apply, so what was just set is
 	// read back rather than assumed.
 	public static string AdminReadFile => System.IO.Path.Combine(Cfg.Dir, "perf-admin.txt");
 

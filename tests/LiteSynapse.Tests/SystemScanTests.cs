@@ -1021,16 +1021,70 @@ public class DeviceTuningTests
 	}
 
 	[Fact]
-	public void KeepingADeviceAwakeSetsBothCheckboxes()
+	public void KeepingADeviceAwakeLeavesWakingThePcAlone()
 	{
 		string script = DeviceTuning.Script(new[] { "USB\\VID_1532&PID_008D\\x_0" }, allowPowerSaving: false);
 		Assert.Contains("MSPower_DeviceEnable", script);
-		Assert.Contains("MSPower_DeviceWakeEnable", script);
+		Assert.DoesNotContain("MSPower_DeviceWakeEnable", script);
 		Assert.Contains("Enable = $false", script);
 		Assert.DoesNotContain("Enable = $true", script);
 		// The instance name is quoted and matched exactly, not used as a pattern - without the power-management
 		// suffix on either side, so a Plug and Play id finds its WMI instance.
 		Assert.Contains("-replace '_\\d+$', '') -eq 'USB\\VID_1532&PID_008D\\x'", script);
+	}
+
+	[Fact]
+	public void WakingThePcIsReadAndWrittenOnItsOwn()
+	{
+		const string naga = "USB\\VID_1532&PID_008D\\6&x&0&3_0";
+		Assert.Contains("MSPower_DeviceWakeEnable", DeviceTuning.QueryScript);
+		DeviceTuningState s = DeviceTuning.Parse("READABLE|1\nFalse|" + naga + "|Naga\nTrue|USB\\VID_1532&PID_0235\\5&y_0|\n" +
+			"WAKE|False|" + naga.ToLowerInvariant() + "\nWAKE|True|HID\\VID_1532&PID_008D\\other_0\nWAKE|maybe|USB\\VID_1532&PID_0235\\5&y_0\n");
+		Assert.Equal(2, s.Devices.Count);
+		Assert.False(s.Devices[0].Wakes);
+		// No setting, or one that could not be read: no row for it.
+		Assert.Null(s.Devices[1].Wakes);
+		// Carried over from the last administrator read with the rest.
+		DeviceTuningState now = DeviceTuning.Parse("READABLE|0\n?|" + naga + "|\n");
+		DeviceTuning.Merge(now, s, DateTime.UtcNow);
+		Assert.False(now.Devices[0].Wakes);
+		// Flipping it writes that setting only.
+		string script = DeviceTuning.MixedScript(null, null, "C:\\x.txt", wake: new[] { naga });
+		string change = script.Substring(0, script.IndexOf("READABLE|$ok", StringComparison.Ordinal));
+		Assert.Contains("-ClassName MSPower_DeviceWakeEnable -ErrorAction Stop", change);
+		Assert.Contains("Enable = $true", change);
+		Assert.DoesNotContain("Enable = $false", change);
+		Assert.Equal(1, change.Split("Set-CimInstance").Length - 1);
+		Assert.Contains("Enable = $false", DeviceTuning.WakeScript(new[] { naga }, wake: false));
+		Assert.Equal("$failed = 0\nexit $failed\n", DeviceTuning.WakeScript(new[] { "USB\\VID_046D&PID_C52B\\x_0" }, wake: true));
+		Assert.Contains("None", DeviceTuning.WakeSummary(s));
+	}
+
+	[Fact]
+	public void ARefusedChangeIsAProblemAndAsksForNoRestart()
+	{
+		List<string> none = new List<string>();
+		PerfResult ok = SystemScanner.Report(new List<string> { "Game Mode ON" }, none, none, reboot: false);
+		Assert.Equal("Changed: Game Mode ON.", ok.Text);
+		Assert.False(ok.Problem);
+		PerfResult part = SystemScanner.Report(new List<string> { "Game Mode ON" }, new List<string> { "HPET" }, none, reboot: false);
+		Assert.True(part.Problem);
+		Assert.DoesNotContain("Restart", part.Text);
+		Assert.Contains("Shut down may not be enough", SystemScanner.Report(new List<string> { "HPET OFF" }, none, none, reboot: true).Text);
+		PerfResult plain = "Checked.";
+		Assert.False(plain.Problem);
+		// A program that is not there cannot be scanned: not a green answer.
+		Assert.True(SystemScanner.DefenderScan("C:\\no\\such.exe").Problem);
+	}
+
+	[Fact]
+	public void TheSameStartupNameInTwoListsIsTwoEntries()
+	{
+		ScanItem mine = new ScanItem { Hive = "HKCU", List = "Run", Id = "Updater" };
+		ScanItem all = new ScanItem { Hive = "HKLM", List = "Run32", Id = "Updater" };
+		Assert.NotEqual(mine.StartupId, all.StartupId);
+		Assert.False(mine.Everyone);
+		Assert.True(all.Everyone);
 	}
 
 	[Fact]
@@ -1046,7 +1100,7 @@ public class DeviceTuningTests
 		Assert.False(s.Readable);
 		Assert.Single(s.Devices);
 		Assert.False(s.NeedsWork);
-		Assert.Contains("administrator", DeviceTuning.Summary(s));
+		Assert.Contains("did not say", DeviceTuning.Summary(s));
 	}
 
 	[Fact]
@@ -1188,7 +1242,7 @@ public class DeviceTuningTests
 		Assert.Contains("No Razer device", DeviceTuning.Summary(null));
 		// Could not read at all: saying "plug the mouse in" would send the user after the wrong problem.
 		DeviceTuningState refused = new DeviceTuningState { Readable = false };
-		Assert.Contains("administrator", DeviceTuning.Summary(refused));
+		Assert.Contains("did not say", DeviceTuning.Summary(refused));
 		Assert.DoesNotContain("Plug the mouse in", DeviceTuning.Summary(refused));
 		DeviceTuningState awake = new DeviceTuningState
 		{

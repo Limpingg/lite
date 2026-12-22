@@ -22,6 +22,23 @@
 - "Store apps running in the background" is YOUR CHOICE on a dual-chiplet X3D without Process Lasso, because it may stop
   Xbox Game Bar. Check: switch it OFF, restart, and see whether the second chiplet still parks in CS2.
 - "Suggested apps and auto-installs" is YOUR CHOICE: Microsoft supports it only on Enterprise and Education.
+- **DEVICE no longer stops the mouse and keyboard from waking the PC.** Turning power saving OFF writes only that setting.
+  Builds up to 38 also turned waking off: "Wake the PC from sleep" has a switch per device now, and FIX ALL leaves it alone.
+  Check: turn power saving OFF and wake ON for the keyboard, put the PC to sleep, press a key. If it does not wake, turn
+  power saving ON for it too and try again (not known yet whether OFF alone blocks waking).
+- DEVICE lists each monitor's refresh rate, the highest it offers at that resolution, and the graphics chip it is plugged
+  into. DISPLAY SETTINGS opens the Windows page. Check: the rates match Windows; set 60 Hz once and press CHECK AGAIN.
+- START-UP switches machine-wide and Startup-folder programs too, with Task Manager's own switch. Programs that start for
+  every account read YOUR CHOICE. Check: turn one off, look at Task Manager's Startup apps, turn it back on.
+- WINDOWS and SERVICES say which rows LiteSynapse changed and when; UNDO MY CHANGES flips those back, then press APPLY.
+- CHECK AS ADMIN is gone: LiteSynapse always runs as administrator, so CHECK AGAIN and the first opening of WINDOWS read
+  everything. Check: right after a start, dynamic tick and TCP auto-tuning do not read CAN'T TELL.
+- What was refused, cancelled or not finished is red instead of green (except the RAZER page's buttons).
+- The restart notice appears only when a setting that needs it was really changed, and says to use Restart, not Shut down.
+- The USB power plan row reads EITHER IS FINE once the mouse and keyboard are kept awake. On RAZER, an installed Synapse,
+  the RzCommon folder and firewall rules read EITHER IS FINE; what runs or starts by itself still reads HURTING.
+- The lists show the row picked with the keyboard, and Tab into a list picks its first row.
+- The record of what the PC had before (`perf-applied.json`) is saved with a `.bak`, which is used when the file is broken.
 - Contact Data and Windows Image Acquisition go back to Manual, unless this PC had them on Automatic.
 
 ## Build 38 (1.2.27): Snap Tap removed, nothing in software in anti-cheat games, review fixes
@@ -525,7 +542,8 @@ then open Settings and read the log. Send the lines that start with `keyboard ho
 
 ## Build 15 (1.2.4): a Performance tab that says ON/OFF and HELPING/HURTING, and reads back what is set
 
-**What to check first:** open Performance > WINDOWS on your already-tuned PC and press **CHECK AS ADMIN** once.
+**What to check first:** open Performance > WINDOWS on your already-tuned PC (builds up to 38: press **CHECK AS ADMIN**
+once).
 Most rows should read **ON · HELPING** (green). Anything that reads **HURTING** (orange) is something your
 optimizer did not set, or set differently - read the row before switching it.
 
@@ -534,7 +552,7 @@ optimizer did not set, or set differently - read the row before switching it.
 - Every row names the thing itself ("Pointer acceleration", "Print Spooler", "Steam") and has **one badge**:
   whether it is **ON** or **OFF**, and whether that is **HELPING** or **HURTING** performance. A security
   feature left on reads **SAFE DEFAULT**; something Windows will not tell an ordinary account reads
-  **CAN'T TELL** until CHECK AS ADMIN reads it.
+  **CAN'T TELL** (until CHECK AS ADMIN read it, in builds up to 38).
 - The **switch** on the right shows the side it is on. Flip it (click the switch or the badge) and the row
   says what will happen - "Will turn OFF when you press Apply - that helps performance" - outlined in the
   colour of where it is going. Nothing changes until **APPLY**; **CLEAR** drops the flips.
@@ -551,7 +569,7 @@ optimizer did not set, or set differently - read the row before switching it.
 
 - Eight settings are commands with no readable value and always read blank. They are now read where
   Windows allows it (power plan, hibernation, Nagle, NIC power saving, DEP, HPET), read with administrator
-  rights by **CHECK AS ADMIN** and at the end of every APPLY (dynamic tick, HPET, DEP, TCP auto-tuning),
+  rights by **CHECK AS ADMIN** (CHECK AGAIN after build 38) and at the end of every APPLY (dynamic tick, HPET, DEP, TCP auto-tuning),
   and otherwise show what LiteSynapse last set, saying so.
 - A setting that needs a restart and was changed this session says "takes effect after a restart".
 - Values another optimizer chose that are as good as ours count as applied (for example a priority of 2A
@@ -561,7 +579,7 @@ optimizer did not set, or set differently - read the row before switching it.
 - Start-up entries you turned off in Task Manager - including machine-wide ones and Startup-folder
   shortcuts - read OFF.
 - The Device page lists the mouse and keyboard without admin rights, reads them back in the same admin
-  run that changes them, and has CHECK AS ADMIN.
+  run that changes them, and had CHECK AS ADMIN up to build 38.
 - The result line under the buttons names what did **not** change first, then the restart notice.
 
 ### Your CPU (Ryzen 9 7950X3D)

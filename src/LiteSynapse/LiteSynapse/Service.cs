@@ -940,7 +940,7 @@ internal sealed class Service
 
 	// The Performance tab's job in flight (an apply can outlive the window, which closes for a game), so a
 	// reopened tab waits for it and shows its result instead of offering a second one alongside.
-	public Task<string> PerfJob;
+	public Task<PerfResult> PerfJob;
 
 	public int PerfJobPage;
 

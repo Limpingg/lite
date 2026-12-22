@@ -28,10 +28,9 @@ internal static class StartupApproved
 
 	private const string Approved = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\";
 
-	// Task Manager's switch for the entries LiteSynapse only reports: a machine-wide Run value (Run, or Run32
-	// for the 32-bit Run key) and a Startup-folder shortcut (StartupFolder, by file name, under HKCU for the
-	// account's folder and HKLM for the shared one). Without this an entry the user had already turned off in
-	// Task Manager read as on - and as hurting.
+	// The same switch for every other list: a machine-wide Run value (Run, or Run32 for the 32-bit Run key) and a
+	// Startup-folder shortcut (StartupFolder, by file name with its extension, under HKCU for the account's folder and
+	// HKLM for the shared one).
 	public static bool IsDisabledElsewhere(RegistryHive hive, string list, string valueName)
 	{
 		try
@@ -44,6 +43,20 @@ internal static class StartupApproved
 		{
 			return false;
 		}
+	}
+
+	public static void Disable(RegistryHive hive, string list, string valueName)
+	{
+		using RegistryKey root = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
+		using RegistryKey approved = root.CreateSubKey(Approved + list);
+		approved.SetValue(valueName, DisabledValue(DateTime.UtcNow), RegistryValueKind.Binary);
+	}
+
+	public static void Enable(RegistryHive hive, string list, string valueName)
+	{
+		using RegistryKey root = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
+		using RegistryKey approved = root.OpenSubKey(Approved + list, writable: true);
+		approved?.DeleteValue(valueName, throwOnMissingValue: false);
 	}
 
 	// absent | enabled | disabled for an HKCU Run value.
