@@ -6,6 +6,10 @@ namespace LiteSynapse;
 // The words the window shows for a key and for what a mouse button sends.
 internal static class KeyLabels
 {
+	// The keys the lists offer, the ones the key box cannot take first. F13-F24 run the macros of the side buttons.
+	public static readonly IReadOnlyList<string> Pickable = new string[3] { "KEY_TAB", "KEY_ESCAPE", "KEY_PRINT_SCREEN" }
+		.Concat(Keys2.AllNames.Where((string k) => Keys2.Vk(k) is not (>= 124 and <= 135))).Distinct().ToArray();
+
 	public static string Pretty(string key)
 	{
 		if (key == KeyTarget.Disabled)

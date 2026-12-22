@@ -10,6 +10,10 @@ public class KbProfile
 
 	public int Brightness { get; set; } = 100;
 
+	// The brightness before the lighting was switched off, for switching it on again. 0 = never switched off.
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+	public int LastBrightness { get; set; }
+
 	public Dictionary<string, string> MacroKeys { get; set; } = new Dictionary<string, string>();
 
 	// One of KbLighting.Effects.
@@ -20,4 +24,13 @@ public class KbProfile
 
 	[JsonExtensionData]
 	public Dictionary<string, JsonElement> ExtraData { get; set; }
+
+	public void SwitchLight(bool on)
+	{
+		if (Brightness > 0)
+		{
+			LastBrightness = Brightness;
+		}
+		Brightness = !on ? 0 : (LastBrightness > 0) ? LastBrightness : 50;
+	}
 }

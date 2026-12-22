@@ -344,18 +344,36 @@ internal class DarkCombo : Control
 	{
 		Form form = base.FindForm();
 		Point at = ((Control)form).PointToClient(base.Parent.PointToScreen(new Point(base.Left, base.Bottom)));
-		int rows = Math.Max(1, Math.Min(Math.Min(Items.Count, 9), (form.ClientSize.Height - at.Y - 8) / 25));
+		int want = Math.Min(Items.Count, 9);
+		int below = (form.ClientSize.Height - at.Y - 8) / 25;
+		int above = (at.Y - base.Height - 8) / 25;
+		bool up = below < want && above > below;
+		int rows = Math.Max(1, Math.Min(want, up ? above : below));
+		if (up)
+		{
+			// The list is 2 px higher than its rows and has a 1 px edge on each side.
+			at.Y -= base.Height + rows * 25 + 4;
+		}
 		ListBox list = BuildList(rows, (int i) =>
 		{
 			CloseInline(onSelf: false);
 			SelectedIndex = i;
 		});
 		((Control)list).Dock = (DockStyle)5;
+		// Esc and Tab are for the list first: in a dialog Esc would close the dialog, and Tab would leave from the end of
+		// the window instead of from this field.
+		list.PreviewKeyDown += (object _, PreviewKeyDownEventArgs k) => k.IsInputKey |= k.KeyCode == Keys.Escape || k.KeyCode == Keys.Tab;
 		((Control)list).KeyDown += (object? s, KeyEventArgs k) =>
 		{
 			if ((int)k.KeyCode == 27)
 			{
 				CloseInline(onSelf: false);
+				k.Handled = true;
+			}
+			else if (k.KeyCode == Keys.Tab)
+			{
+				CloseInline(onSelf: false);
+				form.SelectNextControl(this, !k.Shift, tabStopOnly: true, nested: true, wrap: true);
 				k.Handled = true;
 			}
 			else if ((int)k.KeyCode == 13 && ((ListControl)list).SelectedIndex >= 0)
@@ -366,44 +384,61 @@ internal class DarkCombo : Control
 				k.Handled = true;
 			}
 		};
-		inlineHost = new Panel
+		Panel host = new Panel
 		{
 			BackColor = Color.FromArgb(110, 110, 110),
 			Padding = new Padding(1),
 			Size = new Size(base.Width, ((Control)list).Height + 2),
 			Location = at
 		};
-		((Control)inlineHost).Controls.Add((Control)(object)list);
+		host.Controls.Add(list);
+		inlineHost = host;
 		popupList = list;
 		open = true;
 		base.Invalidate();
 		PopupOpened?.Invoke();
-		((Control)form).Controls.Add((Control)(object)inlineHost);
-		((Control)inlineHost).BringToFront();
+		form.Controls.Add(host);
+		host.BringToFront();
 		DarkScroll.Apply((Control)(object)list);
 		((ListControl)list).SelectedIndex = sel;
 		((Control)list).Focus();
-		outside = new OutsideClick((nint h) => h == (nint)((Control)inlineHost).Handle || h == (nint)((Control)list).Handle, (nint h) =>
+		// Once the focus has arrived where it is going: taking the list off the window in the middle of that pulls it back.
+		list.LostFocus += (object _, EventArgs _) => list.BeginInvoke(() =>
+		{
+			if (popupList == list)
+			{
+				CloseInline(onSelf: false);
+			}
+		});
+		outside = new OutsideClick((nint h) => h == (nint)host.Handle || h == (nint)((Control)list).Handle, (nint h) =>
 		{
 			CloseInline(h == (nint)base.Handle);
 		});
 		Application.AddMessageFilter((IMessageFilter)(object)outside);
 	}
 
+	public void CloseList()
+	{
+		CloseInline(onSelf: false);
+	}
+
 	private void CloseInline(bool onSelf)
 	{
-		if (open && inlineHost != null)
+		if (inlineHost != null)
 		{
-			Application.RemoveMessageFilter((IMessageFilter)(object)outside);
+			// Cleared first: moving the focus below can bring us back here.
+			Panel host = inlineHost;
+			ListBox list = popupList;
+			Application.RemoveMessageFilter(outside);
+			inlineHost = null;
+			popupList = null;
 			outside = null;
+			open = false;
 			// Back to the dropdown, not to whatever comes first in the window.
-			if (popupList != null && ((Control)popupList).Focused && base.CanFocus)
+			if (list.Focused && base.CanFocus)
 			{
 				Focus();
 			}
-			Panel host = inlineHost;
-			inlineHost = null;
-			popupList = null;
 			((Control)host).Visible = false;
 			Control parent = ((Control)host).Parent;
 			if (parent != null)
@@ -418,7 +453,6 @@ internal class DarkCombo : Control
 			{
 				((Component)(object)host).Dispose();
 			}
-			open = false;
 			base.Invalidate();
 			closedAt = Environment.TickCount64;
 			closedOnSelf = onSelf;
@@ -438,10 +472,15 @@ internal class DarkCombo : Control
 
 	protected override void Dispose(bool disposing)
 	{
-		if (disposing && outside != null)
+		if (disposing && inlineHost != null)
 		{
-			Application.RemoveMessageFilter((IMessageFilter)(object)outside);
+			Panel host = inlineHost;
+			Application.RemoveMessageFilter(outside);
+			inlineHost = null;
+			popupList = null;
 			outside = null;
+			open = false;
+			host.Dispose();
 		}
 		base.Dispose(disposing);
 	}
