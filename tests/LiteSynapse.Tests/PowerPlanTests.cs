@@ -107,6 +107,22 @@ public class PowerPlanTests
 	}
 
 	[Fact]
+	public void BackgroundAppsAreYourChoiceWhereGameBarFindsTheGame()
+	{
+		TweakRow apps = Row("bgapps");
+		SystemScanner.ForThisPc(apps, dualCcdX3D: true, lassoRunning: false);
+		Assert.Equal(Tweaks.Caution, apps.Risk);
+		Assert.Contains("may stop it running", apps.Cost);
+		foreach ((bool x3d, bool lasso) in new[] { (true, true), (false, false) })
+		{
+			apps = Row("bgapps");
+			SystemScanner.ForThisPc(apps, x3d, lasso);
+			Assert.Equal(Tweaks.Safe, apps.Risk);
+			Assert.DoesNotContain("Game Bar", apps.Cost);
+		}
+	}
+
+	[Fact]
 	public void AnyOtherCpuIsLeftAsIs()
 	{
 		TweakRow plan = Row("powerplan");

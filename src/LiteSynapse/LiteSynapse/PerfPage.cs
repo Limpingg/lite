@@ -25,9 +25,7 @@ internal sealed class PerfPage
 	// Pill order; MainForm shows these as the Performance tab's sub-tabs.
 	public static readonly string[] Pills = new string[5] { "RAZER", "DEVICE", "WINDOWS", "SERVICES", "START-UP" };
 
-	private const string Legend = "Each row says whether it is ON or OFF, and whether that is HELPING or HURTING performance. " +
-		"Flip a switch to the side you want, then press APPLY. FIX ALL HURTING flips the ones that are safe to flip; " +
-		"YOUR CHOICE rows give something up, so read them first.";
+	private const string Legend = "Flip a switch, then press APPLY. FIX ALL HURTING flips only the safe ones; read YOUR CHOICE rows first.";
 
 	private readonly Service app;
 
@@ -570,9 +568,9 @@ internal sealed class PerfPage
 			Say(index, "Flip a switch first: nothing is waiting to be applied.", problem: true);
 			return;
 		}
-		// Moving a security feature to its helping side gives up security; ask by name. (Moving one back to
-		// its safe default never needs asking.)
-		List<SwitchList.Row> risky = rows.Where((SwitchList.Row r) => r.Risk == Tweaks.Risky && r.Want == r.HelpsWhenOn).ToList();
+		// Turning a security feature, or a part of Windows that should stay on, OFF needs asking, by name.
+		// Turning one back ON never does.
+		List<SwitchList.Row> risky = rows.Where((SwitchList.Row r) => PerfModel.GivesUpSafety(r.Risk, r.Want)).ToList();
 		if (risky.Count > 0)
 		{
 			string names = string.Join("\n  ", risky.Select((SwitchList.Row r) => "- " + r.Title));
@@ -1110,7 +1108,7 @@ internal sealed class PerfPage
 				{
 					Id = "svc:" + i.Id,
 					Title = i.Name,
-					Desc = i.Costs,
+					Desc = i.Idle ? "When it runs: " + i.Costs : i.Costs,
 					Cost = "Turning it off: " + i.Lose,
 					Note = ServiceNote(i, can),
 					State = PerfModel.ServiceState(i.State),

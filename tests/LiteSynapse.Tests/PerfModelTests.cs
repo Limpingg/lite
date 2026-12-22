@@ -31,6 +31,9 @@ public class PerfModelTests
 	// A security feature left on is a safe default, not "hurting": turning it off is a trade-off, not a fix.
 	[InlineData("on", false, Tweaks.Risky, PerfModel.SafeDefault)]
 	[InlineData("off", false, Tweaks.Risky, PerfModel.Helping)]
+	// One Windows needs on (Event Log): off is the bad side, not a safe default.
+	[InlineData("off", true, Tweaks.Risky, PerfModel.Hurting)]
+	[InlineData("on", true, Tweaks.Risky, PerfModel.Helping)]
 	[InlineData("part", false, Tweaks.Safe, PerfModel.Hurting)]
 	[InlineData("unknown", false, Tweaks.Safe, PerfModel.Unknown)]
 	[InlineData("other", false, Tweaks.Safe, PerfModel.Unknown)]
@@ -99,6 +102,53 @@ public class PerfModelTests
 	{
 		string[] verdicts = { PerfModel.Helping, PerfModel.Hurting, PerfModel.Choice, PerfModel.Either, PerfModel.SafeDefault };
 		Assert.Equal(verdicts.Length, verdicts.Select(PerfModel.Effect).Distinct().Count());
+	}
+
+	private static string ServiceEffect(string service, bool on, bool idle = false)
+	{
+		ServiceCatalog.Row row = ServiceCatalog.Find(service);
+		return PerfModel.PendingEffect("svc:" + row.Service, row.KeepOn, row.Risk, PerfModel.NeutralFor(idle, can: true, row.Risk), on);
+	}
+
+	[Theory]
+	[InlineData("Schedule")]
+	[InlineData("EventLog")]
+	[InlineData("EventSystem")]
+	[InlineData("FontCache")]
+	public void AServiceWindowsNeedsAsksBeforeItGoesOffAndNotWhenItComesBack(string service)
+	{
+		ServiceCatalog.Row row = ServiceCatalog.Find(service);
+		Assert.True(PerfModel.GivesUpSafety(row.Risk, false));
+		Assert.Equal("Windows needs this on - keep it on.", ServiceEffect(service, on: false));
+		Assert.False(PerfModel.GivesUpSafety(row.Risk, true));
+		Assert.Equal("that puts the safe default back.", ServiceEffect(service, on: true));
+		Assert.Equal(PerfModel.Hurting, PerfModel.Verdict("off", row.KeepOn, row.Risk));
+	}
+
+	[Fact]
+	public void SecurityFeaturesAskOnlyWhenTurnedOff()
+	{
+		Assert.True(PerfModel.GivesUpSafety(Tweaks.Risky, false));
+		Assert.False(PerfModel.GivesUpSafety(Tweaks.Risky, true));
+		Assert.False(PerfModel.GivesUpSafety(Tweaks.Risky, null));
+		Assert.False(PerfModel.GivesUpSafety(Tweaks.Caution, false));
+		Assert.Equal("that helps performance.", ServiceEffect("mpssvc", on: false));
+		Assert.Equal("that puts the safe default back.", ServiceEffect("mpssvc", on: true));
+		// "OFF is what gives it up" has to hold for every risky setting.
+		Assert.All(Tweaks.Catalog.Where((Tweaks.Tweak t) => t.Risk == Tweaks.Risky), (Tweaks.Tweak t) => Assert.False(t.PerfOn, t.Id));
+	}
+
+	[Fact]
+	public void TurningAnIdleServiceOffIsNotCalledFine()
+	{
+		const string feature = "no speed gain right now, and it turns a feature off - read the row first.";
+		Assert.Equal(feature, ServiceEffect("WbioSrvc", on: false, idle: true));
+		// Windows Update, not running just now.
+		Assert.Equal(feature, ServiceEffect("wuauserv", on: false, idle: true));
+		Assert.Equal("no speed gain right now.", ServiceEffect("Fax", on: false, idle: true));
+		// Only services: other rows where neither side matters keep their wording.
+		Assert.Equal("either side is fine.",
+			PerfModel.PendingEffect("tweak:powerplan", true, Tweaks.Safe, PerfModel.Either, false));
 	}
 
 	[Fact]

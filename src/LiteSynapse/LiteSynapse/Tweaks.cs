@@ -534,13 +534,13 @@ internal static class Tweaks
 		},
 		new Tweak
 		{
-			// The way back from what "gamedvr" wrote up to 1.2.27. Listed only while the policy is set.
+			// The way back from what "gamedvr" wrote up to 1.2.27. Listed only while recording is blocked.
 			Id = "gamedvrpolicy",
 			Group = "gpu",
 			Title = "Game Bar recording allowed again",
-			Thing = "Game Bar recording blocked by policy",
+			Thing = "Game Bar recording blocked",
 			PerfOn = false,
-			What = "A policy on this PC stops all Game Bar recording. LiteSynapse 1.2.27 and older, and some tweak tools, set it.",
+			What = "A setting on this PC stops all Game Bar recording. Windows Settings, LiteSynapse 1.2.27 and older, and some tweak tools can set it.",
 			Cost = "It costs no performance. Turn it OFF only if you want to record or take screenshots with Game Bar.",
 			Risk = Caution,
 			Source = "lite",
@@ -732,7 +732,7 @@ internal static class Tweaks
 				new Reg("HKLM", "SOFTWARE\\Policies\\Microsoft\\Windows\\System", "PublishUserActivities", "dword", "0", Delete),
 				new Reg("HKLM", "SOFTWARE\\Policies\\Microsoft\\Windows\\System", "UploadUserActivities", "dword", "0", Delete),
 				new Reg("HKCU", "Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", "Enabled", "dword", "0", Delete) { OffAny = new[] { "1" } },
-				new Reg("HKCU", "Software\\Microsoft\\Windows\\CurrentVersion\\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", "dword", "0", Delete)
+				new Reg("HKCU", "Software\\Microsoft\\Windows\\CurrentVersion\\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", "dword", "0", Delete) { OffAny = new[] { "1" } }
 			}
 		},
 		new Tweak
@@ -759,6 +759,8 @@ internal static class Tweaks
 			PerfOn = false,
 			What = "Stops Windows installing promoted apps on its own and putting suggestions in the Start menu. " +
 				"Those installs happen in the background, whenever Windows feels like it.",
+			Cost = "Microsoft supports this only on Enterprise and Education; Windows Home and Pro may ignore it.",
+			Risk = Caution,
 			Source = "winutil",
 			NeedsAdmin = true,
 			Values = new[]
@@ -1138,6 +1140,7 @@ internal static class Tweaks
 
 	// The recorded values, or null when they must not be used. The ledger is a file any program of this account can
 	// edit, so a record that would leave the setting applied - an undo that undoes nothing - is ignored.
+	// So is one that leaves it to the driver (GPU scheduling with no value), which may well turn it on.
 	private static Dictionary<string, string> Restorable(Tweak t, Dictionary<string, string> was)
 	{
 		if (was == null || t.Risk == Risky)
@@ -1145,7 +1148,7 @@ internal static class Tweaks
 			return null;
 		}
 		string after = StateOf(t, (Reg r) => OffValue(r, was) is string v && v != Delete && v != NotOn ? v : null);
-		return (after == "on") ? null : was;
+		return (after == "on" || after == "unknown") ? null : was;
 	}
 
 	// What Off writes for one value: the recorded one when it fits the catalog's kind, else the catalog's Off.

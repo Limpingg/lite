@@ -722,20 +722,22 @@ internal static class SystemScanner
 		Tweaks.Reg[] recording = Tweaks.Find("gamedvrpolicy").Values;
 		object allowDvr = ReadValue(recording.Single((Tweaks.Reg r) => r.Name == "AllowGameDVR"));
 		object appCapture = ReadValue(recording.Single((Tweaks.Reg r) => r.Name == "AppCaptureEnabled"));
+		bool recordingBlocked = RecordingBlocked(allowDvr, appCapture);
 		foreach (Tweaks.Tweak t in Tweaks.Catalog)
 		{
-			if ((t.Id == "vcache" && !x3d) || (t.Id == "gamedvrpolicy" && !(allowDvr is int allow && allow == 0)))
+			if ((t.Id == "vcache" && !x3d) || (t.Id == "gamedvrpolicy" && !recordingBlocked))
 			{
 				continue;
 			}
 			string read = Tweaks.StateOf(t, ReadValue);
-			if (t.Id == "gamedvr")
+			if (t.Id == "gamedvr" && recordingBlocked)
 			{
-				read = RecordingState(read, allowDvr, appCapture);
+				// Background recording is off too when all Game Bar recording is.
+				read = "on";
 			}
 			else if (t.Id == "gamedvrpolicy")
 			{
-				// The policy alone blocks recording, whatever the account's own two switches say.
+				// Any one of its values blocks recording, whatever the others say.
 				read = "off";
 			}
 			bool running = false;
@@ -811,6 +813,10 @@ internal static class SystemScanner
 			{
 				row.Note = "Press CHECK AS ADMIN to look for leftovers from other tweak tools.";
 			}
+			else if (t.Id == "gamedvr" && recordingBlocked)
+			{
+				row.Note = "All Game Bar recording is blocked on this PC. Turn OFF \"" + Tweaks.Find("gamedvrpolicy").Thing + "\" first.";
+			}
 			ForThisPc(row, x3d, lasso);
 			if (t.Id == "vcache" && GameBarInstalled() is bool gameBar)
 			{
@@ -821,10 +827,10 @@ internal static class SystemScanner
 		return rows;
 	}
 
-	// Background recording is off too when all Game Bar recording is.
-	internal static string RecordingState(string read, object allowGameDvr, object appCapture)
+	// All Game Bar recording is off, by policy or in Settings.
+	internal static bool RecordingBlocked(object allowGameDvr, object appCapture)
 	{
-		return (allowGameDvr is int a && a == 0) || (appCapture is int c && c == 0) ? "on" : read;
+		return (allowGameDvr is int a && a == 0) || (appCapture is int c && c == 0);
 	}
 
 	// Where this PC's hardware changes which side helps. Pure, so it is tested. lassoRunning: Process Lasso's
@@ -864,6 +870,10 @@ internal static class SystemScanner
 			break;
 		case "gamemode":
 			row.What += " On your CPU it is also what tells AMD's V-Cache driver a game is running.";
+			break;
+		case "bgapps":
+			row.Risk = Tweaks.Caution;
+			row.Cost += " On your CPU, Xbox Game Bar helps keep games on the fast cores, and this may stop it running in the background.";
 			break;
 		case "vcache":
 			if (row.State == "off")

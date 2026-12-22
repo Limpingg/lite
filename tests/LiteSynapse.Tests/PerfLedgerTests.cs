@@ -134,6 +134,15 @@ public class PerfLedgerTests
 	}
 
 	[Fact]
+	public void GpuSchedulingIsWrittenOffWhenItHadNoValue()
+	{
+		// Removing the value would leave it to the driver, which may keep it on.
+		string script = Undo("hags", CaptureOf("hags", (Tweaks.Reg r) => null));
+		Assert.Contains("-Name 'HwSchMode' -PropertyType DWord -Value 1 ", script);
+		Assert.DoesNotContain("Remove-ItemProperty", script);
+	}
+
+	[Fact]
 	public void OnlyWhatCanBeGoneBackToIsRecorded()
 	{
 		// Already applied, by the user or another tool: there is nothing of LiteSynapse's to undo.
