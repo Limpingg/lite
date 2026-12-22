@@ -106,6 +106,51 @@ public class PerfLedgerTests
 		}
 	}
 
+	[Fact]
+	public void ABrokenLedgerFallsBackToTheSaveBeforeIt()
+	{
+		string dir = Path.Combine(Path.GetTempPath(), "ls-ledger-" + Guid.NewGuid().ToString("N"));
+		string file = Path.Combine(dir, "perf-applied.json");
+		try
+		{
+			PerfLedger ledger = PerfLedger.Load(file);
+			ledger.Set("netthrottle", true, Boot, new Dictionary<string, string> { ["NetworkThrottlingIndex"] = "70" });
+			ledger.Save();
+			ledger.Set("nagle", true, Boot);
+			ledger.Save();
+			// What a power cut can leave.
+			File.WriteAllBytes(file, new byte[64]);
+			PerfLedger back = PerfLedger.Load(file);
+			Assert.Equal("70", back.Get("NETTHROTTLE").Before["NetworkThrottlingIndex"]);
+			// Read several times per scan: one copy of the bad file, not one per read.
+			PerfLedger.Load(file);
+			Assert.Single(Directory.GetFiles(dir, "*.corrupt*"));
+			// The next save keeps the older values.
+			back.Set("dep", true, Boot);
+			back.Save();
+			Assert.NotNull(PerfLedger.Load(file).Get("netthrottle").Before);
+		}
+		finally
+		{
+			if (Directory.Exists(dir))
+			{
+				Directory.Delete(dir, recursive: true);
+			}
+		}
+	}
+
+	[Fact]
+	public void OnlyAChangeThatStillStandsIsMarkedAsOurs()
+	{
+		Assert.Equal(Boot, PerfLedger.ChangedAt(new PerfLedger.Entry { On = true, At = Boot }, changedTo: true, still: true));
+		// Undone by another program, undone by LiteSynapse, never made.
+		Assert.Null(PerfLedger.ChangedAt(new PerfLedger.Entry { On = true, At = Boot }, changedTo: true, still: false));
+		Assert.Null(PerfLedger.ChangedAt(new PerfLedger.Entry { On = false, At = Boot }, changedTo: true, still: true));
+		Assert.Null(PerfLedger.ChangedAt(null, changedTo: true, still: true));
+		// A service LiteSynapse turned off.
+		Assert.Equal(Boot, PerfLedger.ChangedAt(new PerfLedger.Entry { On = false, At = Boot }, changedTo: false, still: true));
+	}
+
 	private static Dictionary<string, string> CaptureOf(string id, Func<Tweaks.Reg, object> value)
 	{
 		return Tweaks.Capture(Tweaks.Find(id), (Tweaks.Reg r) => (true, value(r)));

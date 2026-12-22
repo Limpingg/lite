@@ -3,6 +3,14 @@ using System.Collections.Generic;
 
 namespace LiteSynapse;
 
+// What a Performance job says when it ends, and whether something in it did not go through.
+public readonly record struct PerfResult(string Text, bool Problem)
+{
+	public static implicit operator PerfResult(string text) => new PerfResult(text, Problem: false);
+
+	public static implicit operator string(PerfResult r) => r.Text;
+}
+
 // What the Performance tab says about one row, worked out from what the scan read. Kept apart from the drawing
 // so the rules are tested.
 //
@@ -102,8 +110,8 @@ internal static class PerfModel
 	}
 
 	// The neutral verdict a setting or service row asks for. A row that cannot be switched here is not a choice:
-	// on its hurting side it still counts as hurting. Report rows (a running Synapse, a flagged start-up program)
-	// use Caution too, but only to colour their tag, so they never come through here.
+	// on its hurting side it still counts as hurting. Report rows (a running Synapse) and this account's flagged
+	// start-up programs use Caution too, but only to color their tag, so they never come through here.
 	public static string NeutralFor(bool either, bool can, string risk)
 	{
 		if (either)
@@ -265,6 +273,21 @@ internal static class PerfModel
 		}
 		return false;
 	}
+
+	// How careful to be with a start-up entry's switch. everyone: it starts for every account. That list often holds
+	// driver helpers (audio, touchpad), so those are the user's choice and FIX ALL leaves them alone.
+	public static string StartupRisk(bool security, bool helps, bool flagged, bool everyone)
+	{
+		if (security)
+		{
+			return Tweaks.Risky;
+		}
+		return (flagged || (everyone && !helps)) ? Tweaks.Caution : Tweaks.Safe;
+	}
+
+	// What to say about a restart. With Fast Startup, Shut down saves Windows' kernel and drivers to disk instead of
+	// closing them; only Restart starts them fresh.
+	public const string RestartHow = "Start, Power, Restart. Shut down may not be enough.";
 
 	// Start-up entries that are Windows' own security: turning one off is a trade-off, not a fix.
 	public static bool IsSecurity(string name, string path)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
@@ -16,7 +17,7 @@ namespace LiteSynapse;
 // a page can be fixed in two clicks. Nothing changes until APPLY, and a row can go back the same way.
 //
 //   Razer        what Razer's own software left behind (reported; clean-up buttons)
-//   Device       whether Windows may power the mouse and keyboard down
+//   Device       whether Windows may power the mouse and keyboard down, and the monitors' refresh rates
 //   Windows      the settings catalog, grouped
 //   Services     Windows services worth turning off on a gaming PC
 //   Start-up     what starts with Windows, and a Defender scan of any of it
@@ -53,10 +54,14 @@ internal sealed class PerfPage
 	private PillButton razerTools;
 
 	// Buttons whose caption carries a count: (page, button, caption with {0}, caption with nothing to count,
-	// which count). A button that says how many rows it will change is the difference between "I meant that"
+	// which count, see Action2.Counts). A button that says how many rows it will change is the difference between "I meant that"
 	// and "I did not".
-	private readonly List<(int Page, PillButton Button, string Some, string None, bool Pending)> counted =
-		new List<(int, PillButton, string, string, bool)>();
+	private readonly List<(int Page, PillButton Button, string Some, string None, string Counts)> counted =
+		new List<(int, PillButton, string, string, string)>();
+
+	// The settings only an administrator can see were read since LiteSynapse started. Its own flag: opening SERVICES or
+	// START-UP first fills the scan the WINDOWS page also shows, without that read.
+	private static volatile bool settingsRead;
 
 	// Which pages have been filled since the window opened, so switching back does not re-read the PC.
 	private readonly bool[] loaded = new bool[5];
@@ -80,7 +85,7 @@ internal sealed class PerfPage
 		pages[4] = BuildStartup();
 		// A job started by the window before this one (it closed for a game while an apply ran) is still
 		// running: wait for it rather than offer a second one, and show what it said when it ends.
-		Task<string> running = app.PerfJob;
+		Task<PerfResult> running = app.PerfJob;
 		if (running != null && !running.IsCompleted)
 		{
 			Attach(Math.Max(0, Math.Min(pages.Length - 1, app.PerfJobPage)), "Still applying what was started before...", running);
@@ -157,12 +162,11 @@ internal sealed class PerfPage
 		case 1:
 			if (!app.Tuning.Checked)
 			{
-				Work(1, "Asking Windows about the devices...", () =>
-				{
-					app.RefreshTuning();
-					return "Checked.";
-				});
+				Work(1, "Asking Windows about the devices...", ReadDevices);
 			}
+			break;
+		case 2 when !settingsRead:
+			Work(2, "Reading the settings...", ReadSettings);
 			break;
 		default:
 			if (!app.Scan.Checked || app.ScanStale)
@@ -175,6 +179,21 @@ internal sealed class PerfPage
 			}
 			break;
 		}
+	}
+
+	private PerfResult ReadDevices()
+	{
+		app.RefreshTuning();
+		return app.Tuning.Readable ? DeviceTuning.Summary(app.Tuning) : new PerfResult(DeviceTuning.Unreadable, Problem: true);
+	}
+
+	// The administrator read, then the scan that shows it. The scan runs either way: the other settings do not need it.
+	private PerfResult ReadSettings()
+	{
+		settingsRead = true;
+		string problem = SystemScanner.ReadAsAdmin();
+		app.RunScan();
+		return (problem == null) ? "Checked." : new PerfResult("Some settings could not be read. " + problem, Problem: true);
 	}
 
 	// ---- Layout helpers -------------------------------------------------------------------------------
@@ -190,7 +209,8 @@ internal sealed class PerfPage
 		public readonly Action Click;
 
 		// Some: the caption with a count ("APPLY {0} CHANGES"); None: without one. counts: "pending" for the
-		// rows waiting to be applied, "fixable" for the rows FIX ALL would flip, null for no count.
+		// rows waiting to be applied, "fixable" for the rows FIX ALL would flip, "ours" for the rows UNDO MY CHANGES
+		// would flip, null for no count.
 		public readonly string Counts;
 
 		public Action2(string some, string none, bool primary, string counts, Action click)
@@ -273,7 +293,7 @@ internal sealed class PerfPage
 			row.Add(b);
 			if (a.Counts != null)
 			{
-				counted.Add((index, b, a.Some, a.None, a.Counts == "pending"));
+				counted.Add((index, b, a.Some, a.None, a.Counts));
 			}
 		}
 		Label note = new Label
@@ -387,13 +407,19 @@ internal sealed class PerfPage
 		}
 		int pending = list.PendingCount;
 		int fixable = list.Fixable.Count();
-		foreach ((int page, PillButton button, string some, string none, bool isPending) in counted)
+		int ours = list.Undoable.Count();
+		foreach ((int page, PillButton button, string some, string none, string counts) in counted)
 		{
 			if (page != index || button.IsDisposed)
 			{
 				continue;
 			}
-			int n = isPending ? pending : fixable;
+			int n = counts switch
+			{
+				"pending" => pending,
+				"fixable" => fixable,
+				_ => ours
+			};
 			button.Text = (n > 0) ? string.Format(some, n) : none;
 			button.Invalidate();
 		}
@@ -416,7 +442,7 @@ internal sealed class PerfPage
 
 	// Runs the slow part off the UI thread, with the buttons disabled while it does.
 	// applied: the rows an APPLY is trying; their flips are dropped when it ends (see Attach).
-	private void Work(int index, string pending, Func<string> job, ICollection<string> applied = null)
+	private void Work(int index, string pending, Func<PerfResult> job, ICollection<string> applied = null)
 	{
 		if (busy)
 		{
@@ -424,7 +450,7 @@ internal sealed class PerfPage
 		}
 		// Below normal priority: these reads (every service, signatures, a WMI query) must not compete with a
 		// game that is starting while they finish.
-		Task<string> task = Task.Run(() =>
+		Task<PerfResult> task = Task.Run(() =>
 		{
 			System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.BelowNormal;
 			try
@@ -442,7 +468,7 @@ internal sealed class PerfPage
 	}
 
 	// Disables the buttons until the job ends, then refreshes and says what it said.
-	private void Attach(int index, string pending, Task<string> task, ICollection<string> applied = null)
+	private void Attach(int index, string pending, Task<PerfResult> task, ICollection<string> applied = null)
 	{
 		busy = true;
 		foreach (PillButton b in buttons)
@@ -450,7 +476,7 @@ internal sealed class PerfPage
 			b.Enabled = false;
 		}
 		Say(index, pending);
-		task.ContinueWith((Task<string> t) =>
+		task.ContinueWith((Task<PerfResult> t) =>
 		{
 			if (owner == null || owner.IsDisposed || !owner.IsHandleCreated)
 			{
@@ -468,7 +494,7 @@ internal sealed class PerfPage
 					}
 					string message = t.IsFaulted
 						? ("Could not finish: " + (t.Exception?.GetBaseException().Message ?? "unknown error"))
-						: t.Result;
+						: t.Result.Text;
 					// The Windows, Services and Start-up pages all read the same scan, so a change made on one
 					// leaves the others showing the state from before it. Mark them for a re-fill and redraw the
 					// one in front now.
@@ -476,14 +502,14 @@ internal sealed class PerfPage
 					loaded[index] = true;
 					// An APPLY has had its go: what went through now reads as set, and what Windows refused is
 					// named in the message and on its row, instead of staying queued for an APPLY that cannot
-					// succeed either. A cancelled consent prompt changed nothing, so those flips are kept.
+					// succeed either. A cancelled permission prompt changed nothing, so those flips are kept.
 					if (applied != null && lists[index] != null && !t.IsFaulted
 						&& !message.StartsWith("Cancelled", StringComparison.Ordinal))
 					{
 						lists[index].ClearPending(applied);
 					}
 					Refresh(index);
-					Say(index, message, t.IsFaulted);
+					Say(index, message, t.IsFaulted || t.Result.Problem);
 					// The page on screen may be another one, opened while this ran: its own read was dropped
 					// while busy, so fill it now and start that read.
 					if (current != index)
@@ -523,7 +549,7 @@ internal sealed class PerfPage
 			}
 			if (unknown > 0)
 			{
-				rest += $" {unknown} row(s) can't be read" + ((index == 1 || index == 2) ? " - press CHECK AS ADMIN." : ".");
+				rest += $" {unknown} row(s) can't be read" + ((index == 1 || index == 2) ? " - press CHECK AGAIN." : ".");
 			}
 			if (n > 0)
 			{
@@ -555,6 +581,19 @@ internal sealed class PerfPage
 		{
 			lists[index].ClearPending();
 			Say(index, "Nothing is waiting to be applied.");
+		});
+	}
+
+	// Flips back what LiteSynapse changed (the ledger knows), for the user to look over and APPLY. Each row then goes back
+	// to what this PC had before when that was recorded, else to Windows' default.
+	private Action2 UndoOurs(int index)
+	{
+		return new Action2("UNDO MY CHANGES ({0})", "UNDO MY CHANGES", false, "ours", () =>
+		{
+			int n = lists[index].UndoOurs();
+			Say(index, (n > 0)
+				? $"{n} switch(es) flipped back. Check them, then press APPLY."
+				: "Nothing LiteSynapse changed on this page is left to undo.");
 		});
 	}
 
@@ -615,28 +654,50 @@ internal sealed class PerfPage
 			Say(index, "Nothing that can be switched from here was changed.", problem: true);
 			return;
 		}
-		Work(index, "Applying " + choices.Count + " change(s)...",
-			() => app.ScanApply(choices), applied);
+		// Not through Service.ScanApply and the like, which hand back only the text and lose whether it is a problem.
+		Work(index, "Applying " + choices.Count + " change(s)...", () =>
+		{
+			PerfResult r = SystemScanner.Apply(choices);
+			app.RunScan();
+			if (choices.Any(((string Kind, string Id, bool On) c) => c.Kind == "start"))
+			{
+				app.RefreshRazer(deep: false);
+			}
+			return r;
+		}, applied);
 	}
 
-	// The Device page's switches are "power saving": OFF keeps the device awake.
+	// The Device page's switches are "power saving" (OFF keeps the device awake) and "wake the PC".
 	private void ApplyDevices(List<SwitchList.Row> rows, ICollection<string> applied)
 	{
 		List<string> awake = new List<string>();
 		List<string> allow = new List<string>();
+		List<string> wake = new List<string>();
+		List<string> noWake = new List<string>();
 		foreach (SwitchList.Row r in rows)
 		{
-			if (r.Id.StartsWith("dev:", StringComparison.Ordinal))
+			(string kind, string device) = Split(r.Id);
+			switch (kind)
 			{
-				(r.Want.Value ? allow : awake).Add(r.Id.Substring(4));
+			case "dev":
+				(r.Want.Value ? allow : awake).Add(device);
+				break;
+			case "wake":
+				(r.Want.Value ? wake : noWake).Add(device);
+				break;
 			}
 		}
-		Work(1, "Waiting for Windows to ask permission...",
-			() => app.TuneDevices(awake, allow), applied);
+		Work(1, "Applying...", () =>
+		{
+			PerfResult r = DeviceTuning.Apply(awake, allow, out _, wake, noWake);
+			// Read again rather than handed over: only the service can set the state the page shows.
+			app.RefreshTuning();
+			return r;
+		}, applied);
 	}
 
-	// "tweak:accel" -> ("tweak", "accel"); "file:C:\\x.exe" -> ("file", "C:\\x.exe"). Only the first colon
-	// separates, because the rest of the id may be a Windows path.
+	// "tweak:accel" -> ("tweak", "accel"). Only the first colon separates: a program can choose a start-up entry's name,
+	// colons included.
 	private static (string Kind, string What) Split(string id)
 	{
 		string s = id ?? "";
@@ -656,7 +717,7 @@ internal sealed class PerfPage
 				app.RefreshRazer(deep: true);
 				return "Checked.";
 			})),
-			Plain("TURN OFF RAZER SERVICES", true, () => Work(0, "Waiting for Windows to ask permission...",
+			Plain("TURN OFF RAZER SERVICES", true, () => Work(0, "Applying...",
 				() => app.RazerCleanup("disableServices"))),
 			Plain("FIX DEAD RAZER DEVICES", false, FixDeadDevices),
 			Plain("REPAIR TOOLS...", false, ShowRepairTools));
@@ -677,7 +738,7 @@ internal sealed class PerfPage
 		{
 			("TURN ON RAZER SERVICES  -  puts back what TURN OFF turned off", TurnOnServices),
 			("FIX DEAD RAZER DEVICES  -  the mouse or keyboard no longer works after a Razer driver install", FixDeadDevices),
-			("TURN OFF GAME MANAGER  -  only Razer's service that watches your games", () => Work(0, "Waiting for Windows to ask permission...",
+			("TURN OFF GAME MANAGER  -  only Razer's service that watches your games", () => Work(0, "Applying...",
 				() => app.RazerCleanup("disableGameManager"))),
 			("FILTER DRIVERS  -  how to remove Razer's drivers by hand", () => Work(0, "Working...", () => app.RazerCleanup("driverGuide")))
 		})
@@ -713,7 +774,7 @@ internal sealed class PerfPage
 			Say(0, "Nothing was changed.");
 			return;
 		}
-		Work(0, "Waiting for Windows to ask permission...", () => app.RazerCleanup("enableServices"));
+		Work(0, "Applying...", () => app.RazerCleanup("enableServices"));
 	}
 
 	private void FixDeadDevices()
@@ -745,8 +806,8 @@ internal sealed class PerfPage
 			return;
 		}
 		rows.Add(Header("Synapse", ""));
-		rows.Add(Info("Razer Synapse installed", r.SynapseInstalled ? "Installed on this PC." : "Not installed.",
-			r.SynapseInstalled ? "on" : "off"));
+		rows.Add(Info("Razer Synapse installed", r.SynapseInstalled ? "Installed on this PC. It costs nothing while it is not running. To remove it: Windows Settings, Apps." : "Not installed.",
+			r.SynapseInstalled ? "on" : "off", neutral: r.SynapseInstalled ? PerfModel.Either : ""));
 		if (r.SynapseRunning)
 		{
 			rows.Add(Info("Razer Synapse running",
@@ -763,7 +824,7 @@ internal sealed class PerfPage
 		rows.Add(Info("Razer Game Manager Service 3", GmsText(r.GmsService), PerfModel.ServiceState(r.GmsService)));
 		if (r.RzCommon)
 		{
-			rows.Add(Info("RzCommon folder", "Razer's shared files are still in ProgramData.", "on"));
+			rows.Add(Info("RzCommon folder", "Razer's shared files are still in ProgramData. Files cost no speed.", "on", neutral: PerfModel.Either));
 		}
 
 		rows.Add(Header("Services", !r.Deep
@@ -816,8 +877,9 @@ internal sealed class PerfPage
 			? "Not read yet: press CHECK AGAIN for the firewall rules."
 			: (r.FirewallRules == 0
 				? "No firewall rules for Razer software."
-				: $"{r.FirewallRules} rule(s) let Razer software through the firewall."),
-			!r.Deep ? "unknown" : (r.FirewallRules == 0 ? "off" : "on")));
+				: $"{r.FirewallRules} rule(s) let Razer software through the firewall. Rules cost no speed."),
+			!r.Deep ? "unknown" : (r.FirewallRules == 0 ? "off" : "on"),
+			neutral: (r.FirewallRules > 0) ? PerfModel.Either : ""));
 		if (r.FilterDrivers.Count == 0)
 		{
 			rows.Add(Info("Razer filter drivers", "None of Razer's filter drivers are on the devices.", "off"));
@@ -857,16 +919,14 @@ internal sealed class PerfPage
 			"Whether Windows may power the mouse and keyboard down between reports. A device that is allowed to idle has " +
 			"to wake up before the first movement of a flick gets through - the one kind of latency you feel rather than measure.",
 			true,
-			Plain("CHECK AGAIN", false, () => Work(1, "Asking Windows about the devices...", () =>
-			{
-				app.RefreshTuning();
-				return DeviceTuning.Summary(app.Tuning);
-			})),
-			Plain("CHECK AS ADMIN", false, () => Work(1, "Waiting for Windows to ask permission...",
-				() => app.CheckDevicesAsAdmin())),
+			Plain("CHECK AGAIN", false, () => Work(1, "Asking Windows about the devices...", ReadDevices)),
 			FixAll(1),
 			ApplyButton(1),
-			Undo(1));
+			Undo(1),
+			Plain("DISPLAY SETTINGS", false, () => Process.Start(new ProcessStartInfo("ms-settings:display-advanced")
+			{
+				UseShellExecute = true
+			})?.Dispose()));
 	}
 
 	private void FillDevice()
@@ -880,13 +940,13 @@ internal sealed class PerfPage
 			return;
 		}
 		string where = s.AdminAtUtc.HasValue
-			? $" Windows only tells an administrator, so these are as last read with administrator rights ({s.AdminAtUtc.Value.ToLocalTime():g})."
+			? $" Windows did not answer just now, so these are from the last read ({s.AdminAtUtc.Value.ToLocalTime():g})."
 			: "";
 		rows.Add(Header("Your devices", s.Devices.Count > 0
 			? "\"Allow the computer to turn off this device to save power\" on each device's Power Management tab." + where
 			: (s.Readable
 				? "No Razer device answered. Plug the mouse in and press CHECK AGAIN."
-				: "Windows would not list the devices. Press CHECK AS ADMIN.")));
+				: "Windows would not list the devices. Press CHECK AGAIN.")));
 		foreach (TunedDevice d in s.Devices)
 		{
 			rows.Add(new SwitchList.Row
@@ -894,14 +954,40 @@ internal sealed class PerfPage
 				Id = "dev:" + d.Instance,
 				Title = "Power saving: " + d.Name,
 				Desc = "ON lets Windows power the device down when it thinks it is idle; OFF keeps it awake.",
-				Note = d.Known ? "" : "Windows will not say how this one is set without administrator rights. Switching it " +
-					"runs as administrator and reads it back, or press CHECK AS ADMIN.",
+				Note = d.Known ? "" : "Windows did not say how this one is set. Press CHECK AGAIN, or switch it: APPLY reads it back.",
 				State = d.Known ? (d.PowerSaving ? "on" : "off") : "unknown",
 				HelpsWhenOn = false,
 				Risk = Tweaks.Safe,
 				Can = true
 			});
 		}
+		List<TunedDevice> wakers = s.Devices.Where((TunedDevice d) => d.Wakes.HasValue).ToList();
+		if (wakers.Count > 0)
+		{
+			rows.Add(Header("Waking the PC", "Has nothing to do with speed. Older versions of LiteSynapse turned this off together with power saving."));
+			foreach (TunedDevice d in wakers)
+			{
+				rows.Add(new SwitchList.Row
+				{
+					Id = "wake:" + d.Instance,
+					Title = "Wake the PC from sleep: " + d.Name,
+					Desc = "ON lets a key press or a mouse move wake the PC. If it is ON and the PC still does not wake, turn power saving ON for this device too.",
+					State = d.Wakes.Value ? "on" : "off",
+					HelpsWhenOn = true,
+					Neutral = PerfModel.Either,
+					Can = true
+				});
+			}
+		}
+		if (s.Monitors.Count > 0)
+		{
+			rows.Add(Header("Your monitors", "Read only. DISPLAY SETTINGS opens the Windows page where you change it."));
+			for (int i = 0; i < s.Monitors.Count; i++)
+			{
+				rows.Add(MonitorRow(s.Monitors[i], i + 1));
+			}
+		}
+		bool awake = s.Devices.Count > 0 && s.Devices.All((TunedDevice d) => d.Known && !d.PowerSaving);
 		rows.Add(Header("Power plan", "The active plan's own USB setting, which applies to every USB port. Shown only: " +
 			"LiteSynapse never changes your power plan."));
 		rows.Add(new SwitchList.Row
@@ -914,15 +1000,42 @@ internal sealed class PerfPage
 				"off" => "The active power plan never suspends idle USB devices.",
 				_ => "Could not read it from the active power plan."
 			},
-			Note = "Read only: it is part of your power plan, which LiteSynapse leaves as it is.",
+			Note = awake
+				? "Your mouse and keyboard are already kept awake, so this does not matter for them."
+				: "Read only: LiteSynapse never changes your power plan." + ((s.UsbSuspend == "on" && s.Devices.Count > 0)
+					? " Turn power saving OFF for the devices above instead."
+					: ""),
 			State = s.UsbSuspend,
 			HelpsWhenOn = false,
+			Neutral = awake ? PerfModel.Either : "",
 			// The power plan is the user's: read, never written.
 			Can = false
 		});
 		rows.Add(Header("The rest of the input settings are on the Windows page",
 			"Pointer acceleration, pointer speed, the background raw-input cap and the mouse and keyboard buffers."));
 		SetItems(1, rows);
+	}
+
+	private static SwitchList.Row MonitorRow(MonitorState m, int number)
+	{
+		string runs = m.State switch
+		{
+			"off" => $"Running at {m.Hz} Hz, can do {m.BestHz} Hz over this cable and port. Press DISPLAY SETTINGS, pick this monitor, then pick {m.BestHz} Hz.",
+			"on" => $"Running at {m.Hz} Hz, the most it offers at this resolution.",
+			_ => "Windows did not say what it runs at."
+		};
+		return new SwitchList.Row
+		{
+			Id = "monitor:" + m.Id,
+			Title = "Highest refresh rate: Monitor " + number + (m.Main ? " (main)" : ""),
+			Desc = $"{runs} {m.Width} x {m.Height}. Connected to: {m.Adapter}.",
+			Note = m.OnMotherboard
+				? "Plugged into the motherboard. For the monitor you play on, move the cable to the graphics card."
+				: "",
+			State = m.State,
+			HelpsWhenOn = true,
+			Can = false
+		};
 	}
 
 	// ---- Windows settings ----------------------------------------------------------------------------
@@ -933,16 +1046,11 @@ internal sealed class PerfPage
 			"From the FR33THY, Chris Titus and other trusted guides. Each row says where it comes from and what it costs. " +
 			"The last group trades security for speed, so FIX ALL HURTING never touches it.",
 			true,
-			Plain("CHECK AGAIN", false, () => Work(2, "Reading the settings...", () =>
-			{
-				app.RunScan();
-				return "Checked.";
-			})),
-			Plain("CHECK AS ADMIN", false, () => Work(2, "Waiting for Windows to ask permission...",
-				() => app.CheckSettingsAsAdmin())),
+			Plain("CHECK AGAIN", false, () => Work(2, "Reading the settings...", ReadSettings)),
 			FixAll(2),
 			ApplyButton(2),
-			Undo(2));
+			Undo(2),
+			UndoOurs(2));
 	}
 
 	private void FillWindows()
@@ -974,11 +1082,12 @@ internal sealed class PerfPage
 					Title = (t.Thing.Length > 0) ? t.Thing : t.Title,
 					Desc = t.What + " Source: " + Tweaks.SourceText(t.Source) + ".",
 					Cost = Costly(t),
-					Note = t.ReportOnly
+					Note = ((t.ReportOnly
 						? ReportOnlyNote(t)
 						: ((t.OneWay && helping)
 							? ("Already right, so there is no switch: this one has no other value worth setting from here. " + t.Note).Trim()
-							: (t.Note.Length > 0 ? t.Note : HowKnown(t))),
+							: (t.Note.Length > 0 ? t.Note : HowKnown(t)))) + ChangedText(t.ChangedAt)).Trim(),
+					Ours = t.ChangedAt.HasValue,
 					State = thing,
 					HelpsWhenOn = t.PerfOn,
 					AppliedOn = t.AppliedOn,
@@ -991,6 +1100,11 @@ internal sealed class PerfPage
 			}
 		}
 		SetItems(2, rows);
+	}
+
+	private static string ChangedText(DateTime? atUtc)
+	{
+		return atUtc.HasValue ? $" Changed by LiteSynapse on {atUtc.Value.ToLocalTime():d}." : "";
 	}
 
 	// A row that is only read (the power plan, AMD's V-Cache service): nothing about switching, since there is no switch.
@@ -1011,16 +1125,15 @@ internal sealed class PerfPage
 	{
 		if (t.Restart)
 		{
-			return "Set by LiteSynapse this session - takes effect after a restart.";
+			return "Takes effect after a restart: " + PerfModel.RestartHow;
 		}
 		if (t.Remembered)
 		{
-			return "Windows does not report this one without administrator rights, so this is what LiteSynapse last set. " +
-				"CHECK AS ADMIN reads it.";
+			return "Windows did not say how this one is set, so this is what LiteSynapse last set.";
 		}
 		if (t.FromAdmin.HasValue)
 		{
-			return $"Read with administrator rights ({t.FromAdmin.Value.ToLocalTime():g}).";
+			return $"Read {t.FromAdmin.Value.ToLocalTime():g}.";
 		}
 		if (t.State == "other")
 		{
@@ -1032,7 +1145,7 @@ internal sealed class PerfPage
 		}
 		if (t.State == "unknown")
 		{
-			return "Windows only shows this one to an administrator. Press CHECK AS ADMIN to read it, or switch it to set it.";
+			return "Windows did not say how this one is set. Press CHECK AGAIN, or switch it to set it.";
 		}
 		if (t.State == "part")
 		{
@@ -1072,7 +1185,8 @@ internal sealed class PerfPage
 			})),
 			FixAll(3),
 			ApplyButton(3),
-			Undo(3));
+			Undo(3),
+			UndoOurs(3));
 	}
 
 	private void FillServices()
@@ -1110,7 +1224,8 @@ internal sealed class PerfPage
 					Title = i.Name,
 					Desc = i.Idle ? "When it runs: " + i.Costs : i.Costs,
 					Cost = "Turning it off: " + i.Lose,
-					Note = ServiceNote(i, can),
+					Note = (ServiceNote(i, can) + ChangedText(i.ChangedAt)).Trim(),
+					Ours = i.ChangedAt.HasValue,
 					State = PerfModel.ServiceState(i.State),
 					HelpsWhenOn = i.KeepOn,
 					Neutral = PerfModel.NeutralFor(i.Idle, can, i.Risk),
@@ -1184,7 +1299,7 @@ internal sealed class PerfPage
 			return;
 		}
 		Work(4, "Asking Microsoft Defender to scan " + row.Title + "...",
-			() => app.DefenderScan(path));
+			() => SystemScanner.DefenderScan(path));
 	}
 
 	private void FillStartup()
@@ -1218,7 +1333,7 @@ internal sealed class PerfPage
 		}
 		rows.Add(Header("Starts with Windows", rest.Count == 0
 			? "Nothing else starts with Windows."
-			: "Switching one is the same switch as Task Manager's Startup apps, and only for this account."));
+			: "Switching one is the same switch as Task Manager's Startup apps."));
 		foreach (ScanItem i in rest)
 		{
 			rows.Add(StartupRow(i));
@@ -1239,31 +1354,21 @@ internal sealed class PerfPage
 			facts.Add("Holding a network connection right now.");
 		}
 		bool can = i.CanDisable || i.CanEnable;
-		string note = "";
-		if (i.Scope == "HKLM")
-		{
-			note = "Starts for every account, which LiteSynapse cannot switch from here.";
-		}
-		else if (i.Scope == "folder")
-		{
-			note = "A shortcut in the Startup folder; delete the shortcut to stop it.";
-		}
 		bool helps = PerfModel.HelpsAtSignIn(i.Name, i.Path);
-		bool security = PerfModel.IsSecurity(i.Name, i.Path);
+		string risk = PerfModel.StartupRisk(PerfModel.IsSecurity(i.Name, i.Path), helps, i.Flag.Length > 0, i.Everyone);
 		return new SwitchList.Row
 		{
-			// "start:" is a row with a switch; "file:" is one LiteSynapse can only report on. Either way Path
-			// carries the program's file, so Defender can be pointed at it.
-			Id = can ? ("start:" + i.Id) : ("file:" + i.Id),
+			Id = "start:" + i.StartupId,
 			Path = i.Path,
 			Title = i.Name,
 			Desc = string.Join("  ", facts),
 			Cost = ScanRules.FlagText(i.Flag),
-			Note = note,
+			Note = i.Everyone ? "Starts for every account on this PC." : "",
 			State = PerfModel.ServiceState(i.State),
 			HelpsWhenOn = helps,
 			Badge = i.Flag.Length > 0 ? "Worth a look" : (helps ? "Helps games" : ""),
-			Risk = security ? Tweaks.Risky : (i.Flag.Length > 0 ? Tweaks.Caution : Tweaks.Safe),
+			Risk = risk,
+			Neutral = (i.Everyone && !helps) ? PerfModel.NeutralFor(either: false, can, risk) : "",
 			Can = can
 		};
 	}
@@ -1282,7 +1387,8 @@ internal sealed class PerfPage
 
 	// A row that reports something without offering to change it. Leftovers and background things help
 	// when OFF, which is every report row this tab has.
-	private static SwitchList.Row Info(string title, string desc, string state, string risk = Tweaks.Safe, string badge = "")
+	private static SwitchList.Row Info(string title, string desc, string state, string risk = Tweaks.Safe, string badge = "",
+		string neutral = "")
 	{
 		return new SwitchList.Row
 		{
@@ -1292,6 +1398,7 @@ internal sealed class PerfPage
 			HelpsWhenOn = false,
 			Risk = risk,
 			Badge = badge ?? "",
+			Neutral = neutral,
 			Can = false
 		};
 	}

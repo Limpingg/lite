@@ -27,7 +27,8 @@ internal sealed class PerfLedger
 		// What the PC had before LiteSynapse first applied this, by value name; a null value was not there. For a
 		// service: "Start" and "DelayedAutostart". null when nothing was recorded (older files have none), and
 		// again once it was undone. Read back only through Tweaks.OffValue and ServiceCatalog.StartType, because
-		// any program of this account can edit this file and the restore runs as administrator.
+		// any program of this account can edit this file and the restore runs as administrator. This is the only copy
+		// of what the PC had, which is why the file is saved with a backup.
 		public Dictionary<string, string> Before { get; set; }
 	}
 
@@ -43,23 +44,43 @@ internal sealed class PerfLedger
 
 	public static string DefaultFile => Path.Combine(Cfg.Dir, "perf-applied.json");
 
-	// A missing or unreadable file is an empty ledger, never an error: it only adds information.
+	// An unreadable file falls back to the copy from the save before it (.bak); a missing one is an empty ledger. Not
+	// Cfg.Load, which keeps a new time-stamped copy of a bad file on every read: this is read several times per scan.
 	public static PerfLedger Load(string file = null)
 	{
 		string path = file ?? DefaultFile;
+		Cfg.Recover(path);
 		Dictionary<string, Entry> map = null;
-		try
+		if (File.Exists(path) && !TryRead(path, out map))
 		{
-			if (File.Exists(path))
+			try
 			{
-				map = JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(path));
+				File.Copy(path, path + ".corrupt", overwrite: true);
+			}
+			catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+			{
+			}
+			if (File.Exists(path + ".bak"))
+			{
+				TryRead(path + ".bak", out map);
 			}
 		}
-		catch (Exception ex)
-		{
-			Cfg.Log("performance ledger: " + ex.Message);
-		}
 		return new PerfLedger(path, new Dictionary<string, Entry>(map ?? new Dictionary<string, Entry>(), StringComparer.OrdinalIgnoreCase));
+	}
+
+	private static bool TryRead(string path, out Dictionary<string, Entry> map)
+	{
+		map = null;
+		try
+		{
+			map = JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(path));
+			return map != null;
+		}
+		catch (Exception ex) when (ex is JsonException || ex is IOException || ex is UnauthorizedAccessException)
+		{
+			Cfg.Log("performance ledger (" + Path.GetFileName(path) + "): " + ex.Message);
+			return false;
+		}
 	}
 
 	public Entry Get(string id)
@@ -95,14 +116,19 @@ internal sealed class PerfLedger
 			{
 				Directory.CreateDirectory(dir);
 			}
-			string tmp = file + ".tmp";
-			File.WriteAllText(tmp, JsonSerializer.Serialize(entries));
-			File.Move(tmp, file, overwrite: true);
+			Cfg.Save(file, entries);
 		}
 		catch (Exception ex)
 		{
 			Cfg.Log("performance ledger: " + ex.Message);
 		}
+	}
+
+	// When LiteSynapse made the change a row still shows, or null when it did not or something undid it since.
+	// changedTo: the side LiteSynapse's change puts it on (settings: applied, services: off); still: it is on that side.
+	internal static DateTime? ChangedAt(Entry last, bool changedTo, bool still)
+	{
+		return (last != null && last.On == changedTo && still) ? last.At : null;
 	}
 
 	// When this boot started, in UTC: a change made after it that needs a restart has not taken effect yet.

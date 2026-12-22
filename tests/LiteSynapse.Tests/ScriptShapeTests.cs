@@ -39,6 +39,8 @@ public class ScriptShapeTests
 			new[] { "USB\\VID_1532&PID_008D\\6&1a&0&3_0", "USB\\VID_1532&PID_008D&MI_00\\7&2&0&0000_0" },
 			new[] { "USB\\VID_1532&PID_0235\\5&b&0&1_0" }, devFile));
 		yield return ("devices kept awake only", DeviceTuning.MixedScript(new[] { "USB\\VID_1532&PID_008D\\6&1a&0&3_0" }, null, devFile));
+		yield return ("devices waking the PC", DeviceTuning.MixedScript(null, null, devFile,
+			new[] { "USB\\VID_1532&PID_008D\\6&1a&0&3_0" }, new[] { "USB\\VID_1532&PID_0235\\5&b&0&1_0" }));
 		yield return ("device read only", DeviceTuning.MixedScript(null, null, devFile));
 		// The loader that runs an oversized script from a file.
 		yield return ("loader", "$failed = 0\n" +

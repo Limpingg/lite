@@ -57,6 +57,9 @@ internal sealed class SwitchList : Control
 		// Only the helping side can be set from here (Tweaks.Tweak.OneWay).
 		public bool OneWay;
 
+		// LiteSynapse changed it and it is still that way: UNDO MY CHANGES flips it back.
+		public bool Ours;
+
 		// A short tag after the title ("Uses the network", "Worth a look").
 		public string Badge = "";
 
@@ -210,15 +213,29 @@ internal sealed class SwitchList : Control
 	public IEnumerable<Row> Fixable => items.Where((Row r) => !r.Header && r.Can && r.Verdict == PerfModel.Hurting
 		&& r.Risk == Tweaks.Safe && !r.Pending);
 
+	// Rows LiteSynapse changed that can go back.
+	public IEnumerable<Row> Undoable => items.Where((Row r) => r.Ours && r.Can && !r.OneWay && r.Current.HasValue && !r.Pending);
+
 	public Row SelectedRow => (selected >= 0 && selected < items.Count) ? items[selected] : null;
 
 	// Switches every hurting row to its helping side. Returns how many it switched.
 	public int FixAll()
 	{
-		List<Row> rows = Fixable.ToList();
+		return Want(Fixable, (Row r) => r.HelpsWhenOn);
+	}
+
+	// Switches every row LiteSynapse changed to its other side. Returns how many it switched.
+	public int UndoOurs()
+	{
+		return Want(Undoable, (Row r) => !r.Current.Value);
+	}
+
+	private int Want(IEnumerable<Row> which, Func<Row, bool> side)
+	{
+		List<Row> rows = which.ToList();
 		foreach (Row r in rows)
 		{
-			r.Want = r.HelpsWhenOn;
+			r.Want = side(r);
 		}
 		if (rows.Count > 0)
 		{
@@ -512,8 +529,13 @@ internal sealed class SwitchList : Control
 		if (isSelected)
 		{
 			using GraphicsPath sel = Theme.Round(new RectangleF(5f, y + 10f, 3f, r.H - 20), 1.5f);
-			using SolidBrush sb = new SolidBrush(Theme.Dim);
+			using SolidBrush sb = new SolidBrush(Focused ? Theme.Green : Theme.Dim);
 			g.FillPath(sb, sel);
+			if (Focused)
+			{
+				// Inside the pending outline, which has to stay visible.
+				Theme.FocusRing(g, RectangleF.Inflate(box, -3f, -3f), 6f);
+			}
 		}
 		Font title = Theme.P(10.5f);
 		Font small = Theme.P(9f);
@@ -767,10 +789,23 @@ internal sealed class SwitchList : Control
 		flipKeyDown = false;
 	}
 
+	protected override void OnGotFocus(EventArgs e)
+	{
+		base.OnGotFocus(e);
+		// Reached with the keyboard: pick the first row on screen. The pointer moving in also takes the focus
+		// (OnMouseEnter), and that picks nothing.
+		if (selected < 0 && !ClientRectangle.Contains(PointToClient(Cursor.Position)))
+		{
+			selected = items.FindIndex((Row r) => !r.Header && r.Y >= Scroll);
+		}
+		Invalidate();
+	}
+
 	protected override void OnLostFocus(EventArgs e)
 	{
 		base.OnLostFocus(e);
 		flipKeyDown = false;
+		Invalidate();
 	}
 
 	protected override void OnMouseDown(MouseEventArgs e)

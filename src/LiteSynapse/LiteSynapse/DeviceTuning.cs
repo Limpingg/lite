@@ -19,8 +19,9 @@ namespace LiteSynapse;
 //   nothing, and logged "0 device key(s)" on a PC with both devices plugged in.
 //
 //   The supported way in is WMI: MSPower_DeviceEnable and MSPower_DeviceWakeEnable in root\WMI are the
-//   classes behind those two checkboxes on the Power Management tab in Device Manager. They are readable and
-//   writable by an administrator, and they apply immediately with no reboot.
+//   classes behind the two checkboxes on the Power Management tab in Device Manager (may Windows turn the device
+//   off, and may the device wake the PC). They are readable and writable by an administrator, and they apply
+//   immediately with no reboot.
 //
 // Everything else that used to live here - pointer acceleration, pointer speed, the background raw-input cap,
 // the MMCSS network throttle and SystemResponsiveness - is now in the Tweaks catalog, where each one has its
@@ -97,6 +98,13 @@ internal static class DeviceTuning
 		};
 	}
 
+	// "WAKE|True|USB\VID_1532&PID_008D\6&x&0&3_0": whether the device may wake the PC. Instance is null for any other line.
+	internal static (string Instance, bool On) ParseWake(string line)
+	{
+		string[] parts = (line ?? "").Trim().Split('|');
+		return (parts.Length == 3 && parts[0] == "WAKE" && bool.TryParse(parts[1], out bool on)) ? (parts[2], on) : (null, false);
+	}
+
 	// A name for a device whose FriendlyName could not be read.
 	internal static string Describe(string instance)
 	{
@@ -148,6 +156,9 @@ internal static class DeviceTuning
 		"  try { $n = (Get-PnpDevice -InstanceId $id -ErrorAction SilentlyContinue).FriendlyName } catch { }\n" +
 		"  \"$($x.Enable)|$($x.InstanceName)|$n\"\n" +
 		"}\n" +
+		"foreach ($w in @(Get-CimInstance -Namespace root/WMI -ClassName MSPower_DeviceWakeEnable -ErrorAction SilentlyContinue)) {\n" +
+		"  if ($w.InstanceName -like '*VID_1532*') { \"WAKE|$($w.Enable)|$($w.InstanceName)\" }\n" +
+		"}\n" +
 		// Without administrator rights root\WMI says nothing, but Plug and Play will still list the devices.
 		// They are shown with their state unknown ("?") instead of not at all, so the page can still offer
 		// the change - which runs elevated anyway, and reads the real state back as it does.
@@ -197,6 +208,11 @@ internal static class DeviceTuning
 		return System.Text.RegularExpressions.Regex.Replace(instance ?? "", "_\\d+$", "");
 	}
 
+	private static bool SameDevice(string a, string b)
+	{
+		return string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
+	}
+
 	// The READABLE line: true when the WMI query itself ran, false when it was refused. null for any other
 	// line, so the caller can tell "not this line" from "it said no".
 	internal static bool? ParseReadable(string line)
@@ -226,8 +242,18 @@ internal static class DeviceTuning
 				s.Listed = true;
 				continue;
 			}
+			(string wakes, bool wakeOn) = ParseWake(trimmed);
+			if (wakes != null)
+			{
+				// The query lists the wake settings after the devices.
+				foreach (TunedDevice w in s.Devices.Where((TunedDevice x) => SameDevice(x.Instance, wakes)))
+				{
+					w.Wakes = wakeOn;
+				}
+				continue;
+			}
 			TunedDevice d = ParseDevice(line);
-			if (d != null && !s.Devices.Any((TunedDevice x) => string.Equals(Normalize(x.Instance), Normalize(d.Instance), StringComparison.OrdinalIgnoreCase)))
+			if (d != null && !s.Devices.Any((TunedDevice x) => SameDevice(x.Instance, d.Instance)))
 			{
 				s.Devices.Add(d);
 			}
@@ -256,11 +282,11 @@ internal static class DeviceTuning
 		{
 			foreach (TunedDevice d in s.Devices.Where((TunedDevice x) => !x.Known))
 			{
-				TunedDevice a = admin.Devices.FirstOrDefault((TunedDevice x) =>
-					string.Equals(Normalize(x.Instance), Normalize(d.Instance), StringComparison.OrdinalIgnoreCase));
+				TunedDevice a = admin.Devices.FirstOrDefault((TunedDevice x) => SameDevice(x.Instance, d.Instance));
 				if (a != null)
 				{
 					d.PowerSaving = a.PowerSaving;
+					d.Wakes = a.Wakes;
 					d.Known = true;
 					// Keep the WMI name: it is the one the elevated step matches on.
 					d.Instance = a.Instance;
@@ -321,6 +347,14 @@ internal static class DeviceTuning
 		catch (Exception ex2)
 		{
 			Cfg.Log("device tuning (power plan): " + ex2.Message);
+		}
+		try
+		{
+			s.Monitors = Monitors.Read();
+		}
+		catch (Exception ex3)
+		{
+			Cfg.Log("device tuning (monitors): " + ex3.Message);
 		}
 		s.Checked = true;
 		return s;
@@ -414,16 +448,28 @@ internal static class DeviceTuning
 	// ---- Changing ----------------------------------------------------------------------------------------
 
 	// The elevated script. instances: the WMI InstanceNames to change. allowPowerSaving true puts Windows'
-	// own behaviour back; false keeps the device awake. The power plan's USB selective suspend is only read
-	// (Check): the power plan is the user's, and nothing here writes it.
+	// own behavior back; false keeps the device awake. Only that checkbox is written: whether the device may wake the PC
+	// is a choice of its own (WakeScript), which builds up to 38 wrote along with it. The power plan's USB selective
+	// suspend is only read (Check): the power plan is the user's, and nothing here writes it.
 	//
 	// Instance names are matched with -eq against the value WMI itself returned, and are quoted, so nothing
 	// here depends on text the user typed.
 	internal static string Script(IEnumerable<string> instances, bool allowPowerSaving)
 	{
+		return SetScript("MSPower_DeviceEnable", instances, allowPowerSaving);
+	}
+
+	// Whether each device may wake the PC from sleep.
+	internal static string WakeScript(IEnumerable<string> instances, bool wake)
+	{
+		return SetScript("MSPower_DeviceWakeEnable", instances, wake);
+	}
+
+	private static string SetScript(string cls, IEnumerable<string> instances, bool enable)
+	{
 		StringBuilder sb = new StringBuilder();
 		sb.Append("$failed = 0\n");
-		string want = allowPowerSaving ? "$true" : "$false";
+		string want = enable ? "$true" : "$false";
 		foreach (string instance in instances ?? Enumerable.Empty<string>())
 		{
 			if (!IsOurDevice(instance))
@@ -433,16 +479,11 @@ internal static class DeviceTuning
 			// Compared without the power-management suffix, so an id from the unelevated Plug and Play listing
 			// finds its WMI instance too.
 			string q = RazerLeftovers.Ps(Normalize(instance));
-			// Both checkboxes on the Power Management tab: may Windows turn the device off, and may the device
-			// wake the PC. A device that cannot be turned off cannot wake anything either, so they move together.
-			foreach (string cls in new[] { "MSPower_DeviceEnable", "MSPower_DeviceWakeEnable" })
-			{
-				sb.Append("try {\n");
-				sb.Append($"  $i = Get-CimInstance -Namespace root/WMI -ClassName {cls} -ErrorAction Stop | " +
-					$"Where-Object {{ ($_.InstanceName -replace '_\\d+$', '') -eq {q} }}\n");
-				sb.Append($"  if ($i) {{ $i | Set-CimInstance -Property @{{ Enable = {want} }} -ErrorAction Stop }}\n");
-				sb.Append("} catch { $failed++ }\n");
-			}
+			sb.Append("try {\n");
+			sb.Append($"  $i = Get-CimInstance -Namespace root/WMI -ClassName {cls} -ErrorAction Stop | " +
+				$"Where-Object {{ ($_.InstanceName -replace '_\\d+$', '') -eq {q} }}\n");
+			sb.Append($"  if ($i) {{ $i | Set-CimInstance -Property @{{ Enable = {want} }} -ErrorAction Stop }}\n");
+			sb.Append("} catch { $failed++ }\n");
 		}
 		sb.Append("exit $failed\n");
 		return sb.ToString();
@@ -450,48 +491,58 @@ internal static class DeviceTuning
 
 	// Applies the user's choice in one elevated run, and reads the devices back in the same run.
 	//
-	// awake: devices to keep awake (Windows may not power them down); allow: devices handed back to Windows.
+	// awake: devices to keep awake (Windows may not power them down); allow: devices handed back to Windows; wake and
+	// noWake: devices that may and may not wake the PC.
 	// Nothing the user did not switch is touched, and the power plan never is. after is the state read back,
 	// null when nothing ran.
-	public static string Apply(IReadOnlyList<string> awake, IReadOnlyList<string> allow, out DeviceTuningState after)
+	public static PerfResult Apply(IReadOnlyList<string> awake, IReadOnlyList<string> allow, out DeviceTuningState after,
+		IReadOnlyList<string> wake = null, IReadOnlyList<string> noWake = null)
 	{
 		after = null;
-		int count = (awake?.Count ?? 0) + (allow?.Count ?? 0);
-		if (count == 0)
+		int power = (awake?.Count ?? 0) + (allow?.Count ?? 0);
+		int waking = (wake?.Count ?? 0) + (noWake?.Count ?? 0);
+		if (power + waking == 0)
 		{
 			return "Nothing was switched.";
 		}
 		try
 		{
 			DateTime started = DateTime.UtcNow.AddSeconds(-2);
-			int code = RazerLeftovers.RunElevated(MixedScript(awake, allow, SnapshotFile), 60000);
-			Cfg.Log($"device tuning: {awake?.Count ?? 0} kept awake, {allow?.Count ?? 0} handed back -> exit code {code}");
+			int code = RazerLeftovers.RunElevated(MixedScript(awake, allow, SnapshotFile, wake, noWake), 60000);
+			Cfg.Log($"device tuning: {awake?.Count ?? 0} kept awake, {allow?.Count ?? 0} handed back, {waking} wake setting(s) -> exit code {code}");
 			after = Check();
+			string now = (power > 0) ? Summary(after) : "";
+			if (waking > 0)
+			{
+				now = (now + " " + WakeSummary(after)).Trim();
+			}
 			if (code == -2)
 			{
-				return "It did not finish in time and may still be running - check again in a moment. " + Summary(after);
+				return new PerfResult("It did not finish in time and may still be running - check again in a moment. " + now, Problem: true);
 			}
 			if (code == RazerLeftovers.Tampered)
 			{
-				return "The script file was changed before it ran, so it was not run.";
+				return new PerfResult("The script file was changed before it ran, so it was not run.", Problem: true);
+			}
+			if (code < 0)
+			{
+				return new PerfResult("Windows could not start the change, so nothing was changed.", Problem: true);
 			}
 			// The read-back goes through a file; an old file means this run could not write it, and what the page
 			// would show is the state from before the change.
-			string stale = Fresh(started) ? "" : " The devices could not be read back, so what is shown is from before the change.";
-			if (code > 0)
-			{
-				return $"{code} step(s) did not apply. " + Summary(after) + stale;
-			}
-			return Summary(after) + stale;
+			bool fresh = Fresh(started);
+			string stale = fresh ? "" : " The devices could not be read back, so what is shown is from before the change.";
+			string failed = (code > 0) ? $"{code} step(s) did not apply. " : "";
+			return new PerfResult(failed + now + stale, Problem: code > 0 || !fresh);
 		}
 		catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
 		{
-			return "Cancelled: Windows did not get administrator permission, so nothing was changed.";
+			return new PerfResult("Cancelled: Windows did not get administrator permission, so nothing was changed.", Problem: true);
 		}
 		catch (Exception ex2)
 		{
 			Cfg.Log("device tuning: " + ex2.Message);
-			return "Could not change it: " + ex2.Message;
+			return new PerfResult("Could not change it: " + ex2.Message, Problem: true);
 		}
 	}
 
@@ -507,12 +558,15 @@ internal static class DeviceTuning
 		}
 	}
 
-	// Both directions and the read-back in one script, so a mixed change costs one consent prompt.
-	internal static string MixedScript(IEnumerable<string> awake, IEnumerable<string> allow, string file)
+	// Every direction and the read-back in one script.
+	internal static string MixedScript(IEnumerable<string> awake, IEnumerable<string> allow, string file,
+		IEnumerable<string> wake = null, IEnumerable<string> noWake = null)
 	{
 		return "$failed = 0\n" +
 			Body(Script(awake, allowPowerSaving: false)) +
 			Body(Script(allow, allowPowerSaving: true)) +
+			Body(WakeScript(wake, wake: true)) +
+			Body(WakeScript(noWake, wake: false)) +
 			QueryToFile(file) +
 			"exit $failed\n";
 	}
@@ -533,7 +587,7 @@ internal static class DeviceTuning
 		return body;
 	}
 
-	// Reads the devices with administrator rights (one UAC prompt) into the snapshot the page falls back on.
+	// Reads the devices with administrator rights into the snapshot the page falls back on.
 	// Returns null when it ran, or what went wrong.
 	public static string ReadAsAdmin()
 	{
@@ -559,6 +613,8 @@ internal static class DeviceTuning
 		}
 	}
 
+	internal const string Unreadable = "Windows did not say how the devices' power saving is set. Press CHECK AGAIN.";
+
 	internal static string Summary(DeviceTuningState s)
 	{
 		if (s == null || s.Devices.Count == 0)
@@ -566,13 +622,13 @@ internal static class DeviceTuning
 			// Now that the query says whether it could read at all, do not tell someone to plug in a mouse
 			// that is already plugged in when the real problem was that Windows refused the question.
 			return (s != null && !s.Readable)
-				? "Windows would not let LiteSynapse read the devices' power settings. Start LiteSynapse as administrator and try again."
+				? Unreadable
 				: "No Razer device answered. Plug the mouse in and check again.";
 		}
 		if (s.Devices.All((TunedDevice d) => !d.Known))
 		{
-			return "Windows lists the devices but will not say how they are set without administrator rights. " +
-				"Press Check as admin, or just switch them: the change reads them back when it runs.";
+			return "Windows lists the devices but did not say how they are set. " +
+				"Press CHECK AGAIN, or just switch them: APPLY reads them back.";
 		}
 		int sleeping = s.Devices.Count((TunedDevice d) => d.Known && d.PowerSaving);
 		if (sleeping == 0)
@@ -582,6 +638,12 @@ internal static class DeviceTuning
 				: $"Windows may no longer power any of the {s.Devices.Count} devices down.";
 		}
 		return $"{sleeping} of {s.Devices.Count} device(s) may still be powered down by Windows.";
+	}
+
+	internal static string WakeSummary(DeviceTuningState s)
+	{
+		int able = s.Devices.Count((TunedDevice d) => d.Wakes == true);
+		return (able == 0) ? "None of these devices may wake the PC." : $"{able} device(s) may wake the PC from sleep.";
 	}
 }
 
@@ -595,6 +657,9 @@ public sealed class TunedDevice
 
 	// Windows is allowed to turn this device off to save power. Meaningless when Known is false.
 	public bool PowerSaving { get; set; }
+
+	// The device may wake the PC from sleep; null when it has no such setting or it was not read.
+	public bool? Wakes { get; set; }
 
 	// False when only Plug and Play listed it and nothing with administrator rights has read it yet.
 	public bool Known { get; set; } = true;
@@ -615,6 +680,8 @@ public sealed class DeviceTuningState
 
 	// The active power plan's USB selective suspend: on | off | unknown.
 	public string UsbSuspend { get; set; } = "unknown";
+
+	public List<MonitorState> Monitors { get; set; } = new List<MonitorState>();
 
 	// When the device states came from the last read made with administrator rights (UTC), or null when
 	// they were read just now.
