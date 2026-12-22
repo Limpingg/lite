@@ -115,8 +115,8 @@ internal sealed class MacroPage : Panel
 		stepButtons.Add(Add(stepBtns, "ADD MOUSE", AddMouse));
 		stepButtons.Add(Add(stepBtns, "ADD DELAY", AddDelay));
 		stepButtons.Add(Add(stepBtns, "ADD TEXT", AddText));
-		stepButtons.Add(Add(stepBtns, "MOVE UP", () => Move(-1)));
-		stepButtons.Add(Add(stepBtns, "MOVE DOWN", () => Move(1)));
+		stepButtons.Add(Add(stepBtns, "MOVE UP", () => MoveStep(-1)));
+		stepButtons.Add(Add(stepBtns, "MOVE DOWN", () => MoveStep(1)));
 		stepButtons.Add(Add(stepBtns, "REMOVE", RemoveStep));
 		btnSave = Add(stepBtns, "SAVE", Save, primary: true);
 		btnRevert = Add(stepBtns, "REVERT", Revert);
@@ -252,7 +252,7 @@ internal sealed class MacroPage : Panel
 		}
 		List<string> binds = MacroEdit.Bindings(app.Store, editingStored);
 		string where = binds.Count == 0
-			? "Not bound yet. On the Naga page click a side button, pick M (macro) and choose it - or use an arrow key on the BlackWidow Lite page."
+			? "Not bound yet. On the NAGA tab click a side button, pick \"A macro\" and choose it - or use an arrow key on the BLACKWIDOW tab."
 			: "Runs on: " + string.Join(", ", binds) + ".";
 		lblBinds.Text = where + "\n" + VacNote;
 	}
@@ -580,7 +580,7 @@ internal sealed class MacroPage : Panel
 		}
 	}
 
-	private void Move(int by)
+	private void MoveStep(int by)
 	{
 		int i = lstSteps.SelectedIndex;
 		if (editing == null || i < 0)

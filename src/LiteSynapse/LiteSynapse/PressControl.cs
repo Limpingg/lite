@@ -101,9 +101,11 @@ internal abstract class PressControl : Control
 		base.Invalidate();
 	}
 
-	protected override void OnMouseClick(MouseEventArgs e)
+	// On the way down, as Windows' own buttons do: after the click it would take the focus back from whatever the click
+	// opened.
+	protected override void OnMouseDown(MouseEventArgs e)
 	{
-		base.OnMouseClick(e);
+		base.OnMouseDown(e);
 		if (base.Enabled && base.CanFocus)
 		{
 			Focus();

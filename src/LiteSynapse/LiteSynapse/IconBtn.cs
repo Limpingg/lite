@@ -8,9 +8,6 @@ internal class IconBtn : PressControl
 {
 	public string Glyph = "";
 
-	// Shown as the chosen one of a group.
-	public bool Active;
-
 	public bool Sd;
 
 	public Color? SdDot;
@@ -50,7 +47,7 @@ internal class IconBtn : PressControl
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
 		g.Clear(Behind);
-		if (hover || Active)
+		if (hover)
 		{
 			SolidBrush b = new SolidBrush(Color.FromArgb(48, 48, 48));
 			try
@@ -74,7 +71,7 @@ internal class IconBtn : PressControl
 			Icons.SdCard(g, (float)base.Width / 2f - 8f, (float)base.Height / 2f - 9f, 1f, hover ? Color.White : Color.FromArgb(215, 215, 215), SdDot);
 			return;
 		}
-		Tx.Center(g, Glyph, Theme.P("Segoe UI Symbol", 11f), (hover || Active) ? Theme.Green : Color.FromArgb(190, 190, 190), new RectangleF(0f, 0f, base.Width, base.Height));
+		Tx.Center(g, Glyph, Theme.P("Segoe UI Symbol", 11f), (hover) ? Theme.Green : Color.FromArgb(190, 190, 190), new RectangleF(0f, 0f, base.Width, base.Height));
 	}
 
 }

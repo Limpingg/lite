@@ -6,7 +6,8 @@ using System.Windows.Forms;
 
 namespace LiteSynapse;
 
-// The small editor that opens on a mouse button: its default, a key (with Ctrl, Shift or Alt), a macro, or nothing.
+// The small editor that opens on a mouse button: its default, a key (with Ctrl, Shift, Alt or Win), a macro, a ready-made
+// action, or nothing.
 internal class AssignPanel : Panel
 {
 	private const int ModeDefault = 0;
@@ -15,17 +16,25 @@ internal class AssignPanel : Panel
 
 	private const int ModeMacro = 2;
 
-	private const int ModeOff = 3;
+	private const int ModeReady = 3;
 
-	private static readonly (string Glyph, string Name)[] Modes = new (string, string)[4]
+	private const int ModeOff = 4;
+
+	private static readonly string[] Modes = new string[5] { "Default", "A key", "A macro", "Ready-made", "Nothing" };
+
+	private static readonly (string Text, string Key, Keys Held)[] Modifiers = new (string, string, Keys)[4]
 	{
-		("\u21BB", "DEFAULT"), ("\u2328", "KEYBOARD KEY"), ("M", "MACRO"), ("\u2298", "DISABLED")
+		("CTRL", "KEY_LEFT_CTRL", Keys.Control), ("SHIFT", "KEY_LEFT_SHIFT", Keys.Shift), ("ALT", "KEY_LEFT_ALT", Keys.Alt), ("WIN", "KEY_LEFT_WIN", Keys.None)
 	};
 
-	private static readonly (string Text, string Key)[] Modifiers = new (string, string)[3]
-	{
-		("CTRL", "KEY_LEFT_CTRL"), ("SHIFT", "KEY_LEFT_SHIFT"), ("ALT", "KEY_LEFT_ALT")
-	};
+	private const int Pad = 20;
+
+	// Below the five choices: the key box, the list or the note of the one that is picked.
+	private const int BodyTop = 240;
+
+	private const int ButtonsTop = 364;
+
+	public const int PanelHeight = 410;
 
 	// The button and what it does from now on; null puts it back to its default.
 	public Action<string, KeyTarget> OnSave;
@@ -36,21 +45,28 @@ internal class AssignPanel : Panel
 	// The macros a side button can run, asked each time the panel opens.
 	public Func<string[]> MacroNames;
 
+	// "Run macros anywhere" is on.
+	public Func<bool> MacrosEverywhere;
+
+	// The profile belongs to a game with anti-cheat.
+	public Func<bool> ProtectedGame;
+
 	private readonly DarkCombo macros = new DarkCombo();
+
+	private readonly DarkCombo ready = new DarkCombo();
 
 	private readonly KeyCapture cap = new KeyCapture();
 
-	private readonly IconBtn[] modeButtons;
+	private readonly ChoiceButton[] modeButtons;
 
 	private readonly ChoiceButton[] modButtons;
 
-	private readonly ChoiceButton tab = new ChoiceButton { Text = "TAB", Size = new Size(70, 28) };
+	// These move focus, close the panel or never reach the window as a key press, so they are picked with a button.
+	private readonly ChoiceButton[] keyButtons;
 
-	private readonly ChoiceButton esc = new ChoiceButton { Text = "ESC", Size = new Size(70, 28) };
+	private readonly PillButton cancel = new PillButton { Text = "CANCEL" };
 
-	private readonly PillButton cancel = new PillButton { Text = "CANCEL", Size = new Size(100, 32) };
-
-	private readonly PillButton save = new PillButton { Text = "SAVE", Size = new Size(100, 32), Primary = true };
+	private readonly PillButton save = new PillButton { Text = "SAVE", Primary = true };
 
 	private readonly List<string> mods = new List<string>();
 
@@ -58,7 +74,7 @@ internal class AssignPanel : Panel
 
 	private string title;
 
-	private string defaultText;
+	private string sends;
 
 	private bool editable;
 
@@ -70,57 +86,74 @@ internal class AssignPanel : Panel
 	{
 		base.DoubleBuffered = true;
 		base.BackColor = Color.FromArgb(24, 24, 24);
-		base.Size = new Size(300, 300);
+		base.Size = new Size(320, PanelHeight);
 		base.Visible = false;
-		modeButtons = Modes.Select(((string Glyph, string Name) m, int i) =>
+		int width = base.Width - 2 * Pad;
+		modeButtons = Modes.Select((string name, int i) =>
 		{
-			IconBtn b = new IconBtn { Glyph = m.Glyph, Tip = m.Name, Location = new Point(5, 50 + i * 42) };
-			((Control)b).Click += (object _, EventArgs _) => SetMode(i);
+			ChoiceButton b = new ChoiceButton { Text = name, Bounds = new Rectangle(Pad, 52 + i * 36, width, 30) };
+			b.Click += (object _, EventArgs _) => SetMode(i);
 			return b;
 		}).ToArray();
-		modButtons = Modifiers.Select(((string Text, string Key) m, int i) =>
+		modButtons = Modifiers.Select(((string Text, string Key, Keys Held) m, int i) =>
 		{
-			ChoiceButton b = new ChoiceButton { Text = m.Text, Size = new Size(70, 28) };
-			((Control)b).Click += (object _, EventArgs _) => ToggleModifier(i);
+			ChoiceButton b = new ChoiceButton { Text = m.Text, Bounds = new Rectangle(Pad + i * 72, BodyTop + 48, 64, 28) };
+			b.Click += (object _, EventArgs _) => ToggleModifier(i);
 			return b;
 		}).ToArray();
+		keyButtons = new (string Text, Keys Key, int X, int Width)[3]
+		{
+			("TAB", Keys.Tab, 0, 64), ("ESC", Keys.Escape, 72, 64), ("PRINT SCREEN", Keys.PrintScreen, 144, 136)
+		}.Select(((string Text, Keys Key, int X, int Width) k) =>
+		{
+			ChoiceButton b = new ChoiceButton { Text = k.Text, Bounds = new Rectangle(Pad + k.X, BodyTop + 82, k.Width, 28) };
+			b.Click += (object _, EventArgs _) => cap.Set((int)k.Key);
+			return b;
+		}).ToArray();
+		cap.Bounds = new Rectangle(Pad, BodyTop, width, 40);
+		macros.Bounds = ready.Bounds = new Rectangle(Pad, BodyTop, width, 30);
 		base.Controls.AddRange(modeButtons);
 		base.Controls.Add(cap);
 		base.Controls.AddRange(modButtons);
-		// These two move focus and close the panel, so they are picked with a button.
-		base.Controls.Add(tab);
-		base.Controls.Add(esc);
+		base.Controls.AddRange(keyButtons);
 		base.Controls.Add(macros);
-		base.Controls.Add(save);
-		base.Controls.Add(cancel);
-		cap.Captured += Relayout;
-		((Control)tab).Click += (object _, EventArgs _) => cap.Set((int)Keys.Tab);
-		((Control)esc).Click += (object _, EventArgs _) => cap.Set((int)Keys.Escape);
-		((Control)cancel).Click += (object _, EventArgs _) => Close();
-		((Control)save).Click += (object _, EventArgs _) => Save();
+		base.Controls.Add(ready);
+		base.Controls.Add(Ui.Fit(save));
+		base.Controls.Add(Ui.Fit(cancel));
+		cap.Captured += TakeHeldModifiers;
+		ready.SelectedIndexChanged += Relayout;
+		cancel.Click += (object _, EventArgs _) => Close();
+		save.Click += (object _, EventArgs _) => Save();
 	}
 
-	public void Open(string id, string title, KeyTarget current, string def, bool editable)
+	// sends: what the button does without a setting here, null when that is not known.
+	public void Open(string id, string title, KeyTarget current, string sends, bool editable)
 	{
 		this.id = id;
 		this.title = title;
-		defaultText = def;
+		this.sends = sends;
 		this.editable = editable;
 		string macro = KeyTarget.MacroName(current?.Key);
-		mode = (current == null) ? ModeDefault : (current.Key == "DISABLED") ? ModeOff : (macro != null) ? ModeMacro : ModeKey;
+		IReadOnlyList<ReadyAction> actions = ReadyActions.For(ProtectedGame());
+		ReadyAction action = ReadyActions.Find(current, actions);
+		mode = (current == null) ? ModeDefault : (current.Key == KeyTarget.Disabled) ? ModeOff : (macro != null) ? ModeMacro : (action != null) ? ModeReady : ModeKey;
 		macros.Items.Clear();
-		macros.Items.AddRange(MacroNames?.Invoke() ?? Array.Empty<string>());
-		macros.SelectedItem = macro ?? ((macros.Items.Count > 0) ? macros.Items[0] : null);
-		cap.KeyName = (mode == ModeKey) ? current.Key : null;
+		macros.Items.AddRange(MacroNames());
+		macros.SelectedItem = macro ?? macros.Items.FirstOrDefault();
+		ready.Items.Clear();
+		ready.Items.AddRange(actions);
+		ready.SelectedItem = action ?? actions[0];
+		bool key = Keys2.Vk(current?.Key) != 0;
+		cap.KeyName = key ? current.Key : null;
 		mods.Clear();
-		if (mode == ModeKey && current.Mods != null)
+		if (key && current.Mods != null)
 		{
 			mods.AddRange(current.Mods);
 		}
 		base.Visible = true;
 		base.BringToFront();
 		Relayout();
-		((Control)(editable ? ((mode == ModeKey) ? cap : (Control)modeButtons[mode]) : cancel)).Focus();
+		(editable ? ((mode == ModeKey) ? cap : (Control)modeButtons[mode]) : cancel).Focus();
 	}
 
 	private void Close()
@@ -146,8 +179,25 @@ internal class AssignPanel : Panel
 		Relayout();
 		if (m == ModeKey)
 		{
-			((Control)cap).Focus();
+			cap.Focus();
 		}
+	}
+
+	// Ctrl+C pressed in the box means Ctrl and C. A key pressed alone keeps the modifiers picked with the buttons, which
+	// is how one hand sets the same.
+	private void TakeHeldModifiers()
+	{
+		if (cap.HeldMods != Keys.None)
+		{
+			for (int i = 0; i < Modifiers.Length; i++)
+			{
+				if (Modifiers[i].Held != Keys.None && HasModifier(i) != cap.HeldMods.HasFlag(Modifiers[i].Held))
+				{
+					ToggleModifier(i);
+				}
+			}
+		}
+		Relayout();
 	}
 
 	private bool HasModifier(int i)
@@ -170,7 +220,8 @@ internal class AssignPanel : Panel
 		{
 			ModeKey => (cap.KeyName == null) ? null : new KeyTarget { Key = cap.KeyName, Mods = mods.ToList() },
 			ModeMacro => (CanRunMacro && macros.SelectedItem != null) ? new KeyTarget { Key = KeyTarget.MacroPrefix + macros.SelectedItem } : null,
-			ModeOff => new KeyTarget { Key = "DISABLED" },
+			ModeReady => ((ReadyAction)ready.SelectedItem)?.Target(),
+			ModeOff => new KeyTarget { Key = KeyTarget.Disabled },
 			_ => null
 		};
 	}
@@ -190,32 +241,53 @@ internal class AssignPanel : Panel
 		bool key = editable && mode == ModeKey;
 		for (int i = 0; i < modeButtons.Length; i++)
 		{
-			modeButtons[i].Active = i == mode;
-			((Control)modeButtons[i]).Visible = editable;
-			((Control)modeButtons[i]).Invalidate();
+			modeButtons[i].Selected = i == mode;
+			modeButtons[i].Visible = editable;
+			modeButtons[i].Invalidate();
 		}
-		((Control)cap).Visible = key;
-		((Control)cap).SetBounds(58, 90, base.Width - 76, 40);
+		cap.Visible = key;
 		for (int i = 0; i < modButtons.Length; i++)
 		{
 			modButtons[i].Selected = HasModifier(i);
-			((Control)modButtons[i]).Visible = key;
-			((Control)modButtons[i]).Location = new Point(58 + i * 76, 138);
-			((Control)modButtons[i]).Invalidate();
+			modButtons[i].Visible = key;
+			modButtons[i].Invalidate();
 		}
-		((Control)tab).Visible = key;
-		((Control)tab).Location = new Point(58, 172);
-		((Control)esc).Visible = key;
-		((Control)esc).Location = new Point(134, 172);
-		((Control)macros).Visible = editable && mode == ModeMacro && CanRunMacro && macros.Items.Count > 0;
-		((Control)macros).SetBounds(58, 94, base.Width - 76, 30);
-		int y = key ? 212 : 160;
-		((Control)save).Visible = editable;
-		((Control)save).Enabled = mode == ModeDefault || Target() != null;
-		((Control)save).Location = new Point(58, y);
-		((Control)cancel).Text = editable ? "CANCEL" : "CLOSE";
-		((Control)cancel).Location = new Point(editable ? 164 : 58, y);
+		foreach (ChoiceButton b in keyButtons)
+		{
+			b.Visible = key;
+		}
+		macros.Visible = editable && mode == ModeMacro && CanRunMacro && macros.Items.Count > 0;
+		ready.Visible = editable && mode == ModeReady;
+		save.Visible = editable;
+		save.Enabled = mode == ModeDefault || Target() != null;
+		cancel.Text = editable ? "CANCEL" : "CLOSE";
+		Ui.Line(Pad, ButtonsTop, 8, editable ? new Control[2] { save, cancel } : new Control[1] { cancel });
 		base.Invalidate();
+	}
+
+	private string Note()
+	{
+		switch (mode)
+		{
+		case ModeDefault:
+			return (sends != null) ? ("Sends " + sends + ".") : "The mouse keeps the key it had here. Pick a key to be sure.";
+		case ModeOff:
+			return "This button does nothing in this profile.";
+		case ModeReady:
+			return "Sends " + KeyLabels.Combo(Target()) + ". The mouse does this by itself.";
+		case ModeMacro when !CanRunMacro:
+			return "Only the 12 side buttons can run a macro.";
+		case ModeMacro when macros.Items.Count == 0:
+			return "No macros yet. Make one on the MACRO tab first.";
+		case ModeMacro when ProtectedGame():
+			return "This profile is for a game with anti-cheat. A macro does nothing there. Pick a key instead.";
+		case ModeMacro when MacrosEverywhere():
+			return "Runs while LiteSynapse is running. Never in CS2 and other anti-cheat games.";
+		case ModeMacro:
+			return "Runs only while a linked game is in front. \"Run macros anywhere\" in Settings changes that. Never in anti-cheat games.";
+		default:
+			return "";
+		}
 	}
 
 	protected override void OnPaint(PaintEventArgs e)
@@ -237,27 +309,14 @@ internal class AssignPanel : Panel
 			g.DrawLine(x, base.Width - 16, 14, base.Width - 28, 26);
 		}
 		Tx.Center(g, title, Theme.P(10f), Color.Silver, new RectangleF(0f, 0f, base.Width, 42f));
-		RectangleF text = new RectangleF(58f, 88f, base.Width - 78, 66f);
 		if (!editable)
 		{
-			Tx.Wrap(g, "This button is handled by the mouse itself, so LiteSynapse can't change it.", Theme.P(10f), Color.Silver, text);
+			Tx.Wrap(g, "This button is handled by the mouse itself, so LiteSynapse can't change it.", Theme.P(10f), Color.Silver, new RectangleF(Pad, 60f, base.Width - 2 * Pad, 80f));
 			return;
 		}
-		Tx.Left(g, Modes[mode].Name, Theme.P(10.5f), Theme.Green, new RectangleF(58f, 52f, base.Width - 70, 30f));
-		string note = mode switch
-		{
-			ModeDefault => "Sends " + defaultText + ".",
-			ModeOff => "This button does nothing in this profile.",
-			ModeMacro when !CanRunMacro => "Only the 12 side buttons can run a macro.",
-			ModeMacro when macros.Items.Count == 0 => "No macros yet. Make one on the MACRO tab first.",
-			_ => ""
-		};
-		Tx.Wrap(g, note, Theme.P(10f), Color.Silver, text);
-		if (((Control)macros).Visible)
-		{
-			Tx.Wrap(g, "LiteSynapse must be running. In CS2 and other anti-cheat games this button does nothing.", Theme.P(9.5f), Color.Silver,
-				new RectangleF(58f, 204f, base.Width - 78, 80f));
-		}
+		int top = (macros.Visible || ready.Visible) ? (BodyTop + 38) : (BodyTop + 4);
+		bool warn = mode == ModeMacro && ProtectedGame();
+		Tx.Wrap(g, Note(), Theme.P(9.5f), warn ? Theme.Amber : Color.Silver, new RectangleF(Pad, top, base.Width - 2 * Pad, ButtonsTop - top - 4));
 	}
 
 	protected override void OnMouseClick(MouseEventArgs e)

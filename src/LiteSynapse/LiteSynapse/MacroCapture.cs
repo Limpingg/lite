@@ -35,14 +35,16 @@ internal static class MacroCapture
 			Width = 332
 		};
 		// These two move focus and close the window, so they are added with a button.
-		PillButton tab = Button("TAB", 24, 152);
-		PillButton esc = Button("ESC", 108, 152);
+		PillButton tab = Button("TAB", 0, 0);
+		PillButton esc = Button("ESC", 0, 0);
 		((Control)tab).Click += (object _, EventArgs _) => cap.Set((int)Keys.Tab);
 		((Control)esc).Click += (object _, EventArgs _) => cap.Set((int)Keys.Escape);
+		Ui.Line(24, 152, 8, tab, esc);
 		((Control)dlg).Controls.Add((Control)(object)tab);
 		((Control)dlg).Controls.Add((Control)(object)esc);
-		PillButton ok = Button("ADD", 180, 200, primary: true);
-		PillButton cancel = Button("CANCEL", 268, 200);
+		PillButton ok = Button("ADD", 0, 0, primary: true);
+		PillButton cancel = Button("CANCEL", 0, 0);
+		Ui.Line(356 - ok.Width - cancel.Width - 8, 200, 8, ok, cancel);
 		((Control)ok).Enabled = false;
 		cap.Captured += () => { ((Control)ok).Enabled = cap.Vk != 0; };
 		int capturedVk = 0;

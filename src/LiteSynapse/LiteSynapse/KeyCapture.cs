@@ -14,6 +14,9 @@ internal class KeyCapture : Control
 
 	public bool Ext;
 
+	// Ctrl, Shift and Alt held while the key was pressed. None when the key is one of them, or came from a button.
+	public Keys HeldMods { get; private set; }
+
 	public event Action Captured;
 
 	public KeyCapture()
@@ -31,11 +34,12 @@ internal class KeyCapture : Control
 		return code != Keys.Tab && code != Keys.Escape;
 	}
 
-	public void Set(int vk)
+	public void Set(int vk, Keys held = Keys.None)
 	{
 		string n = Keys2.NameFromVk(vk);
 		if (n != null)
 		{
+			HeldMods = (vk is >= 160 and <= 165) ? Keys.None : held;
 			KeyName = n;
 			Vk = vk;
 			Ext = Keys2.IsExt(vk);
@@ -78,8 +82,19 @@ internal class KeyCapture : Control
 		{
 			vk = (((lp >> 24) & 1) != 0) ? 165 : 164;
 		}
-		Set(vk);
+		Set(vk, keyData & Keys.Modifiers);
 		return true;
+	}
+
+	// Windows only reports Print Screen when it comes up.
+	protected override void OnKeyUp(KeyEventArgs e)
+	{
+		base.OnKeyUp(e);
+		if (e.KeyCode == Keys.PrintScreen)
+		{
+			Set((int)Keys.PrintScreen, e.Modifiers);
+			e.Handled = true;
+		}
 	}
 
 	protected override void OnMouseDown(MouseEventArgs e)
@@ -102,31 +117,11 @@ internal class KeyCapture : Control
 	{
 		Graphics g = e.Graphics;
 		g.Clear(Color.FromArgb(18, 18, 18));
-		Pen p = new Pen(base.Focused ? Theme.Green : Color.FromArgb(110, 110, 110));
-		try
+		using (Pen p = new Pen(base.Focused ? Theme.Green : Color.FromArgb(110, 110, 110)))
 		{
 			g.DrawRectangle(p, 0, 0, base.Width - 1, base.Height - 1);
-			string t;
-			if (KeyName != null)
-			{
-				t = Ui.PrettyKey(KeyName);
-			}
-			else
-			{
-				t = (base.Focused ? "Press a key..." : "Click here, then press a key");
-			}
-			Font f = Theme.P(11f, (FontStyle)0);
-			try
-			{
-				Tx.Center(g, t, f, (KeyName != null) ? Theme.Text : Theme.Dim, new RectangleF(0f, 0f, base.Width, base.Height));
-			}
-			finally
-			{
-			}
 		}
-		finally
-		{
-			((IDisposable)p)?.Dispose();
-		}
+		string text = (KeyName != null) ? KeyLabels.Pretty(KeyName) : (base.Focused ? "Press a key..." : "Click here, then press a key");
+		Tx.Center(g, text, Theme.P(11f), (KeyName != null) ? Theme.Text : Theme.Dim, new RectangleF(0f, 0f, base.Width, base.Height));
 	}
 }

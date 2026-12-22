@@ -50,6 +50,10 @@
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\OpError.cs" Link="App\OpError.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\ProfileOps.cs" Link="App\ProfileOps.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\UiPrefs.cs" Link="App\UiPrefs.cs" />
+    <Compile Include="..\..\src\LiteSynapse\LiteSynapse\KeyLabels.cs" Link="App\KeyLabels.cs" />
+    <Compile Include="..\..\src\LiteSynapse\LiteSynapse\ReadyActions.cs" Link="App\ReadyActions.cs" />
+    <Compile Include="..\..\src\LiteSynapse\LiteSynapse\ButtonFinder.cs" Link="App\ButtonFinder.cs" />
+    <Compile Include="..\..\src\LiteSynapse\LiteSynapse\RunningGames.cs" Link="App\RunningGames.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\Tweaks.cs" Link="App\Tweaks.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\PerfLedger.cs" Link="App\PerfLedger.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\PerfModel.cs" Link="App\PerfModel.cs" />

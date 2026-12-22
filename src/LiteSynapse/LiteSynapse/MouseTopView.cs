@@ -23,23 +23,13 @@ internal class MouseTopView : MouseView
 		new Callout("TiltR", "Tilt Right", Left: false, 2, new PointF(8f, -73f), Editable: true)
 	};
 
-
-	public static string LabelFor(MouseProfile p, string id, string def)
-	{
-		if (p == null || !p.Buttons.TryGetValue(id, out var t))
-		{
-			return def;
-		}
-		return string.Join(" + ", t.Mods.Concat(new string[1] { t.Key }).Select(Ui.PrettyKey));
-	}
-
 	private string TextFor(Callout c)
 	{
 		if (!c.Editable)
 		{
 			return c.Default;
 		}
-		return LabelFor(Profile, c.Id, BaseLabel?.Invoke(c.Id) ?? c.Default);
+		return KeyLabels.For(Profile, c.Id, BaseLabel?.Invoke(c.Id) ?? c.Default);
 	}
 
 	protected override void OnPaint(PaintEventArgs e)
@@ -240,7 +230,7 @@ internal class MouseTopView : MouseView
 					{
 						string text = TextFor(c);
 						bool mapped = c.Editable && Profile != null && Profile.Buttons.ContainsKey(c.Id);
-						bool hot = hover == c.Id;
+						bool hot = Hot(c.Id);
 						float y2 = top + (float)c.Row * rowH;
 						PointF tgt = P(c.Target.X, c.Target.Y);
 						SizeF size = Tx.Measure(text, f);
@@ -302,7 +292,7 @@ internal class MouseTopView : MouseView
 								{
 									g.FillEllipse((Brush)(object)dot, tgt.X - 2.5f, tgt.Y - 2.5f, 5f, 5f);
 								}
-								hits.Add((RectangleF.Inflate(rect, 14f, 9f), c.Id, BaseLabel?.Invoke(c.Id) ?? c.Default));
+								hits.Add((RectangleF.Inflate(rect, 14f, 9f), c.Id));
 							}
 							finally
 							{

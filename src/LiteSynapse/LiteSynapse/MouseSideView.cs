@@ -8,7 +8,6 @@ namespace LiteSynapse;
 
 internal class MouseSideView : MouseView
 {
-
 	protected override void OnPaint(PaintEventArgs e)
 	{
 		Graphics g = e.Graphics;
@@ -97,7 +96,7 @@ internal class MouseSideView : MouseView
 								float y = top + (float)row * rowGap;
 								float ccx = (left ? (cx - 175f * Math.Max(s, 0.9f)) : (cx + 175f * Math.Max(s, 0.9f)));
 								string id = "Side" + (i + 1);
-								bool hot = hover == id;
+								bool hot = Hot(id);
 								RectangleF circle = new RectangleF(ccx - 16f, y - 16f, 32f, 32f);
 								g.FillEllipse((Brush)(object)cb, circle);
 								Pen rp2 = new Pen(hot ? Theme.Green : Color.FromArgb(120, 120, 120), hot ? 2f : 1.3f);
@@ -111,15 +110,15 @@ internal class MouseSideView : MouseView
 								}
 								Tx.Center(g, (i + 1).ToString(), cf, Color.White, circle);
 								bool mapped = Profile != null && Profile.Buttons.ContainsKey(id);
-								string def = BaseLabel?.Invoke(id) ?? DefaultKey(i);
-								string text = MouseTopView.LabelFor(Profile, id, def);
+								string text = KeyLabels.For(Profile, id, BaseLabel?.Invoke(id) ?? KeyLabels.Factory(id));
+								bool deadMacro = mapped && ProtectedGame && KeyTarget.IsMacro(Profile.Buttons[id].Key);
 								SizeF size = Tx.Measure(text, f);
 								// A long macro name stays inside the window and ends in "...".
 								size.Width = Math.Min(size.Width, Math.Max(40f, left ? (ccx - 36f) : (base.Width - ccx - 36f)));
 								float tx = (left ? (ccx - 28f - size.Width) : (ccx + 28f));
 								RectangleF rect2 = new RectangleF(tx, y - size.Height / 2f, size.Width, size.Height);
-								Tx.Left(g, text, f, mapped ? Theme.Green : Theme.Text, RectangleF.Inflate(rect2, 2f, 2f));
-								hits.Add((RectangleF.Union(RectangleF.Inflate(rect2, 8f, 6f), circle), id, def));
+								Tx.Left(g, text, f, deadMacro ? Theme.Amber : mapped ? Theme.Green : Theme.Text, RectangleF.Inflate(rect2, 2f, 2f));
+								hits.Add((RectangleF.Union(RectangleF.Inflate(rect2, 8f, 6f), circle), id));
 							}
 						}
 						finally
@@ -143,19 +142,5 @@ internal class MouseSideView : MouseView
 		{
 			((IDisposable)kb)?.Dispose();
 		}
-	}
-
-	private static string DefaultKey(int i)
-	{
-		if (i >= 9)
-		{
-			return i switch
-			{
-				10 => "-", 
-				9 => "0", 
-				_ => "=", 
-			};
-		}
-		return (i + 1).ToString();
 	}
 }

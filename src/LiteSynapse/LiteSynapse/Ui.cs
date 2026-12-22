@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -8,30 +7,6 @@ namespace LiteSynapse;
 
 internal static class Ui
 {
-	public static string PrettyKey(string s)
-	{
-		if (s == "DISABLED")
-		{
-			return "Disabled";
-		}
-		if (KeyTarget.IsMacro(s))
-		{
-			return "Macro: " + KeyTarget.MacroName(s);
-		}
-		if (!s.StartsWith("KEY_"))
-		{
-			return s;
-		}
-		return string.Join(" ", from w in s.Substring(4).Split('_')
-			select (w.Length <= 1) ? w : (char.ToUpper(w[0]) + w.Substring(1).ToLower())).Replace("Hypen", "-").Replace("Equal", "=")
-			.Replace("Spacebar", "Space")
-			.Replace("Open Square Bracket", "[")
-			.Replace("Close Square Bracket", "]")
-			.Replace("Left Shift", "Shift")
-			.Replace("Left Ctrl", "Ctrl")
-			.Replace("Left Alt", "Alt");
-	}
-
 	[DllImport("dwmapi.dll")]
 	private static extern int DwmSetWindowAttribute(nint h, int attr, ref int v, int size);
 
@@ -87,6 +62,24 @@ internal static class Ui
 		return c.R | (c.G << 8) | (c.B << 16);
 	}
 
+	// As wide as its caption needs: text grows with Windows' display scaling, fixed pixel sizes do not.
+	public static T Fit<T>(T button, int padding = 40) where T : Control
+	{
+		button.Width = (int)Math.Ceiling(Tx.Measure(button.Text, button.Font).Width) + padding;
+		return button;
+	}
+
+	// Places controls one after another from x and returns where the next one would go.
+	public static int Line(int x, int y, int gap, params Control[] controls)
+	{
+		foreach (Control c in controls)
+		{
+			c.Location = new Point(x, y);
+			x = c.Right + gap;
+		}
+		return x;
+	}
+
 	public static ContextMenuStrip Menu()
 	{
 		return new ContextMenuStrip
@@ -101,91 +94,60 @@ internal static class Ui
 
 	public static string Prompt(IWin32Window owner, string title, string label, string initial)
 	{
-		string result = null;
-		Form dlg = new Form
+		using Form dlg = new Form
 		{
 			Text = title,
-			Width = 380,
-			Height = 190,
-			StartPosition = (FormStartPosition)4,
+			ClientSize = new Size(370, 150),
+			StartPosition = FormStartPosition.CenterParent,
 			BackColor = Theme.Bg,
 			ForeColor = Theme.Text,
-			FormBorderStyle = (FormBorderStyle)3,
+			FormBorderStyle = FormBorderStyle.FixedDialog,
 			MaximizeBox = false,
 			MinimizeBox = false,
-			Font = Theme.F(10f, (FontStyle)0)
+			ShowInTaskbar = false,
+			KeyPreview = true
 		};
 		Dialog(dlg);
-		try
+		Label caption = new Label { Text = label, AutoSize = true, Location = new Point(20, 18), ForeColor = Theme.Text, Font = Theme.F(10f) };
+		TextBox box = new TextBox
 		{
-			Label l = new Label
-			{
-				Text = label,
-				AutoSize = true,
-				Location = new Point(20, 18),
-				ForeColor = Theme.Text
-			};
-			TextBox tb = new TextBox
-			{
-				Text = initial,
-				Location = new Point(20, 46),
-				Width = 330,
-				BackColor = Color.FromArgb(18, 18, 18),
-				ForeColor = Theme.Text,
-				BorderStyle = (BorderStyle)1,
-				Font = Theme.F(11f, (FontStyle)0)
-			};
-			PillButton pillButton = new PillButton();
-			((Control)pillButton).Text = "OK";
-			((Control)pillButton).Width = 90;
-			((Control)pillButton).Location = new Point(160, 94);
-			pillButton.Primary = true;
-			PillButton ok = pillButton;
-			PillButton pillButton2 = new PillButton();
-			((Control)pillButton2).Text = "CANCEL";
-			((Control)pillButton2).Width = 100;
-			((Control)pillButton2).Location = new Point(255, 94);
-			PillButton cancel = pillButton2;
-			((Control)ok).Click += (object? _, EventArgs _) =>
-			{
-				result = ((Control)tb).Text.Trim();
-				dlg.Close();
-			};
-			((Control)cancel).Click += (object? _, EventArgs _) =>
-			{
-				dlg.Close();
-			};
-			dlg.AcceptButton = null;
-			((Control)tb).KeyDown += (object? _, KeyEventArgs k) =>
-			{
-				if ((int)k.KeyCode == 13)
-				{
-					result = ((Control)tb).Text.Trim();
-					dlg.Close();
-					k.SuppressKeyPress = true;
-				}
-			};
-			((Control)dlg).Controls.AddRange(new Control[4]
-			{
-				(Control)l,
-				(Control)tb,
-				ok,
-				cancel
-			});
-			dlg.Shown += (object? _, EventArgs _) =>
-			{
-				((Control)tb).Focus();
-				((TextBoxBase)tb).SelectAll();
-			};
-			dlg.ShowDialog(owner);
-			return string.IsNullOrEmpty(result) ? null : result;
-		}
-		finally
+			Text = initial,
+			Location = new Point(20, 46),
+			Width = 330,
+			BackColor = Color.FromArgb(18, 18, 18),
+			ForeColor = Theme.Text,
+			BorderStyle = BorderStyle.FixedSingle,
+			Font = Theme.F(11f)
+		};
+		PillButton ok = Fit(new PillButton { Text = "OK", Primary = true }, 60);
+		PillButton cancel = Fit(new PillButton { Text = "CANCEL" });
+		ok.Click += (object _, EventArgs _) => dlg.DialogResult = DialogResult.OK;
+		cancel.Click += (object _, EventArgs _) => dlg.DialogResult = DialogResult.Cancel;
+		dlg.KeyDown += (object _, KeyEventArgs e) =>
 		{
-			if (dlg != null)
+			if (e.KeyCode == Keys.Escape)
 			{
-				((IDisposable)dlg).Dispose();
+				e.SuppressKeyPress = true;
+				dlg.DialogResult = DialogResult.Cancel;
 			}
+			else if (e.KeyCode == Keys.Enter && box.Focused)
+			{
+				e.SuppressKeyPress = true;
+				dlg.DialogResult = DialogResult.OK;
+			}
+		};
+		dlg.Controls.AddRange(new Control[4] { caption, box, ok, cancel });
+		Line(350 - ok.Width - cancel.Width - 8, 98, 8, ok, cancel);
+		dlg.Shown += (object _, EventArgs _) =>
+		{
+			box.Focus();
+			box.SelectAll();
+		};
+		if (dlg.ShowDialog(owner) != DialogResult.OK)
+		{
+			return null;
 		}
+		string text = box.Text.Trim();
+		return text.Length == 0 ? null : text;
 	}
 }

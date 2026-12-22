@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace LiteSynapse;
@@ -11,14 +12,37 @@ internal abstract class MouseView : Control
 {
 	public MouseProfile Profile;
 
-	public Action<string, string> EditRequested;
+	public Action<string> EditRequested;
 
+	// What a button the profile leaves alone sends; null when that is not known.
 	public Func<string, string> BaseLabel;
 
-	protected readonly List<(RectangleF rect, string id, string def)> hits = new List<(RectangleF, string, string)>();
+	// The profile belongs to a game with anti-cheat: a macro does nothing there.
+	public bool ProtectedGame;
+
+	protected readonly List<(RectangleF rect, string id)> hits = new List<(RectangleF, string)>();
+
+	// The buttons FIND A BUTTON found.
+	private IReadOnlyCollection<string> found = Array.Empty<string>();
 
 	// The button under the pointer or picked with the arrow keys.
 	protected string hover;
+
+	// The button last edited: the arrow keys go on from it when the editor closes.
+	private string edited;
+
+	protected bool Hot(string id)
+	{
+		return hover == id || found.Contains(id);
+	}
+
+	// Lights up these buttons and picks the first, so Enter edits it.
+	public void ShowFound(IReadOnlyCollection<string> ids)
+	{
+		found = ids;
+		hover = ids.FirstOrDefault();
+		base.Invalidate();
+	}
 
 	protected MouseView()
 	{
@@ -36,7 +60,7 @@ internal abstract class MouseView : Control
 	protected override void OnKeyDown(KeyEventArgs e)
 	{
 		base.OnKeyDown(e);
-		int at = hits.FindIndex(((RectangleF rect, string id, string def) h) => h.id == hover);
+		int at = hits.FindIndex(((RectangleF rect, string id) h) => h.id == hover);
 		switch (e.KeyCode)
 		{
 		case Keys.Up:
@@ -51,7 +75,7 @@ internal abstract class MouseView : Control
 		case Keys.Space:
 			if (at >= 0)
 			{
-				EditRequested?.Invoke(hits[at].id, hits[at].def);
+				Edit(hits[at].id);
 			}
 			break;
 		default:
@@ -65,14 +89,22 @@ internal abstract class MouseView : Control
 		base.OnGotFocus(e);
 		if (hover == null && hits.Count > 0)
 		{
-			Hover(hits[0].id);
+			Hover(hits.Any(((RectangleF rect, string id) h) => h.id == edited) ? edited : hits[0].id);
 		}
 	}
 
 	protected override void OnLostFocus(EventArgs e)
 	{
 		base.OnLostFocus(e);
+		found = Array.Empty<string>();
+		base.Invalidate();
 		Hover(null);
+	}
+
+	private void Edit(string id)
+	{
+		edited = id;
+		EditRequested?.Invoke(id);
 	}
 
 	private void Hover(string id)
@@ -86,7 +118,7 @@ internal abstract class MouseView : Control
 
 	private int At(Point p)
 	{
-		return hits.FindIndex(((RectangleF rect, string id, string def) h) => h.rect.Contains(p));
+		return hits.FindIndex(((RectangleF rect, string id) h) => h.rect.Contains(p));
 	}
 
 	protected override void OnMouseMove(MouseEventArgs e)
@@ -115,7 +147,7 @@ internal abstract class MouseView : Control
 		int at = At(e.Location);
 		if (at >= 0)
 		{
-			EditRequested?.Invoke(hits[at].id, hits[at].def);
+			Edit(hits[at].id);
 		}
 	}
 }

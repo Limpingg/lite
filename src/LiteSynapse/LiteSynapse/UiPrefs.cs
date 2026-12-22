@@ -13,7 +13,8 @@ public sealed class UiPrefs
 
 	public const int DefaultHeight = 780;
 
-	public const int MinWidth = 1000;
+	// The widest page (1140 px of cards) and the window border.
+	public const int MinWidth = 1160;
 
 	public const int MinHeight = 700;
 

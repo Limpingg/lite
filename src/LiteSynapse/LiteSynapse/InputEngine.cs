@@ -17,7 +17,7 @@ namespace LiteSynapse;
 //    or software remaps). On the desktop, or in games that need none of it, no hook exists at all,
 //    so keystrokes reach the game with zero added work.
 //  - The raw-input sink (used to tell Naga keys from real keyboard keys) is only registered for software
-//    remaps and calibration; normally button remaps live in the mouse's own memory and cost nothing.
+//    remaps, calibration and FIND A BUTTON; normally button remaps live in the mouse's own memory and cost nothing.
 //  - The hook path does no allocation, LINQ or logging, and real key events are passed through wherever
 //    possible instead of being swallowed and re-injected.
 //  - Macros run on one pre-started thread, send simultaneous steps in a single SendInput call, and time
@@ -181,6 +181,8 @@ internal class InputEngine : IDisposable
 
 	private Action<int, bool> calibrating;
 
+	private Action<int, bool, bool> watching;
+
 	public Dictionary<string, BaseKey> Base = new Dictionary<string, BaseKey>();
 
 	// A software remap to middle click is holding the middle button down, so ReleaseAll can lift it.
@@ -232,6 +234,20 @@ internal class InputEngine : IDisposable
 			OnEngine(() =>
 			{
 				calibrating = value;
+				UpdateRegistration();
+			});
+		}
+	}
+
+	// FIND A BUTTON: told every key the Naga presses or releases (scan code, extended, up), on the input thread.
+	// Raw input only: it installs no hook and changes no key.
+	public Action<int, bool, bool> Watching
+	{
+		set
+		{
+			OnEngine(() =>
+			{
+				watching = value;
 				UpdateRegistration();
 			});
 		}
@@ -380,7 +396,7 @@ internal class InputEngine : IDisposable
 	// hook that ever times out, so it is refreshed every time a game profile is applied).
 	private void UpdateRegistration(bool reinstall = false)
 	{
-		bool needRaw = enabled && (calibrating != null || map.Count > 0);
+		bool needRaw = enabled && (calibrating != null || watching != null || map.Count > 0);
 		bool needHook = enabled && (map.Count > 0 || anyArrowMacro);
 		if (needRaw != rawOn)
 		{
@@ -759,6 +775,10 @@ internal class InputEngine : IDisposable
 				calibrating(make, ext);
 			}
 			return;
+		}
+		if (watching != null && naga)
+		{
+			watching(make, ext, up);
 		}
 		int idx = -1;
 		for (int i = 0; i < pending.Count; i++)

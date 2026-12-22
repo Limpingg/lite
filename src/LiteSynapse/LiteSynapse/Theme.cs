@@ -38,6 +38,9 @@ internal static class Theme
 
 	public static readonly Color Green = Color.FromArgb(68, 214, 44);
 
+	// Something that needs attention.
+	public static readonly Color Amber = Color.FromArgb(230, 170, 60);
+
 	public static readonly Color GreenDim = Color.FromArgb(46, 112, 36);
 
 	public static readonly Color GreenDark = Color.FromArgb(34, 107, 22);

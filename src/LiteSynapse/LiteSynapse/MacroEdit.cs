@@ -60,7 +60,7 @@ internal static class MacroEdit
 		return (n == null) ? ("Key " + vk) : Pretty(n);
 	}
 
-	// "KEY_LEFT_ARROW" -> "Left Arrow" (the same words Ui.PrettyKey shows on the device pages).
+	// "KEY_LEFT_ARROW" -> "Left Arrow" (the same words KeyLabels.Pretty shows on the device pages).
 	public static string Pretty(string keyName)
 	{
 		if (string.IsNullOrEmpty(keyName))

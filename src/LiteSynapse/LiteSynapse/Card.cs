@@ -9,8 +9,6 @@ internal class Card : Panel
 {
 	public string Title = "";
 
-	public bool Muted;
-
 	private bool hover;
 
 	// Space or Enter went down on this card (see PressControl).
@@ -104,7 +102,7 @@ internal class Card : Panel
 				g.DrawPath(edge, path);
 			}
 		}
-		Tx.Left(g, Title.ToUpperInvariant(), Theme.P(11f, (FontStyle)0), Muted ? Theme.GreenDim : Theme.Green, new RectangleF(40f, 34f, base.Width - 90, 24f));
+		Tx.Left(g, Title.ToUpperInvariant(), Theme.P(11f, (FontStyle)0), Theme.Green, new RectangleF(40f, 34f, base.Width - 90, 24f));
 		if (base.Focused && base.Enabled && base.Cursor == Cursors.Hand)
 		{
 			Theme.FocusRing(g, new RectangleF(0.5f, 0.5f, base.Width - 1.5f, base.Height - 1.5f), Theme.Radius);
