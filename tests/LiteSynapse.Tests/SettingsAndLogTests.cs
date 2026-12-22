@@ -24,10 +24,32 @@ public class SettingsAndLogTests
 			File.WriteAllText(path, "{\n  \"DefaultMouse\": \"CS2\",\n  \"DefaultKeyboard\": \"gamer - S3\"\n}");
 			AppSettings s = Cfg.Load<AppSettings>(path);
 			Assert.True(s.LiveWrite);
-			Assert.False(s.CompetitiveSafe);
 			Assert.Equal("", s.GameKeyboardDefault);
 			Assert.Equal("CS2", s.DefaultMouse);
 			Assert.Equal("gamer - S3", s.DefaultKeyboard);
+		}
+		finally
+		{
+			Directory.Delete(dir, recursive: true);
+		}
+	}
+
+	[Fact]
+	public void AnInterruptedSaveIsFinishedOnTheNextLoad()
+	{
+		string dir = TempDir();
+		try
+		{
+			string path = Path.Combine(dir, "settings.json");
+			File.WriteAllText(path + ".bak", "{ \"DefaultMouse\": \"old\" }");
+			// A file deleted on purpose (no .tmp) stays deleted.
+			Assert.Equal("CS2", Cfg.Load<AppSettings>(path).DefaultMouse);
+			File.WriteAllText(path + ".tmp", "{ \"DefaultMouse\": \"new\" }");
+			Assert.Equal("new", Cfg.Load<AppSettings>(path).DefaultMouse);
+			File.Delete(path);
+			// Cut off half way through: the previous copy.
+			File.WriteAllText(path + ".tmp", "{ \"DefaultMo");
+			Assert.Equal("old", Cfg.Load<AppSettings>(path).DefaultMouse);
 		}
 		finally
 		{
@@ -45,7 +67,6 @@ public class SettingsAndLogTests
 			File.WriteAllText(path, "{ \"LiveWrite\": false, \"FutureOption\": { \"x\": 1 }, \"WindowWidth\": 1280 }");
 			AppSettings s = Cfg.Load<AppSettings>(path);
 			Assert.False(s.LiveWrite);
-			s.CompetitiveSafe = true;
 			s.GameKeyboardDefault = "gamer - S3";
 			Cfg.Save(path, s);
 			string json = File.ReadAllText(path);
@@ -53,7 +74,6 @@ public class SettingsAndLogTests
 			Assert.Contains("WindowWidth", json);
 			AppSettings back = Cfg.Load<AppSettings>(path);
 			Assert.False(back.LiveWrite);
-			Assert.True(back.CompetitiveSafe);
 			Assert.Equal("gamer - S3", back.GameKeyboardDefault);
 		}
 		finally

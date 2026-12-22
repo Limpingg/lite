@@ -195,7 +195,18 @@ $store = RazerPackages
 if (-not $store.Ok) { Say '  the driver store could not be read; the device entries are still cleared below.' Red }
 elseif ($store.Packages.Count -eq 0) { Say '  none installed.' Green }
 else {
-    Say ('  ' + $store.Packages.Count + ' Razer package(s) found. Removing them...') Yellow
+    Say ('  ' + $store.Packages.Count + ' Razer package(s) found.') Yellow
+    # A copy first, for the owner of another Razer device. A failed copy does not stop the repair: input may be dead.
+    $copy = Join-Path $env:PUBLIC ('RazerDriverBackup-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    foreach ($p in $store.Packages) {
+        $to = Join-Path $copy ([IO.Path]::GetFileNameWithoutExtension($p.Driver))
+        New-Item -ItemType Directory -Path $to -Force -ErrorAction SilentlyContinue | Out-Null
+        & pnputil.exe /export-driver $p.Driver $to 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { Say ('  (no copy of ' + $p.Driver + ', exit ' + $LASTEXITCODE + ')') DarkGray }
+    }
+    Say ('  copies: ' + $copy) DarkGray
+    Say ('  to put them back: pnputil /add-driver "' + $copy + '\*.inf" /subdirs /install') DarkGray
+    Say '  Removing them...' Yellow
     foreach ($p in $store.Packages) {
         if ($p.Name -match 'mshidkmdf') { continue }
         $out = @(& pnputil.exe /delete-driver $p.Driver /uninstall /force 2>&1 | ForEach-Object { "$_" })

@@ -82,8 +82,17 @@ internal class RazerDevice
 		return ActiveSlot;
 	}
 
+	// SetActiveSlot fails; SlotRefused says whether the mouse refused the slot or just did not answer.
+	public bool SlotSwitchFails;
+
+	public bool SlotRefused { get; set; }
+
 	public bool SetActiveSlot(int slot)
 	{
+		if (SlotSwitchFails)
+		{
+			return false;
+		}
 		SlotSwitches.Add(slot);
 		ActiveSlot = slot;
 		return true;

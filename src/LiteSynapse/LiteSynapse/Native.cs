@@ -168,7 +168,7 @@ internal static class Native
 	private static INPUT[] one;
 
 	// Scan code per virtual key, filled on first use. MapVirtualKey is a round trip into win32k, and every key
-	// the hook injected - each Snap Tap release and re-press - made one. It answers from the calling thread's
+	// the hook injected made one. It answers from the calling thread's
 	// keyboard layout, which for the input thread is fixed when the thread starts, so the answer for a key
 	// never changes while the thread lives; the cache is still cleared on each profile apply, so a layout
 	// switched between games is picked up.

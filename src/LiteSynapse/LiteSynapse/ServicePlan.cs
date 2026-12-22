@@ -6,12 +6,9 @@ namespace LiteSynapse;
 // What the keyboard hook (InputEngine.SetProfile) is given.
 // LinkedGame: a linked game is actually in front, rather than a profile picked by hand (keeps the low-latency GC
 //   mode to a real game, so a tray-resident "run macros anywhere" session does not hold it for days).
-// SnapTapAllowed: Snap Tap may run in this context. Arrow macros run wherever the keyboard profile is armed, but
-//   Snap Tap reorders A/D and would corrupt typing, so it runs only in a linked game, a hand-picked context, or
-//   when the user opts into "Run Snap Tap everywhere too".
 // MacroMouse: the mouse profile when any of its side buttons runs a macro. Given even while the mouse runs the profile
 //   from its own memory (Mouse is null then): the mouse only sends the trigger key, the macro itself runs here.
-internal readonly record struct EngineInputs(MouseProfile Mouse, KbProfile Keyboard, bool InGame, bool LinkedGame = false, bool SnapTapAllowed = false, MouseProfile MacroMouse = null)
+internal readonly record struct EngineInputs(MouseProfile Mouse, KbProfile Keyboard, bool InGame, bool LinkedGame = false, MouseProfile MacroMouse = null)
 {
 	public static readonly EngineInputs Off = new EngineInputs(null, null, InGame: false);
 
@@ -67,34 +64,22 @@ internal static class ServicePlan
 		return "";
 	}
 
-	// True when Competitive-safe applies: it is on and an anti-cheat game is in front. That is the program itself
-	// (cs2.exe, ... whatever profile it is linked to, or none), or a linked game whose profile (or the profile the
-	// user picked for it) is flagged as anti-cheat protected.
-	public static bool BlockedByCompetitiveSafe(bool competitiveSafe, bool gameInFront, string gameProfile, string activeMouse, string foregroundExe = null)
+	// True when an anti-cheat game is in front: the program itself (cs2.exe, ... whatever profile it is linked to, or
+	// none), or a linked game whose profile is flagged as anti-cheat protected. Always applied, with no switch: Valve
+	// and the anti-cheats treat software input there as cheating, so LiteSynapse has no hook in those games at all.
+	public static bool BlockedByAntiCheat(bool gameInFront, string gameProfile, string foregroundExe = null)
 	{
-		if (!competitiveSafe)
-		{
-			return false;
-		}
-		if (AntiCheat.IsProtectedExe(foregroundExe))
-		{
-			return true;
-		}
-		if (!gameInFront)
-		{
-			return false;
-		}
-		return AntiCheat.IsProtected(gameProfile) || AntiCheat.IsProtected(activeMouse);
+		return AntiCheat.IsProtectedExe(foregroundExe) || (gameInFront && AntiCheat.IsProtected(gameProfile));
 	}
 
 	// What the keyboard hook gets.
 	//  - gameInFront: a linked game is in front;
 	//  - pickedByHand: the user picked the profiles by hand (automatic switching off) and LiteSynapse's own window
-	//    is not in front. Snap Tap, macros and remaps work only in a linked game or with a profile picked by hand;
+	//    is not in front. Macros and remaps work only in a linked game or with a profile picked by hand;
 	//  - mouseOnboard: the mouse runs the profile from its own memory, so no software remap is needed;
 	//  - suspended: sleeping or locked: nothing at all, the hook is removed;
-	//  - foregroundExe: the program in front (for Competitive-safe).
-	public static EngineInputs Engine(MouseProfile mp, KbProfile kp, bool gameInFront, bool mouseOnboard, bool competitiveSafe, string gameProfile, bool suspended, bool pickedByHand = false, string foregroundExe = null, bool macrosEverywhere = false, bool snapEverywhere = false)
+	//  - foregroundExe: the program in front (for the anti-cheat block).
+	public static EngineInputs Engine(MouseProfile mp, KbProfile kp, bool gameInFront, bool mouseOnboard, string gameProfile, bool suspended, bool pickedByHand = false, string foregroundExe = null, bool macrosEverywhere = false)
 	{
 		// Normally the hook is armed only in a linked game or with profiles picked by hand. "Run macros anywhere"
 		// keeps it armed on the desktop and in every other app too (the caller passes it as false while LiteSynapse's
@@ -103,23 +88,19 @@ internal static class ServicePlan
 		{
 			return EngineInputs.Off;
 		}
-		// Competitive safe still blocks when an anti-cheat game is the FOREGROUND window - that is when the input
+		// Everything is off when an anti-cheat game is the FOREGROUND window - that is when the input
 		// would reach it. With the game only in the background, the foreground is another app, so this does not block.
-		if (BlockedByCompetitiveSafe(competitiveSafe, gameInFront, gameProfile, mp?.Name, foregroundExe))
+		if (BlockedByAntiCheat(gameInFront, gameProfile, foregroundExe))
 		{
 			return EngineInputs.Off;
 		}
-		// A profile picked by hand runs its keyboard features (Snap Tap, arrow macros) wherever the user plays
-		// - but not while typing in the desktop's own programs, where Snap Tap turns "ad" into stray letters and
+		// A profile picked by hand runs its keyboard features (arrow macros) wherever the user plays
+		// - but not while typing in the desktop's own programs, where
 		// an arrow macro fires into a text field. "Run macros anywhere" is the user opting into exactly that, so it
 		// keeps the keyboard profile on those apps too. The mouse's buttons keep the profile everywhere regardless.
 		bool suppressDesktopKb = !gameInFront && !macrosEverywhere && pickedByHand && IsDesktopApp(foregroundExe);
 		KbProfile keyboard = suppressDesktopKb ? null : kp;
-		// Arrow macros arm wherever the keyboard profile is armed. Snap Tap is separate: it reorders A/D and would
-		// mangle typing, so it runs only in a real linked game, a hand-picked context (where desktop apps have the
-		// keyboard suppressed above anyway), or when the user opts into "Run Snap Tap everywhere too".
-		bool snapTapAllowed = gameInFront || pickedByHand || snapEverywhere;
-		return new EngineInputs(mouseOnboard ? null : mp, keyboard, InGame: true, LinkedGame: gameInFront, SnapTapAllowed: snapTapAllowed, MacroMouse: HasMacroButton(mp) ? mp : null);
+		return new EngineInputs(mouseOnboard ? null : mp, keyboard, InGame: true, LinkedGame: gameInFront, MacroMouse: HasMacroButton(mp) ? mp : null);
 	}
 
 	private static bool HasMacroButton(MouseProfile mp)

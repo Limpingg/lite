@@ -1,17 +1,58 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace LiteSynapse;
 
+// The small editor that opens on a mouse button: its default, a key (with Ctrl, Shift or Alt), a macro, or nothing.
 internal class AssignPanel : Panel
 {
-	public Action<string, string> OnSave;
+	private const int ModeDefault = 0;
+
+	private const int ModeKey = 1;
+
+	private const int ModeMacro = 2;
+
+	private const int ModeOff = 3;
+
+	private static readonly (string Glyph, string Name)[] Modes = new (string, string)[4]
+	{
+		("\u21BB", "DEFAULT"), ("\u2328", "KEYBOARD KEY"), ("M", "MACRO"), ("\u2298", "DISABLED")
+	};
+
+	private static readonly (string Text, string Key)[] Modifiers = new (string, string)[3]
+	{
+		("CTRL", "KEY_LEFT_CTRL"), ("SHIFT", "KEY_LEFT_SHIFT"), ("ALT", "KEY_LEFT_ALT")
+	};
+
+	// The button and what it does from now on; null puts it back to its default.
+	public Action<string, KeyTarget> OnSave;
+
+	// The panel closed: focus goes back to the drawing.
+	public Action Closed;
 
 	// The macros a side button can run, asked each time the panel opens.
 	public Func<string[]> MacroNames;
 
 	private readonly DarkCombo macros = new DarkCombo();
+
+	private readonly KeyCapture cap = new KeyCapture();
+
+	private readonly IconBtn[] modeButtons;
+
+	private readonly ChoiceButton[] modButtons;
+
+	private readonly ChoiceButton tab = new ChoiceButton { Text = "TAB", Size = new Size(70, 28) };
+
+	private readonly ChoiceButton esc = new ChoiceButton { Text = "ESC", Size = new Size(70, 28) };
+
+	private readonly PillButton cancel = new PillButton { Text = "CANCEL", Size = new Size(100, 32) };
+
+	private readonly PillButton save = new PillButton { Text = "SAVE", Size = new Size(100, 32), Primary = true };
+
+	private readonly List<string> mods = new List<string>();
 
 	private string id;
 
@@ -23,344 +64,208 @@ internal class AssignPanel : Panel
 
 	private int mode;
 
-	private readonly KeyCapture cap;
-
-	private readonly Label cancel;
-
-	private readonly Label save;
-
-	private static readonly string[] Icons = new string[6] { "↻", "⌨", "\ud83d\uddb1", "M", "▶", "⊘" };
-
-	private static readonly string[] Names = new string[6] { "DEFAULT", "KEYBOARD FUNCTION", "MOUSE FUNCTION", "MACRO", "MULTIMEDIA", "DISABLE" };
+	private bool CanRunMacro => KeyTarget.MacroTrigger(id) != null;
 
 	public AssignPanel()
 	{
-		//IL_0013: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0018: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0023: Unknown result type (might be due to invalid IL or missing references)
-		//IL_002b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0036: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0047: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0052: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0063: Unknown result type (might be due to invalid IL or missing references)
-		//IL_006f: Expected Obj, but got Unknown
-		//IL_0070: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0075: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0080: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0088: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0093: Unknown result type (might be due to invalid IL or missing references)
-		//IL_009e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00a9: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00bf: Expected Obj, but got Unknown
-		KeyCapture keyCapture = new KeyCapture();
-		((Control)keyCapture).Visible = false;
-		cap = keyCapture;
-		cancel = new Label
-		{
-			Text = "CANCEL",
-			TextAlign = (ContentAlignment)32,
-			ForeColor = Color.White,
-			BackColor = Color.FromArgb(120, 120, 120),
-			Cursor = Cursors.Hand,
-			Font = Theme.F(9f, (FontStyle)1),
-			UseCompatibleTextRendering = false
-		};
-		save = new Label
-		{
-			Text = "SAVE",
-			TextAlign = (ContentAlignment)32,
-			ForeColor = Color.White,
-			BackColor = Theme.GreenDark,
-			Cursor = Cursors.Hand,
-			Font = Theme.F(9f, (FontStyle)1)
-		};
 		base.DoubleBuffered = true;
 		base.BackColor = Color.FromArgb(24, 24, 24);
 		base.Size = new Size(300, 300);
 		base.Visible = false;
-		base.Controls.Add((Control)(object)cap);
-		((Control)macros).Visible = false;
-		base.Controls.Add((Control)(object)macros);
-		base.Controls.Add((Control)(object)cancel);
-		base.Controls.Add((Control)(object)save);
-		((Control)cancel).Click += (object? _, EventArgs _) =>
+		modeButtons = Modes.Select(((string Glyph, string Name) m, int i) =>
 		{
-			base.Hide();
-		};
-		((Control)save).Click += (object? _, EventArgs _) =>
+			IconBtn b = new IconBtn { Glyph = m.Glyph, Tip = m.Name, Location = new Point(5, 50 + i * 42) };
+			((Control)b).Click += (object _, EventArgs _) => SetMode(i);
+			return b;
+		}).ToArray();
+		modButtons = Modifiers.Select(((string Text, string Key) m, int i) =>
 		{
-			if (!editable)
-			{
-				base.Hide();
-			}
-			else
-			{
-				if (mode == 0)
-				{
-					OnSave?.Invoke(id, "");
-				}
-				else if (mode == 1 && cap.KeyName != null)
-				{
-					OnSave?.Invoke(id, cap.KeyName);
-				}
-				else if (mode == 5)
-				{
-					OnSave?.Invoke(id, "DISABLED");
-				}
-				else if (mode == 3 && CanRunMacro && macros.SelectedItem != null)
-				{
-					OnSave?.Invoke(id, KeyTarget.MacroPrefix + macros.SelectedItem);
-				}
-				else if (mode == 1 || mode == 3)
-				{
-					return;
-				}
-				base.Hide();
-			}
-		};
+			ChoiceButton b = new ChoiceButton { Text = m.Text, Size = new Size(70, 28) };
+			((Control)b).Click += (object _, EventArgs _) => ToggleModifier(i);
+			return b;
+		}).ToArray();
+		base.Controls.AddRange(modeButtons);
+		base.Controls.Add(cap);
+		base.Controls.AddRange(modButtons);
+		// These two move focus and close the panel, so they are picked with a button.
+		base.Controls.Add(tab);
+		base.Controls.Add(esc);
+		base.Controls.Add(macros);
+		base.Controls.Add(save);
+		base.Controls.Add(cancel);
+		cap.Captured += Relayout;
+		((Control)tab).Click += (object _, EventArgs _) => cap.Set((int)Keys.Tab);
+		((Control)esc).Click += (object _, EventArgs _) => cap.Set((int)Keys.Escape);
+		((Control)cancel).Click += (object _, EventArgs _) => Close();
+		((Control)save).Click += (object _, EventArgs _) => Save();
 	}
 
-	public void Open(string id, string title, string current, string def, bool editable)
+	public void Open(string id, string title, KeyTarget current, string def, bool editable)
 	{
 		this.id = id;
 		this.title = title;
 		defaultText = def;
 		this.editable = editable;
-		mode = ((current != null) ? ((!(current == "DISABLED")) ? 1 : 5) : 0);
-		KeyCapture keyCapture = cap;
-		string macro = KeyTarget.MacroName(current);
-		if (macro != null)
-		{
-			mode = 3;
-		}
+		string macro = KeyTarget.MacroName(current?.Key);
+		mode = (current == null) ? ModeDefault : (current.Key == "DISABLED") ? ModeOff : (macro != null) ? ModeMacro : ModeKey;
 		macros.Items.Clear();
 		macros.Items.AddRange(MacroNames?.Invoke() ?? Array.Empty<string>());
 		macros.SelectedItem = macro ?? ((macros.Items.Count > 0) ? macros.Items[0] : null);
-		bool flag = current == null || current == "DISABLED" || macro != null;
-		keyCapture.KeyName = (flag ? null : current);
+		cap.KeyName = (mode == ModeKey) ? current.Key : null;
+		mods.Clear();
+		if (mode == ModeKey && current.Mods != null)
+		{
+			mods.AddRange(current.Mods);
+		}
 		base.Visible = true;
 		base.BringToFront();
 		Relayout();
-		if (mode == 1)
+		((Control)(editable ? ((mode == ModeKey) ? cap : (Control)modeButtons[mode]) : cancel)).Focus();
+	}
+
+	private void Close()
+	{
+		base.Hide();
+		Closed?.Invoke();
+	}
+
+	// Esc closes the panel from anywhere in it.
+	protected override bool ProcessCmdKey(ref Message m, Keys keyData)
+	{
+		if (keyData == Keys.Escape)
+		{
+			Close();
+			return true;
+		}
+		return base.ProcessCmdKey(ref m, keyData);
+	}
+
+	private void SetMode(int m)
+	{
+		mode = m;
+		Relayout();
+		if (m == ModeKey)
 		{
 			((Control)cap).Focus();
 		}
 	}
 
-	private bool CanRunMacro => KeyTarget.MacroTrigger(id) != null;
+	private bool HasModifier(int i)
+	{
+		return mods.Any((string m) => m.EndsWith(Modifiers[i].Text, StringComparison.Ordinal));
+	}
+
+	private void ToggleModifier(int i)
+	{
+		if (mods.RemoveAll((string m) => m.EndsWith(Modifiers[i].Text, StringComparison.Ordinal)) == 0)
+		{
+			mods.Add(Modifiers[i].Key);
+		}
+		Relayout();
+	}
+
+	private KeyTarget Target()
+	{
+		return mode switch
+		{
+			ModeKey => (cap.KeyName == null) ? null : new KeyTarget { Key = cap.KeyName, Mods = mods.ToList() },
+			ModeMacro => (CanRunMacro && macros.SelectedItem != null) ? new KeyTarget { Key = KeyTarget.MacroPrefix + macros.SelectedItem } : null,
+			ModeOff => new KeyTarget { Key = "DISABLED" },
+			_ => null
+		};
+	}
+
+	private void Save()
+	{
+		KeyTarget t = Target();
+		if (t != null || mode == ModeDefault)
+		{
+			OnSave?.Invoke(id, t);
+			Close();
+		}
+	}
 
 	private void Relayout()
 	{
-		((Control)macros).Visible = editable && mode == 3 && CanRunMacro && macros.Items.Count > 0;
-		((Control)macros).SetBounds(58, 104, base.Width - 58 - 18, 30);
-		((Control)cap).Visible = editable && mode == 1;
-		((Control)cap).SetBounds(58, 100, base.Width - 58 - 18, 44);
-		int y = ((mode == 1) ? 164 : 160);
-		((Control)cancel).SetBounds(58, y, 96, 30);
-		((Control)save).SetBounds(164, y, 96, 30);
-		Label val = cancel;
-		bool visible = (((Control)save).Visible = true);
-		((Control)val).Visible = visible;
+		bool key = editable && mode == ModeKey;
+		for (int i = 0; i < modeButtons.Length; i++)
+		{
+			modeButtons[i].Active = i == mode;
+			((Control)modeButtons[i]).Visible = editable;
+			((Control)modeButtons[i]).Invalidate();
+		}
+		((Control)cap).Visible = key;
+		((Control)cap).SetBounds(58, 90, base.Width - 76, 40);
+		for (int i = 0; i < modButtons.Length; i++)
+		{
+			modButtons[i].Selected = HasModifier(i);
+			((Control)modButtons[i]).Visible = key;
+			((Control)modButtons[i]).Location = new Point(58 + i * 76, 138);
+			((Control)modButtons[i]).Invalidate();
+		}
+		((Control)tab).Visible = key;
+		((Control)tab).Location = new Point(58, 172);
+		((Control)esc).Visible = key;
+		((Control)esc).Location = new Point(134, 172);
+		((Control)macros).Visible = editable && mode == ModeMacro && CanRunMacro && macros.Items.Count > 0;
+		((Control)macros).SetBounds(58, 94, base.Width - 76, 30);
+		int y = key ? 212 : 160;
+		((Control)save).Visible = editable;
+		((Control)save).Enabled = mode == ModeDefault || Target() != null;
+		((Control)save).Location = new Point(58, y);
+		((Control)cancel).Text = editable ? "CANCEL" : "CLOSE";
+		((Control)cancel).Location = new Point(editable ? 164 : 58, y);
 		base.Invalidate();
 	}
 
 	protected override void OnPaint(PaintEventArgs e)
 	{
-		//IL_0018: Unknown result type (might be due to invalid IL or missing references)
-		//IL_001e: Expected Obj, but got Unknown
-		//IL_004e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0055: Expected Obj, but got Unknown
-		//IL_00ca: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00d1: Expected Obj, but got Unknown
-		//IL_0126: Unknown result type (might be due to invalid IL or missing references)
-		//IL_012d: Expected Obj, but got Unknown
-		//IL_015b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0162: Expected Obj, but got Unknown
-		//IL_01b7: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01be: Expected Obj, but got Unknown
-		//IL_031d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0324: Expected Obj, but got Unknown
-		//IL_0339: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0340: Expected Obj, but got Unknown
-		//IL_0208: Unknown result type (might be due to invalid IL or missing references)
-		//IL_020f: Expected Obj, but got Unknown
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
-		Pen p = new Pen(Color.FromArgb(90, 90, 90));
-		try
+		using (SolidBrush head = new SolidBrush(Color.FromArgb(30, 30, 30)))
 		{
-			g.DrawRectangle(p, 0, 0, base.Width - 1, base.Height - 1);
+			g.FillRectangle(head, 1, 1, base.Width - 2, 40);
 		}
-		finally
+		using (Pen edge = new Pen(Color.FromArgb(90, 90, 90)))
 		{
-			((IDisposable)p)?.Dispose();
+			g.DrawRectangle(edge, 0, 0, base.Width - 1, base.Height - 1);
+			g.DrawLine(edge, 1, 42, base.Width - 2, 42);
 		}
-		SolidBrush hb = new SolidBrush(Color.FromArgb(30, 30, 30));
-		try
+		using (Pen x = new Pen(Color.Silver, 1.6f))
 		{
-			g.FillRectangle((Brush)(object)hb, 1, 1, base.Width - 2, 40);
+			g.DrawLine(x, base.Width - 28, 14, base.Width - 16, 26);
+			g.DrawLine(x, base.Width - 16, 14, base.Width - 28, 26);
 		}
-		finally
+		Tx.Center(g, title, Theme.P(10f), Color.Silver, new RectangleF(0f, 0f, base.Width, 42f));
+		RectangleF text = new RectangleF(58f, 88f, base.Width - 78, 66f);
+		if (!editable)
 		{
-			((IDisposable)hb)?.Dispose();
+			Tx.Wrap(g, "This button is handled by the mouse itself, so LiteSynapse can't change it.", Theme.P(10f), Color.Silver, text);
+			return;
 		}
-		Font tf = Theme.P(10f, (FontStyle)0);
-		try
+		Tx.Left(g, Modes[mode].Name, Theme.P(10.5f), Theme.Green, new RectangleF(58f, 52f, base.Width - 70, 30f));
+		string note = mode switch
 		{
-			Tx.Center(g, title, tf, Color.Silver, new RectangleF(0f, 0f, base.Width, 42f));
-		}
-		finally
+			ModeDefault => "Sends " + defaultText + ".",
+			ModeOff => "This button does nothing in this profile.",
+			ModeMacro when !CanRunMacro => "Only the 12 side buttons can run a macro.",
+			ModeMacro when macros.Items.Count == 0 => "No macros yet. Make one on the MACRO tab first.",
+			_ => ""
+		};
+		Tx.Wrap(g, note, Theme.P(10f), Color.Silver, text);
+		if (((Control)macros).Visible)
 		{
-		}
-		Pen xp = new Pen(Color.Silver, 1.6f);
-		try
-		{
-			g.DrawLine(xp, base.Width - 28, 14, base.Width - 16, 26);
-			g.DrawLine(xp, base.Width - 16, 14, base.Width - 28, 26);
-		}
-		finally
-		{
-			((IDisposable)xp)?.Dispose();
-		}
-		Pen line = new Pen(Color.FromArgb(70, 70, 70));
-		try
-		{
-			g.DrawLine(line, 1, 42, base.Width - 2, 42);
-		}
-		finally
-		{
-			((IDisposable)line)?.Dispose();
-		}
-		SolidBrush strip = new SolidBrush(Color.FromArgb(34, 34, 34));
-		try
-		{
-			g.FillRectangle((Brush)(object)strip, 1, 43, 42, base.Height - 44);
-		}
-		finally
-		{
-			((IDisposable)strip)?.Dispose();
-		}
-		for (int i = 0; i < 6; i++)
-		{
-			Rectangle r = new Rectangle(1, 46 + i * 46, 42, 44);
-			if (i == mode)
-			{
-				SolidBrush sb = new SolidBrush(Color.FromArgb(14, 14, 14));
-				try
-				{
-					g.FillRectangle((Brush)(object)sb, r);
-				}
-				finally
-				{
-					((IDisposable)sb)?.Dispose();
-				}
-			}
-			Font f = Theme.P(i switch
-			{
-				3 => "Segoe UI", 
-				2 => "Segoe UI Emoji", 
-				_ => "Segoe UI Symbol", 
-			}, (float)((i == 3) ? 11 : 13), (i == 3) ? FontStyle.Bold : FontStyle.Regular);
-			Tx.Center(g, Icons[i], f, (i == mode) ? Theme.Green : Color.FromArgb(150, 150, 150), r);
-		}
-		Font hf = Theme.P(10.5f, (FontStyle)0);
-		try
-		{
-			Tx.Left(g, Names[mode], hf, Theme.Green, new RectangleF(58f, 52f, base.Width - 70, 30f));
-			Font df = Theme.P(10f, (FontStyle)0);
-			try
-			{
-				if (!editable)
-				{
-					Tx.Wrap(g, "This button is handled by the mouse itself, so LiteSynapse can't change it.", df, Color.Silver, new RectangleF(58f, 96f, base.Width - 78, 60f));
-					return;
-				}
-				if (mode == 0)
-				{
-					Rectangle r2 = new Rectangle(58, 100, base.Width - 76, 44);
-					SolidBrush bb = new SolidBrush(Color.FromArgb(18, 18, 18));
-					try
-					{
-						g.FillRectangle((Brush)(object)bb, r2);
-						Pen bp = new Pen(Color.FromArgb(110, 110, 110));
-						try
-						{
-							g.DrawRectangle(bp, r2);
-							Font vf = Theme.P(11f, (FontStyle)0);
-							try
-							{
-								Tx.Center(g, defaultText, vf, Theme.Text, r2);
-								return;
-							}
-							finally
-							{
-							}
-						}
-						finally
-						{
-							((IDisposable)bp)?.Dispose();
-						}
-					}
-					finally
-					{
-						((IDisposable)bb)?.Dispose();
-					}
-				}
-				if (mode == 5)
-				{
-					Tx.Wrap(g, "This button will do nothing in this profile.", df, Color.Silver, new RectangleF(58f, 96f, base.Width - 78, 60f));
-				}
-				else if (mode == 3)
-				{
-					if (!CanRunMacro)
-					{
-						Tx.Wrap(g, "Only the 12 side buttons can run a macro.", df, Color.Silver, new RectangleF(58f, 96f, base.Width - 78, 60f));
-					}
-					else if (macros.Items.Count == 0)
-					{
-						Tx.Wrap(g, "No macros yet. Make one on the MACRO tab first.", df, Color.Silver, new RectangleF(58f, 96f, base.Width - 78, 60f));
-					}
-					else
-					{
-						Tx.Wrap(g, "LiteSynapse must be running. Games that block macros (CS2, FACEIT) ignore them.", df, Color.Silver, new RectangleF(58f, 204f, base.Width - 78, 80f));
-					}
-				}
-				else if (mode != 1)
-				{
-					Tx.Wrap(g, "Not supported by LiteSynapse yet.", df, Color.Silver, new RectangleF(58f, 96f, base.Width - 78, 60f));
-				}
-			}
-			finally
-			{
-			}
-		}
-		finally
-		{
+			Tx.Wrap(g, "LiteSynapse must be running. In CS2 and other anti-cheat games this button does nothing.", Theme.P(9.5f), Color.Silver,
+				new RectangleF(58f, 204f, base.Width - 78, 80f));
 		}
 	}
 
 	protected override void OnMouseClick(MouseEventArgs e)
 	{
+		base.OnMouseClick(e);
 		if (e.Y < 42 && e.X > base.Width - 40)
 		{
-			base.Hide();
-		}
-		else
-		{
-			if (!editable || e.X >= 44 || e.Y < 46)
-			{
-				return;
-			}
-			int i = (e.Y - 46) / 46;
-			if (i >= 0 && i < 6)
-			{
-				mode = i;
-				Relayout();
-				if (mode == 1)
-				{
-					((Control)cap).Focus();
-				}
-			}
+			Close();
 		}
 	}
 }

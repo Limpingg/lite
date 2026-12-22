@@ -1567,7 +1567,7 @@ internal static class SystemScanner
 		}
 		try
 		{
-			string script = "Start-MpScan -ScanType CustomScan -ScanPath " + RazerLeftovers.Ps(target) + "\n" +
+			string script = "try { Start-MpScan -ScanType CustomScan -ScanPath " + RazerLeftovers.Ps(target) + " -ErrorAction Stop } catch { exit 5 }\n" +
 				"$t = Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object { $_.Resources -like " +
 				RazerLeftovers.Ps("*" + System.IO.Path.GetFileName(target) + "*") + " }\n" +
 				"if ($t) { exit 9 }\n" + "exit 0\n";

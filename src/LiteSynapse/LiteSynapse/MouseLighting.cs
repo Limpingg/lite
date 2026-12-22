@@ -193,7 +193,7 @@ internal static class MouseLighting
 		return -1;
 	}
 
-	private static bool NeedsColor(string effect)
+	internal static bool NeedsColor(string effect)
 	{
 		int id = EffectId(effect);
 		return id == 1 || id == 2;

@@ -51,6 +51,7 @@ public static class Cfg
 		try
 		{
 			Directory.CreateDirectory(dir);
+			Recover(Path.Combine(dir, "profiles.json"));
 			if (!File.Exists(Path.Combine(dir, "profiles.json")))
 			{
 				// Newest first: the per-user install's data folder (1.2.6 and earlier), a data folder next to this
@@ -96,10 +97,47 @@ public static class Cfg
 		}
 	}
 
+	// Windows swaps a saved file in with two renames. Stopped between them (a power cut), the file itself is missing
+	// while the new one (.tmp) and the previous one (.bak) are both there: without this it loaded as empty. Both must
+	// be there, so a file the user deleted on purpose stays deleted.
+	internal static bool Recover(string path)
+	{
+		try
+		{
+			string tmp = path + ".tmp";
+			string bak = path + ".bak";
+			if (File.Exists(path) || !File.Exists(tmp) || !File.Exists(bak))
+			{
+				return false;
+			}
+			string from = bak;
+			try
+			{
+				using (JsonDocument.Parse(File.ReadAllText(tmp)))
+				{
+				}
+				from = tmp;
+			}
+			catch (JsonException)
+			{
+			}
+			File.Copy(from, path);
+			return true;
+		}
+		catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+		{
+			return false;
+		}
+	}
+
 	public static T Load<T>(string path) where T : new()
 	{
 		try
 		{
+			if (Recover(path))
+			{
+				Log("load " + path + ": an interrupted save was finished");
+			}
 			if (File.Exists(path))
 			{
 				T val = JsonSerializer.Deserialize<T>(File.ReadAllText(path), Opt);
@@ -152,13 +190,26 @@ public static class Cfg
 			JsonSerializer.Serialize(fs, v, Opt);
 			fs.Flush(flushToDisk: true);
 		}
-		if (File.Exists(path))
+		// A virus scanner or a backup program holding the file for a moment must not lose the change.
+		for (int attempt = 1; ; attempt++)
 		{
-			File.Replace(tmp, path, path + ".bak", ignoreMetadataErrors: true);
-		}
-		else
-		{
-			File.Move(tmp, path);
+			try
+			{
+				Recover(path);
+				if (File.Exists(path))
+				{
+					File.Replace(tmp, path, path + ".bak", ignoreMetadataErrors: true);
+				}
+				else
+				{
+					File.Move(tmp, path);
+				}
+				return;
+			}
+			catch (Exception ex) when (attempt < 5 && (ex is IOException || ex is UnauthorizedAccessException))
+			{
+				Thread.Sleep(50);
+			}
 		}
 	}
 

@@ -457,6 +457,11 @@ internal class DarkCombo : Control
 		{
 			Application.RemoveMessageFilter((IMessageFilter)(object)outside);
 			outside = null;
+			// Back to the dropdown, not to whatever comes first in the window.
+			if (popupList != null && ((Control)popupList).Focused && base.CanFocus)
+			{
+				Focus();
+			}
 			Panel host = inlineHost;
 			inlineHost = null;
 			popupList = null;

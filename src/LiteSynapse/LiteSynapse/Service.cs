@@ -34,6 +34,14 @@ internal sealed class Service
 	// mouse reconnects; false once a write went through). Device worker only.
 	private bool firstMouseWrite = true;
 
+	// The profile of the last linked game, kept ready in the mouse's spare live slot.
+	private volatile string lastGameProfile;
+
+	// Failed live-profile writes tried again for this generation (a profile change starts over). Under stateLock.
+	private int mouseRetries;
+
+	private int mouseRetryGen;
+
 	private volatile RazerDevice keyboard = RazerDevice.Find(KeyboardPid, "BlackWidow Lite");
 
 	private ProfileStore store;
@@ -83,6 +91,9 @@ internal sealed class Service
 	// The last mouse request was for a game's profile, to know when going back to the desktop profile should wait.
 	private bool mouseShownGame;
 
+	// The program in front would not say what it is: the keyboard hook is off, as in an anti-cheat game.
+	private bool unknownInFront;
+
 	// LiteSynapse's own window is in front: the keyboard hook leaves keys alone, so typing, key capture and macro
 	// recording see the real keys.
 	private bool selfInFront;
@@ -96,7 +107,7 @@ internal sealed class Service
 
 	private bool engineSet;
 
-	private bool competitiveBlocked;
+	private bool antiCheatBlocked;
 
 	private bool sleeping;
 
@@ -128,7 +139,7 @@ internal sealed class Service
 
 	public string ActiveKeyboard = "";
 
-	// A linked game is in front. Snap Tap, macros and software remaps are on then, and everywhere (except in
+	// A linked game is in front. Macros and software remaps are on then, and everywhere (except in
 	// LiteSynapse's own window) while a profile picked by hand is active.
 	public bool InGame;
 
@@ -187,8 +198,6 @@ internal sealed class Service
 		}
 	}
 
-	public bool CompetitiveSafe => settings.CompetitiveSafe;
-
 	// Keyboard profile for games whose rule has none ("" = none).
 	public string GameKeyboardDefault
 	{
@@ -206,7 +215,7 @@ internal sealed class Service
 	public string LastGameExe { get; private set; }
 
 	// The linked game in front runs as administrator and LiteSynapse does not: Windows (UIPI) blocks the input
-	// LiteSynapse sends to it, so Snap Tap, macros and remaps cannot work there.
+	// LiteSynapse sends to it, so macros and remaps cannot work there.
 	public bool ElevatedGame { get; private set; }
 
 	public RazerLeftovers Razer { get; private set; } = new RazerLeftovers();
@@ -318,6 +327,7 @@ internal sealed class Service
 		// toggle save the old copy over it.
 		AppSettings st = Cfg.Load<AppSettings>(SettingsFile);
 		ProfileStore s = Cfg.Load<ProfileStore>(Cfg.Profiles);
+		Cfg.Recover(Cfg.Games);
 		bool gamesExist = File.Exists(Cfg.Games);
 		List<GameRule> g = Cfg.Load<List<GameRule>>(Cfg.Games);
 		// Defaults only for a games.json that is not there at all. An empty list is the user having removed
@@ -388,6 +398,16 @@ internal sealed class Service
 			games = g;
 			engine.Base = calibration;
 			engineSet = false;
+			// The old rule object belongs to the list that was just replaced.
+			fgRule = (fgRule != null && fgExe != null) ? GameRule.Find(g, fgExe, fgPath) : null;
+			if (!string.IsNullOrEmpty(ActiveMouse) && FindMouse(ActiveMouse) == null)
+			{
+				ActiveMouse = st.DefaultMouse ?? "";
+			}
+			if (!string.IsNullOrEmpty(ActiveKeyboard) && FindKeyboard(ActiveKeyboard) == null)
+			{
+				ActiveKeyboard = st.DefaultKeyboard ?? "";
+			}
 		}
 	}
 
@@ -472,7 +492,7 @@ internal sealed class Service
 			bool toSlot = !LiveWrite || OnboardSlots.IsLiveSlot(m.ActiveStorage());
 			int sentTo = 0;
 			bool dpiOk = toSlot && m.SetDpi(mp.Dpi, out sentTo);
-			if (LiveWrite && sentTo > 0 && OnboardSlots.IsLiveSlot(sentTo))
+			if (OnboardSlots.IsLiveSlot(sentTo))
 			{
 				// That slot now holds a DPI its recorded profile does not: never switch to it as a match again.
 				// The slot write SaveProfiles asked for writes the profile as it is now.
@@ -511,23 +531,10 @@ internal sealed class Service
 		Notify();
 	}
 
-	public void SetCompetitiveSafe(bool on)
-	{
-		lock (stateLock)
-		{
-			settings.CompetitiveSafe = on;
-			SaveSettings();
-			UpdateEngineLocked(force: false);
-		}
-		Cfg.Log("competitive-safe " + (on ? "on: no Snap Tap, macros or remaps in anti-cheat games" : "off"));
-		Notify();
-	}
-
 	public bool MacrosEverywhere => settings.MacrosEverywhere;
 
 	// "Run macros anywhere": arm the keyboard profile's arrow-key macros on the desktop and in other apps, not
-	// just in a linked game. Snap Tap is NOT turned on off-game by this (see SetSnapEverywhere) - that would
-	// reorder A/D while typing. Competitive safe still blocks everything while an anti-cheat game is the foreground.
+	// just in a linked game. Everything stays off while an anti-cheat game is the foreground.
 	public void SetMacrosEverywhere(bool on)
 	{
 		lock (stateLock)
@@ -537,22 +544,6 @@ internal sealed class Service
 			UpdateEngineLocked(force: false);
 		}
 		Cfg.Log("run macros anywhere " + (on ? "on: arrow-key macros work outside games too" : "off"));
-		Notify();
-	}
-
-	public bool SnapEverywhere => settings.SnapEverywhere;
-
-	// "Run Snap Tap everywhere too": in addition to macros, arm Snap Tap's A/D last-input-wins outside games.
-	// It changes how A and D behave while typing, so it is a separate opt-in, off unless the user turns it on.
-	public void SetSnapEverywhere(bool on)
-	{
-		lock (stateLock)
-		{
-			settings.SnapEverywhere = on;
-			SaveSettings();
-			UpdateEngineLocked(force: false);
-		}
-		Cfg.Log("run Snap Tap everywhere " + (on ? "on: Snap Tap (A/D) works outside games too" : "off"));
 		Notify();
 	}
 
@@ -1042,6 +1033,20 @@ internal sealed class Service
 			string path = Native.ForegroundExePath(out uint pid);
 			if (path == null)
 			{
+				if (hwnd != IntPtr.Zero && fg != 0)
+				{
+					// A program whose name Windows will not give (a protected game, or one that just closed). It
+					// could be an anti-cheat game, so the hook comes off until something known is in front.
+					fgWindow = IntPtr.Zero;
+					lock (stateLock)
+					{
+						if (!unknownInFront)
+						{
+							unknownInFront = true;
+							UpdateEngineLocked(force: false);
+						}
+					}
+				}
 				return;
 			}
 			fgWindow = hwnd;
@@ -1056,6 +1061,7 @@ internal sealed class Service
 				fgWindow = IntPtr.Zero;
 				lock (stateLock)
 				{
+					unknownInFront = false;
 					if (!selfInFront)
 					{
 						selfInFront = true;
@@ -1087,7 +1093,7 @@ internal sealed class Service
 					if (elevated && pid != elevatedLoggedPid)
 					{
 						elevatedLoggedPid = pid;
-						Cfg.Log($"\"{exe}\" runs as administrator and LiteSynapse does not: Windows blocks Snap Tap, macros and remaps there. Run LiteSynapse as administrator to use them in this game.");
+						Cfg.Log($"\"{exe}\" runs as administrator and LiteSynapse does not: Windows blocks macros and remaps there. Run LiteSynapse as administrator to use them in this game.");
 					}
 				}
 			}
@@ -1099,6 +1105,7 @@ internal sealed class Service
 				fgRule = rule;
 				// Evaluate below gives the keyboard hook its keys back.
 				selfInFront = false;
+				unknownInFront = false;
 				if (!ServicePlan.IsShellOrSelf(exe, selfExe))
 				{
 					LastGameExe = exe;
@@ -1248,6 +1255,10 @@ internal sealed class Service
 		ActiveKeyboard = kbName ?? "";
 		liveFailed = false;
 		generation++;
+		if (game && ActiveMouse.Length > 0)
+		{
+			lastGameProfile = ActiveMouse;
+		}
 		string t = "LiteSynapse - " + ActiveMouse;
 		TrayText = (t.Length > 120) ? t.Substring(0, 120) : t;
 		Cfg.Log("profile -> " + ActiveMouse + " / " + (FindKeyboard(kbName)?.Name ?? "(none)"));
@@ -1318,23 +1329,23 @@ internal sealed class Service
 		bool game = InGame && !selfInFront;
 		// While LiteSynapse's own window is in front, fgExe is still the program before it; the engine is off then.
 		string exe = selfInFront ? null : fgExe;
-		EngineInputs e = ServicePlan.Engine(mp, kp, game, onboard, settings.CompetitiveSafe, fgRule?.Profile, sleeping || locked, pickedByHand: !Auto && !selfInFront, foregroundExe: exe, macrosEverywhere: settings.MacrosEverywhere && !selfInFront, snapEverywhere: settings.SnapEverywhere && !selfInFront);
+		EngineInputs e = ServicePlan.Engine(mp, kp, game, onboard, fgRule?.Profile, sleeping || locked || unknownInFront, pickedByHand: !Auto && !selfInFront, foregroundExe: exe, macrosEverywhere: settings.MacrosEverywhere && !selfInFront);
 		if (!force && engineSet && e == engineInputs)
 		{
 			return;
 		}
-		bool blocked = !sleeping && !locked && ServicePlan.BlockedByCompetitiveSafe(settings.CompetitiveSafe, game, fgRule?.Profile, mp?.Name, exe);
-		if (blocked && !competitiveBlocked)
+		bool blocked = !sleeping && !locked && ServicePlan.BlockedByAntiCheat(game, fgRule?.Profile, exe);
+		if (blocked && !antiCheatBlocked)
 		{
 			string what = AntiCheat.IsProtectedExe(exe) ? exe : (fgRule?.Profile ?? ActiveMouse);
-			Cfg.Log("competitive-safe: \"" + what + "\" is anti-cheat protected, so no Snap Tap, macros or remaps");
+			Cfg.Log("\"" + what + "\" has anti-cheat: keyboard hook, macros and software remaps are off while it is in front");
 		}
-		competitiveBlocked = blocked;
+		antiCheatBlocked = blocked;
 		// Recorded as applied only once it is: a profile the engine cannot take (a broken entry in
 		// profiles.json) is logged and tried again, instead of being skipped as "already applied" forever.
 		try
 		{
-			engine.SetProfile(e.Mouse, e.Keyboard, store.Macros, e.InGame, e.SnapTapAllowed, e.LinkedGame, e.MacroMouse);
+			engine.SetProfile(e.Mouse, e.Keyboard, store.Macros, e.InGame, e.LinkedGame, e.MacroMouse);
 			engineInputs = e;
 			engineSet = true;
 		}
@@ -1436,6 +1447,25 @@ internal sealed class Service
 				if (forceNow)
 				{
 					firstMouseWrite = false;
+					// Only the slot just written is known. The other live slot's record is as old as this one was, and a
+					// game start would trust it ("switched, no write") and run whatever Synapse left there.
+					for (int other = 1; other <= OnboardSlots.SlotCount; other++)
+					{
+						if (OnboardSlots.IsLiveSlot(other) && other != liveProfile.LiveSlot)
+						{
+							liveProfile.ForgetSlot(other);
+						}
+					}
+				}
+				if (liveProfile.Wrote && !gameInFront)
+				{
+					// This write may have taken the slot the last game's profile was waiting in: put it back now, on
+					// the desktop, so the next game start is still only a slot switch.
+					string next = lastGameProfile;
+					if (next != null && next != mp.Name)
+					{
+						SchedulePrewrite(next);
+					}
 				}
 				status = liveProfile.Status;
 				Cfg.Log("live: " + status);
@@ -1447,14 +1477,32 @@ internal sealed class Service
 				}
 			}
 			bool failed = err != null;
+			bool retry = false;
 			lock (stateLock)
 			{
+				if (!failed || gen != mouseRetryGen)
+				{
+					mouseRetries = 0;
+					mouseRetryGen = gen;
+				}
+				if (failed && gen == generation && mouseRetries < 3)
+				{
+					mouseRetries++;
+					retry = true;
+				}
 				if (gen == generation && failed != liveFailed)
 				{
 					// Fall back to software remaps while the mouse cannot run the profile itself (and back).
 					liveFailed = failed;
 					UpdateEngineLocked(force: true);
 				}
+			}
+			if (retry)
+			{
+				// One missed USB answer (just after a wake or a replug) must not leave the wrong profile on the mouse
+				// until the next profile change.
+				Cfg.Log("live profile: trying again in 2 s");
+				RequestMouse(2000);
 			}
 		}
 		else
@@ -1476,7 +1524,12 @@ internal sealed class Service
 				// The user may have changed DPI with the mouse's buttons: send the new profile's values.
 				m.InvalidateCache();
 			}
-			bool dpiOk = m.SetDpi(mp.Dpi);
+			bool dpiOk = m.SetDpi(mp.Dpi, out int sentTo);
+			if (OnboardSlots.IsLiveSlot(sentTo))
+			{
+				// That slot now holds a DPI its recorded profile does not.
+				liveProfile.ForgetSlot(sentTo);
+			}
 			bool pollOk = m.SetPolling(mp.PollingRate);
 			Cfg.Log($"mouse dpi {mp.Dpi}:{dpiOk} poll {mp.PollingRate}:{pollOk}");
 		}

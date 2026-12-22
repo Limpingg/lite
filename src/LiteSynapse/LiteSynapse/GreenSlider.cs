@@ -21,6 +21,9 @@ internal class GreenSlider : Control
 
 	private bool drag;
 
+	// The arrow keys moved the value and it is not committed yet.
+	private bool keyMoved;
+
 	public int Value
 	{
 		get
@@ -77,6 +80,7 @@ internal class GreenSlider : Control
 		{
 			return;
 		}
+		int before = Value;
 		int big = Math.Max(Step, (Max - Min) / 10);
 		bool handled = true;
 		switch (e.KeyCode)
@@ -107,6 +111,7 @@ internal class GreenSlider : Control
 		}
 		if (handled)
 		{
+			keyMoved |= Value != before;
 			Changing?.Invoke();
 			e.Handled = true;
 		}
@@ -116,8 +121,14 @@ internal class GreenSlider : Control
 	protected override void OnKeyUp(KeyEventArgs e)
 	{
 		base.OnKeyUp(e);
-		if (base.Enabled)
+		CommitKeys();
+	}
+
+	private void CommitKeys()
+	{
+		if (keyMoved)
 		{
+			keyMoved = false;
 			Committed?.Invoke();
 		}
 	}
@@ -131,6 +142,7 @@ internal class GreenSlider : Control
 	protected override void OnLostFocus(EventArgs e)
 	{
 		base.OnLostFocus(e);
+		CommitKeys();
 		base.Invalidate();
 	}
 

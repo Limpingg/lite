@@ -126,7 +126,7 @@ Var FinishText
 !define MUI_ABORTWARNING
 
 !define MUI_WELCOMEPAGE_TITLE "Install ${APP_NAME} ${VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "Setup installs ${APP_NAME} ${VERSION} in Program Files, with your profiles and settings in your own AppData folder. It asks for administrator rights because ${APP_NAME} runs as administrator: that is what lets its macros and Snap Tap reach games that run as administrator.$\r$\n$\r$\nIf ${APP_NAME} is running, Setup closes it first. Your profiles and settings are kept or copied over; existing ones are never overwritten.$\r$\n$\r$\nSetup does not install or remove any drivers or services.$\r$\n$\r$\n$_CLICK"
+!define MUI_WELCOMEPAGE_TEXT "Setup installs ${APP_NAME} ${VERSION} in Program Files, with your profiles and settings in your own AppData folder. It asks for administrator rights because ${APP_NAME} runs as administrator: that is what lets its macros reach games that run as administrator.$\r$\n$\r$\nIf ${APP_NAME} is running, Setup closes it first. Your profiles and settings are kept or copied over; existing ones are never overwritten.$\r$\n$\r$\nSetup does not install or remove any drivers or services.$\r$\n$\r$\n$_CLICK"
 !insertmacro MUI_PAGE_WELCOME
 
 

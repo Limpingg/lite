@@ -330,6 +330,11 @@ internal class LiveProfile
 		{
 			if (!dev.SetActiveSlot(returnSlot))
 			{
+				if (!dev.SlotRefused)
+				{
+					// Busy or no answer: the slot is fine, so it stays remembered for the next time.
+					return "could not switch back to slot " + returnSlot;
+				}
 				// The mouse will not switch to this slot - it is not actually set on the device (some models have
 				// fewer onboard slots than the five the protocol allows, and a stale record can name one that is not
 				// there). Stop treating it as the user's own slot, so the next exit does not try it again; the mouse

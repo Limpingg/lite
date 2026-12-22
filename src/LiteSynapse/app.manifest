@@ -5,7 +5,7 @@
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
         <!-- Always as administrator. A game that runs as administrator takes keys only from a program with at least
-             its rights: run without them, Windows dropped every key a macro or Snap Tap sent. At sign-in LiteSynapse
+             its rights: run without them, Windows dropped every key a macro sent. At sign-in LiteSynapse
              starts from a Task Scheduler task with the same rights (StartupTask.cs), so there is no UAC prompt then. -->
         <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
       </requestedPrivileges>

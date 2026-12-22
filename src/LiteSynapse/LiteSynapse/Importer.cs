@@ -100,13 +100,7 @@ internal static class Importer
 				store.Macros.Add(m);
 				stringBuilder = sb;
 				StringBuilder stringBuilder2 = stringBuilder;
-				handler = new StringBuilder.AppendInterpolatedStringHandler(14, 2, stringBuilder);
-				handler.AppendLiteral("macro ");
-				handler.AppendFormatted(m.Name);
-				handler.AppendLiteral(": ");
-				handler.AppendFormatted(m.Steps.Count);
-				handler.AppendLiteral(" steps");
-				stringBuilder2.AppendLine(ref handler);
+				stringBuilder2.AppendLine($"macro {m.Name}: {m.Steps.Count} steps.{m.SkippedNote}");
 				continue;
 			}
 			JsonNode root = JsonNode.Parse(File.ReadAllText(f));
@@ -238,6 +232,10 @@ internal static class Importer
 					t.Mods.Add(mod.GetValue<string>());
 				}
 				p.Buttons[id] = t;
+			}
+			else if (output == "macroGroup" && KeyTarget.MacroTrigger(id) != null && !string.IsNullOrEmpty(Str(m3["macroGroup"]?["name"])))
+			{
+				p.Buttons[id] = new KeyTarget { Key = KeyTarget.MacroPrefix + Str(m3["macroGroup"]["name"]) };
 			}
 			else if (output == "mouseGroup" && mouseAssignment == "ScrollButton")
 			{
@@ -396,8 +394,7 @@ internal static class Importer
 		KbProfile p = new KbProfile
 		{
 			Name = j["name"].GetValue<string>(),
-			Brightness = (j["brightness"]?["value"]?.GetValue<int>() ?? 100),
-			SnapTap = (j["snapTap"]?["isEnabled"]?.GetValue<bool>() == true)
+			Brightness = (j["brightness"]?["value"]?.GetValue<int>() ?? 100)
 		};
 		foreach (JsonNode m in j["mappings"]?.AsArray() ?? new JsonArray())
 		{
@@ -458,6 +455,10 @@ internal static class Importer
 				Vk = 0,
 				DelayMs = (int)Math.Round(seconds * 1000.0)
 			});
+		}
+		else
+		{
+			m.SkippedSteps++;
 		}
 	}
 }

@@ -147,6 +147,9 @@ internal static class UiHost
 	// Set by the window just before it closes itself because a linked game came to the front.
 	internal static volatile bool ClosingForGame;
 
+	// LiteSynapse is exiting: windows close without asking anything.
+	internal static volatile bool Exiting;
+
 	// The main window closed since the last clean-up. The flyout and the calibration window allocate next to
 	// nothing, and the flyout closes precisely when the user clicks back into the game - a forced, blocking
 	// collection then stopped every thread, the keyboard hook included, on the first keystrokes of the round.
@@ -190,6 +193,7 @@ internal static class UiHost
 	// window saves its size and state - instead of being cut off with the thread. Waits up to timeoutMs.
 	public static void CloseAll(int timeoutMs)
 	{
+		Exiting = true;
 		Control inv;
 		lock (gate)
 		{
@@ -309,11 +313,18 @@ internal static class UiHost
 			string[] hints = (from i in Enumerable.Range(1, 12)
 				select $"side button {i} (grid numbered as in Synapse: 1-6 left column, 7-12 right)").Concat(new string[5] { "scroll wheel click", "M1: the UPPER of the two small buttons behind the wheel", "M2: the LOWER of the two small buttons behind the wheel", "scroll wheel tilt LEFT", "scroll wheel tilt RIGHT" }).ToArray();
 			int step = 0;
+			// The fonts grow with Windows' display scaling, so the boxes around them do too.
+			float scale;
+			using (Graphics screen = Graphics.FromHwnd(IntPtr.Zero))
+			{
+				scale = Math.Max(1f, screen.DpiX / 96f);
+			}
+			int Dpi(int px) => (int)Math.Ceiling(px * scale);
 			Form form = new Form
 			{
 				Text = "Calibrate Naga",
-				Width = 480,
-				Height = 230,
+				Width = Dpi(480),
+				Height = Dpi(250),
 				StartPosition = FormStartPosition.CenterScreen,
 				TopMost = true,
 				BackColor = Theme.Bg,
@@ -321,7 +332,7 @@ internal static class UiHost
 				Icon = AppIcon.Icon()
 			};
 			// Owned by the main window, so when that closes itself for a game this goes with it, instead of
-			// staying on top of the game with Snap Tap off and in-game presses taken as answers.
+			// staying on top of the game with macros off and in-game presses taken as answers.
 			if (main != null && !main.IsDisposed)
 			{
 				form.Owner = main;
@@ -330,7 +341,7 @@ internal static class UiHost
 			Label label = new Label
 			{
 				Dock = DockStyle.Top,
-				Height = 80,
+				Height = Dpi(92),
 				Font = new Font("Segoe UI", 11f),
 				Padding = new Padding(12),
 				ForeColor = Theme.Text
@@ -338,14 +349,14 @@ internal static class UiHost
 			Label note = new Label
 			{
 				Dock = DockStyle.Top,
-				Height = 44,
+				Height = Dpi(48),
 				Padding = new Padding(12, 0, 12, 0),
 				ForeColor = Theme.Green
 			};
 			NoFocusButton skip = new NoFocusButton();
 			skip.Text = "Skip this button";
 			skip.Dock = DockStyle.Bottom;
-			skip.Height = 36;
+			skip.Height = Dpi(36);
 			form.Controls.AddRange(new Control[3] { skip, note, label });
 			skip.Click += (object _, EventArgs _) =>
 			{

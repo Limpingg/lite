@@ -18,7 +18,7 @@ internal static class MacroCapture
 	{
 		vk = 0;
 		ext = false;
-		Form dlg = Dialog("Add a key", 380, 220);
+		Form dlg = Dialog("Add a key", 380, 250);
 		Label help = new Label
 		{
 			Text = "Click the box, then press the key to add. It is added as a press and a release.",
@@ -34,8 +34,15 @@ internal static class MacroCapture
 			Location = new Point(24, 100),
 			Width = 332
 		};
-		PillButton ok = Button("ADD", 180, 160, primary: true);
-		PillButton cancel = Button("CANCEL", 268, 160);
+		// These two move focus and close the window, so they are added with a button.
+		PillButton tab = Button("TAB", 24, 152);
+		PillButton esc = Button("ESC", 108, 152);
+		((Control)tab).Click += (object _, EventArgs _) => cap.Set((int)Keys.Tab);
+		((Control)esc).Click += (object _, EventArgs _) => cap.Set((int)Keys.Escape);
+		((Control)dlg).Controls.Add((Control)(object)tab);
+		((Control)dlg).Controls.Add((Control)(object)esc);
+		PillButton ok = Button("ADD", 180, 200, primary: true);
+		PillButton cancel = Button("CANCEL", 268, 200);
 		((Control)ok).Enabled = false;
 		cap.Captured += () => { ((Control)ok).Enabled = cap.Vk != 0; };
 		int capturedVk = 0;
@@ -92,24 +99,15 @@ internal static class MacroCapture
 		List<MacroEdit.Recorded> events = new List<MacroEdit.Recorded>();
 		Stopwatch clock = new Stopwatch();
 
-		Form dlg = Dialog("Record a macro", 460, 440);
-		dlg.KeyPreview = true;
+		DarkDialog dlg = Dialog("Record a macro", 460, 440);
+		// Esc is a key to record here.
+		dlg.EscCloses = false;
 
-		Panel area = new Panel
+		RecordArea area = new RecordArea
 		{
 			Location = new Point(24, 54),
 			Size = new Size(412, 150),
-			BackColor = Color.FromArgb(18, 18, 18),
-			BorderStyle = (BorderStyle)1
-		};
-		Label areaText = new Label
-		{
-			Dock = (DockStyle)5,
-			Text = "Click here, then press keys and mouse buttons.\nThey are recorded in order.",
-			TextAlign = (ContentAlignment)32,
-			ForeColor = Theme.Dim,
-			Font = Theme.P(10f, (FontStyle)0),
-			BackColor = Color.Transparent
+			Text = "Press keys and mouse buttons here.\nThey are recorded in order.\n\nHold Esc for a second to leave this box."
 		};
 		Label count = new Label
 		{
@@ -120,7 +118,10 @@ internal static class MacroCapture
 			Font = Theme.P(10f, (FontStyle)1),
 			BackColor = Color.Transparent
 		};
-		((Control)area).Controls.Add((Control)(object)areaText);
+		// Keys that are down now: a held key repeats, and only its first press counts.
+		HashSet<int> held = new HashSet<int>();
+		long escAt = 0L;
+		PillButton done = null;
 
 		void Start()
 		{
@@ -131,9 +132,13 @@ internal static class MacroCapture
 		}
 		void AddKey(int vk, bool down)
 		{
-			Start();
 			// Map the generic Shift/Ctrl/Alt to a specific side the way the hook does.
 			int mapped = vk switch { 16 => 160, 17 => 162, 18 => 164, _ => vk };
+			if (down ? !held.Add(mapped) : !held.Remove(mapped))
+			{
+				return;
+			}
+			Start();
 			events.Add(new MacroEdit.Recorded(mapped, Keys2.IsExt(mapped), 0, down, clock.ElapsedMilliseconds));
 			count.Text = events.Count + " events";
 		}
@@ -157,8 +162,37 @@ internal static class MacroCapture
 			count.Text = events.Count + " events";
 		}
 
-		dlg.KeyDown += (object _, KeyEventArgs e) => { AddKey((int)e.KeyCode, down: true); e.Handled = true; e.SuppressKeyPress = true; };
-		dlg.KeyUp += (object _, KeyEventArgs e) => { AddKey((int)e.KeyCode, down: false); e.Handled = true; };
+		area.KeyDown += (object _, KeyEventArgs e) =>
+		{
+			e.Handled = true;
+			e.SuppressKeyPress = true;
+			if (e.KeyCode == Keys.Escape)
+			{
+				if (!held.Contains((int)Keys.Escape))
+				{
+					escAt = Environment.TickCount64;
+				}
+				else if (Environment.TickCount64 - escAt >= 900)
+				{
+					// The way out for someone without a mouse: that Esc is not part of the macro.
+					events.RemoveAt(events.FindLastIndex((MacroEdit.Recorded r) => r.Vk == (int)Keys.Escape));
+					held.Remove((int)Keys.Escape);
+					count.Text = events.Count + " events";
+					((Control)done).Focus();
+					return;
+				}
+			}
+			AddKey((int)e.KeyCode, down: true);
+		};
+		area.KeyUp += (object _, KeyEventArgs e) => { AddKey((int)e.KeyCode, down: false); e.Handled = true; };
+		area.LostFocus += (object _, EventArgs _) =>
+		{
+			// Released outside the box: without this the macro would hold the key down.
+			foreach (int vk in new List<int>(held))
+			{
+				AddKey(vk, down: false);
+			}
+		};
 		area.MouseDown += (object _, MouseEventArgs e) => { ((Control)area).Focus(); AddMouse(e.Button, down: true); };
 		area.MouseUp += (object _, MouseEventArgs e) => AddMouse(e.Button, down: false);
 
@@ -175,10 +209,10 @@ internal static class MacroCapture
 		// Laid out without overlap inside the ~436px usable width: CLEAR left, then DONE and CANCEL right-aligned.
 		PillButton clear = Button("CLEAR", 24, 368);
 		PillButton cancel = Button("CANCEL", 0, 368);
-		PillButton done = Button("DONE", 0, 368, primary: true);
+		done = Button("DONE", 0, 368, primary: true);
 		((Control)cancel).Left = 436 - ((Control)cancel).Width;
 		((Control)done).Left = ((Control)cancel).Left - ((Control)done).Width - 8;
-		((Control)clear).Click += (object _, EventArgs _) => { events.Clear(); clock.Reset(); count.Text = "0 events"; ((Control)area).Focus(); };
+		((Control)clear).Click += (object _, EventArgs _) => { events.Clear(); held.Clear(); clock.Reset(); count.Text = "0 events"; ((Control)area).Focus(); };
 		((Control)done).Click += (object _, EventArgs _) => { dlg.DialogResult = (DialogResult)1; };
 		((Control)cancel).Click += (object _, EventArgs _) => { dlg.DialogResult = (DialogResult)2; };
 
@@ -198,13 +232,66 @@ internal static class MacroCapture
 
 	// ---- Shared dark dialog pieces --------------------------------------------------------------------------
 
-	private static Form Dialog(string title, int w, int h)
+	private sealed class DarkDialog : Form
 	{
-		Form f = new Form
+		public bool EscCloses = true;
+
+		protected override bool ProcessDialogKey(Keys keyData)
+		{
+			if (EscCloses && keyData == Keys.Escape)
+			{
+				DialogResult = DialogResult.Cancel;
+				return true;
+			}
+			return base.ProcessDialogKey(keyData);
+		}
+	}
+
+	// The recording box. It takes every key, Tab and the arrows included.
+	private sealed class RecordArea : Control
+	{
+		public RecordArea()
+		{
+			DoubleBuffered = true;
+			TabStop = true;
+			SetStyle(ControlStyles.Selectable, value: true);
+		}
+
+		protected override bool IsInputKey(Keys keyData)
+		{
+			return true;
+		}
+
+		protected override void OnGotFocus(EventArgs e)
+		{
+			base.OnGotFocus(e);
+			Invalidate();
+		}
+
+		protected override void OnLostFocus(EventArgs e)
+		{
+			base.OnLostFocus(e);
+			Invalidate();
+		}
+
+		protected override void OnPaint(PaintEventArgs e)
+		{
+			e.Graphics.Clear(Color.FromArgb(18, 18, 18));
+			using (Pen p = new Pen(Focused ? Theme.Green : Theme.Edge))
+			{
+				e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+			}
+			TextRenderer.DrawText(e.Graphics, Text, Theme.P(10f, FontStyle.Regular), ClientRectangle, Theme.Dim,
+				TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+		}
+	}
+
+	private static DarkDialog Dialog(string title, int w, int h)
+	{
+		DarkDialog f = new DarkDialog
 		{
 			Text = title,
-			Width = w,
-			Height = h,
+			ClientSize = new Size(w, h),
 			StartPosition = (FormStartPosition)4,
 			BackColor = Theme.Bg,
 			ForeColor = Theme.Text,

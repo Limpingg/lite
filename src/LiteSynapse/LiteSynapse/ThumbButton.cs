@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace LiteSynapse;
 
-internal class ThumbButton : Control
+internal class ThumbButton : PressControl
 {
 	public bool Selected;
 
@@ -13,62 +13,8 @@ internal class ThumbButton : Control
 
 	public ThumbButton()
 	{
-		base.DoubleBuffered = true;
-		base.Cursor = Cursors.Hand;
 		base.Size = new Size(50, 50);
 		base.BackColor = Theme.Bg;
-		base.TabStop = true;
-		SetStyle(ControlStyles.Selectable, value: true);
-	}
-
-	protected override bool IsInputKey(Keys keyData)
-	{
-		if (keyData == Keys.Space || keyData == Keys.Enter)
-		{
-			return true;
-		}
-		return base.IsInputKey(keyData);
-	}
-
-	protected override void OnKeyDown(KeyEventArgs e)
-	{
-		base.OnKeyDown(e);
-		if (base.Enabled && (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter))
-		{
-			e.Handled = true;
-		}
-	}
-
-	// Fire on key-up, one view-switch per press.
-	protected override void OnKeyUp(KeyEventArgs e)
-	{
-		base.OnKeyUp(e);
-		if (base.Enabled && (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter))
-		{
-			OnClick(EventArgs.Empty);
-			e.Handled = true;
-		}
-	}
-
-	protected override void OnGotFocus(EventArgs e)
-	{
-		base.OnGotFocus(e);
-		base.Invalidate();
-	}
-
-	protected override void OnLostFocus(EventArgs e)
-	{
-		base.OnLostFocus(e);
-		base.Invalidate();
-	}
-
-	protected override void OnMouseClick(MouseEventArgs e)
-	{
-		base.OnMouseClick(e);
-		if (base.Enabled && base.CanFocus)
-		{
-			Focus();
-		}
 	}
 
 	protected override void OnPaint(PaintEventArgs e)

@@ -53,13 +53,13 @@ public class SideButtonMacroTests
 	public void TheEngineGetsMacroButtonsWhileTheMouseRunsTheProfileItself()
 	{
 		MouseProfile p = Naga(("Side1", "MACRO:Heal"));
-		EngineInputs e = ServicePlan.Engine(p, null, gameInFront: true, mouseOnboard: true, competitiveSafe: false, "Game", suspended: false);
+		EngineInputs e = ServicePlan.Engine(p, null, gameInFront: true, mouseOnboard: true, "Game", suspended: false);
 		Assert.Null(e.Mouse);
 		Assert.Same(p, e.MacroMouse);
 		Assert.False(e.IsOff);
-		Assert.True(ServicePlan.Engine(Naga(("Side1", "KEY_1")), null, gameInFront: true, mouseOnboard: true, competitiveSafe: false, "Game", suspended: false).IsOff);
-		// Competitive safe still blocks an anti-cheat game in front.
-		Assert.True(ServicePlan.Engine(p, null, gameInFront: true, mouseOnboard: true, competitiveSafe: true, "CS2", suspended: false, foregroundExe: "cs2.exe").IsOff);
+		Assert.True(ServicePlan.Engine(Naga(("Side1", "KEY_1")), null, gameInFront: true, mouseOnboard: true, "Game", suspended: false).IsOff);
+		// An anti-cheat game in front is always blocked.
+		Assert.True(ServicePlan.Engine(p, null, gameInFront: true, mouseOnboard: true, "CS2", suspended: false, foregroundExe: "cs2.exe").IsOff);
 	}
 
 	[Fact]

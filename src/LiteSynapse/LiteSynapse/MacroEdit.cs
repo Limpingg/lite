@@ -153,6 +153,10 @@ internal static class MacroEdit
 		return new MacroStep { DelayMs = Math.Max(0, ms) };
 	}
 
+	// How long an added key or button is held. A game that looks at its keys once per frame misses a press and release
+	// sent together; 20 ms is longer than one frame at 60 Hz, and so at 240 and 540 Hz too.
+	public const int TapHoldMs = 20;
+
 	// A press and a release of the same key or button, with gapMs between them (0: both in one send).
 	public static List<MacroStep> Tap(MacroStep down, int gapMs)
 	{

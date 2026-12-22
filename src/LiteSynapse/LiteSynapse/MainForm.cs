@@ -216,7 +216,7 @@ internal class MainForm : Form
 
 	private readonly DarkCombo cbProfile;
 
-	private readonly Label btnMore;
+	private readonly IconBtn btnMore;
 
 	private readonly PillTabs pills;
 
@@ -260,8 +260,6 @@ internal class MainForm : Form
 
 	private readonly Panel pKbCustom;
 
-	private readonly Panel pKbPerf;
-
 	private readonly Panel pKbLight;
 
 	private readonly MouseTopView topView;
@@ -271,8 +269,6 @@ internal class MainForm : Form
 	private readonly ThumbButton thTop;
 
 	private readonly ThumbButton thSide;
-
-	private readonly ModeSwitch modeSw;
 
 	private readonly Label lblCalibWarn;
 
@@ -294,8 +290,6 @@ internal class MainForm : Form
 
 	private readonly Dictionary<string, DarkCombo> arrowCombos;
 
-	private readonly Toggle snap;
-
 	private readonly FlowLayoutPanel gamesList;
 
 	private readonly TextBox txtSearch;
@@ -315,20 +309,6 @@ internal class MainForm : Form
 	private readonly Toggle tgCloseOnGame;
 
 	private readonly Toggle tgMacrosEverywhere;
-
-	private readonly Toggle tgSnapEverywhere;
-
-	private readonly Toggle tgSafe;
-
-	// The same switch on the BlackWidow page's Macro keys card, where someone looking for why a macro does not
-	// fire will be.
-	private readonly Toggle tgSafeKb;
-
-	// On the Macro keys and Snap Tap cards while Competitive safe keeps them off in anti-cheat games (CS2 among
-	// them): without it the cards look armed and nothing happens in the game.
-	private Label macroSafeWarn;
-
-	private Label snapSafeWarn;
 
 	private readonly Label lblHome1;
 
@@ -582,17 +562,12 @@ internal class MainForm : Form
 		((Control)darkCombo).Width = 230;
 		((Control)darkCombo).Location = new Point(40, 10);
 		cbProfile = darkCombo;
-		btnMore = new Label
+		btnMore = new IconBtn
 		{
-			Text = "•••",
-			Width = 34,
-			Height = 30,
-			Location = new Point(280, 10),
-			TextAlign = (ContentAlignment)32,
-			ForeColor = Color.White,
-			BackColor = Theme.Bg,
-			Cursor = Cursors.Hand,
-			Font = Theme.F(9f, (FontStyle)1)
+			Glyph = "\u2022\u2022\u2022",
+			Tip = "Profile menu",
+			Location = new Point(280, 8),
+			BackColor = Theme.Bg
 		};
 		PillTabs pillTabs = new PillTabs();
 		((Control)pillTabs).Location = new Point(400, 8);
@@ -641,7 +616,6 @@ internal class MainForm : Form
 		pNagaLight = Page();
 		pNagaCalib = Page();
 		pKbCustom = Page();
-		pKbPerf = Page();
 		pKbLight = Page();
 		MouseTopView mouseTopView = new MouseTopView();
 		((Control)mouseTopView).Dock = (DockStyle)5;
@@ -658,7 +632,6 @@ internal class MainForm : Form
 		{
 			Side = true
 		};
-		modeSw = new ModeSwitch();
 		lblCalibWarn = new Label
 		{
 			AutoSize = true,
@@ -702,7 +675,6 @@ internal class MainForm : Form
 		};
 		Toggle toggle = new Toggle();
 		((Control)toggle).BackColor = Theme.Card;
-		((Control)toggle).Enabled = false;
 		nagaBrightOn = toggle;
 		Toggle toggle2 = new Toggle();
 		((Control)toggle2).BackColor = Theme.Card;
@@ -715,7 +687,6 @@ internal class MainForm : Form
 			Labels = true
 		};
 		((Control)greenSlider2).Height = 54;
-		((Control)greenSlider2).Enabled = false;
 		nagaBright = greenSlider2;
 		GreenSlider greenSlider3 = new GreenSlider
 		{
@@ -727,9 +698,6 @@ internal class MainForm : Form
 		((Control)greenSlider3).Height = 54;
 		kbBright = greenSlider3;
 		arrowCombos = new Dictionary<string, DarkCombo>();
-		Toggle toggle3 = new Toggle();
-		((Control)toggle3).BackColor = Theme.Card;
-		snap = toggle3;
 		gamesList = new FlowLayoutPanel
 		{
 			Dock = (DockStyle)5,
@@ -769,17 +737,9 @@ internal class MainForm : Form
 		Toggle toggle7 = new Toggle();
 		((Control)toggle7).BackColor = Theme.Card;
 		tgCloseOnGame = toggle7;
-		Toggle toggle8 = new Toggle();
-		((Control)toggle8).BackColor = Theme.Card;
-		tgSafe = toggle8;
 		Toggle toggle9 = new Toggle();
 		((Control)toggle9).BackColor = Theme.Card;
 		tgMacrosEverywhere = toggle9;
-		Toggle toggle10 = new Toggle();
-		((Control)toggle10).BackColor = Theme.Card;
-		tgSnapEverywhere = toggle10;
-		tgSafeKb = new Toggle();
-		((Control)tgSafeKb).BackColor = Theme.Card;
 		lblHome1 = new Label
 		{
 			AutoSize = true,
@@ -852,7 +812,7 @@ internal class MainForm : Form
 		};
 		((Control)bar).Resize += (object? _, EventArgs _) =>
 		{
-			((Control)mainForm.pills).SetBounds((((Control)mainForm.bar).Width - mainForm.pills.TotalWidth()) / 2, 8, mainForm.pills.TotalWidth() + 2, 34);
+			mainForm.PlacePills();
 		};
 		base.Controls.Add((Control)(object)host);
 		base.Controls.Add((Control)new Panel
@@ -897,18 +857,14 @@ internal class MainForm : Form
 		{
 			mainForm.ShowMoreMenu();
 		};
-		((Control)btnMore).MouseEnter += (object? _, EventArgs _) =>
-		{
-			((Control)mainForm.btnMore).ForeColor = Theme.Green;
-		};
-		((Control)btnMore).MouseLeave += (object? _, EventArgs _) =>
-		{
-			((Control)mainForm.btnMore).ForeColor = Color.White;
-		};
 		assign.MacroNames = () => (app.Store.Macros ?? new List<Macro>()).Where((Macro m) => m?.Name != null).Select((Macro m) => m.Name).ToArray();
-		assign.OnSave = (string id, string v) =>
+		assign.OnSave = SaveButton;
+		assign.Closed = () =>
 		{
-			mainForm.SaveButton(id, v);
+			if (IsMouse && pills.Selected == 0)
+			{
+				((Control)(((Control)sideView).Visible ? sideView : (Control)topView)).Focus();
+			}
 		};
 		Action onChanged = () =>
 		{
@@ -966,6 +922,26 @@ internal class MainForm : Form
 
 	protected override void OnFormClosing(FormClosingEventArgs e)
 	{
+		if (macroPage?.HasUnsavedChanges == true && !e.Cancel)
+		{
+			if (e.CloseReason == CloseReason.UserClosing && !UiHost.Exiting)
+			{
+				DialogResult answer = MessageBox.Show(this, "The macro you were editing is not saved. Save it?", "LiteSynapse", MessageBoxButtons.YesNoCancel);
+				if (answer == DialogResult.Cancel)
+				{
+					e.Cancel = true;
+				}
+				else if (answer == DialogResult.Yes)
+				{
+					macroPage.Save();
+					e.Cancel = macroPage.HasUnsavedChanges;
+				}
+			}
+			else
+			{
+				macroPage.KeepDraft();
+			}
+		}
 		base.OnFormClosing(e);
 		if (e.Cancel)
 		{
@@ -1042,6 +1018,12 @@ internal class MainForm : Form
 			{
 				return;
 			}
+			if (macroPage?.HasUnsavedChanges == true)
+			{
+				// Closing would throw the macro away, and a question has no place over a game. Minimized costs it nothing.
+				BeginInvoke((Action)(() => base.WindowState = FormWindowState.Minimized));
+				return;
+			}
 			Cfg.Log($"window closed: {exe} (\"{rule.Profile}\") came to the front");
 			// No memory clean-up as this window goes: the game is starting to render right now.
 			UiHost.ClosingForGame = true;
@@ -1072,13 +1054,21 @@ internal class MainForm : Form
 		ShowPage();
 	}
 
+	// Centred, but never over the profile picker and its buttons on a narrow window.
+	private void PlacePills()
+	{
+		int w = pills.TotalWidth();
+		int left = Math.Max((((Control)bar).Width - w) / 2, IsDevice ? ((Control)memBtn).Right + 12 : 0);
+		((Control)pills).SetBounds(left, 8, w + 2, 34);
+	}
+
 	private void SetPills()
 	{
 		PillTabs pillTabs = pills;
 		pillTabs.Items = top.Selected switch
 		{
 			3 => new string[4] { "CUSTOMIZE", "PERFORMANCE", "LIGHTING", "CALIBRATION" }, 
-			4 => new string[3] { "CUSTOMIZE", "PERFORMANCE", "LIGHTING" }, 
+			4 => new string[2] { "CUSTOMIZE", "LIGHTING" }, 
 			PagePerf => PerfPage.Pills, 
 			_ => Array.Empty<string>(), 
 		};
@@ -1089,7 +1079,7 @@ internal class MainForm : Form
 		((Control)cbProfile).Visible = IsDevice;
 		((Control)btnMore).Visible = IsDevice;
 		((Control)bar).Width = ((Control)bar).Width;
-		((Control)pills).SetBounds((((Control)bar).Width - pills.TotalWidth()) / 2, 8, pills.TotalWidth() + 2, 34);
+		PlacePills();
 		Label val = lblTitle;
 		((Control)val).Text = top.Selected switch
 		{
@@ -1127,7 +1117,6 @@ internal class MainForm : Form
 			_ => pills.Selected switch
 			{
 				0 => pKbCustom, 
-				1 => pKbPerf, 
 				_ => pKbLight, 
 			}, 
 		};
@@ -1145,78 +1134,6 @@ internal class MainForm : Form
 			return;
 		}
 		LoadAll();
-	}
-
-	// "Competitive safe is on" in the hurting colour, hidden until UpdateSafeWarnings shows it.
-	private static Label SafeWarning(string what, string where)
-	{
-		Label w = Lbl("Competitive safe is ON: " + what + " in CS2 or other anti-cheat games. Switch it off " + where +
-			" for offline practice.", Color.FromArgb(240, 150, 60));
-		((Control)w).MaximumSize = new Size(560, 0);
-		// Measured at its widest wrap, so the card is tall enough before the first refresh shows it.
-		((Control)w).Size = ((Control)w).PreferredSize;
-		((Control)w).Visible = false;
-		return w;
-	}
-
-	private const string CompetitiveSafeNote = "ON keeps macros and Snap Tap off while CS2 or another anti-cheat game is in " +
-		"front: on official matchmaking and FACEIT the input is blocked anyway, and trying it risks a kick or a ban. OFF lets " +
-		"them run - for offline, workshop and community servers that allow them. LiteSynapse cannot tell an official match from " +
-		"a community server, so it leaves the choice to you per game.";
-
-	// Both switches (Settings and the Macro keys card) go through here, so they never disagree. Turning the guard OFF
-	// asks first, because it lets macros and Snap Tap fire in anti-cheat games; turning it back ON never asks.
-	private void SetCompetitiveSafe(bool on)
-	{
-		if (!on && !loading)
-		{
-			DialogResult answer = MessageBox.Show((IWin32Window)(object)this,
-				"Turning Competitive safe OFF lets macros and Snap Tap fire in CS2 and other anti-cheat games.\n\n" +
-				"Use this only on servers that allow them - offline, workshop, or community servers. On official " +
-				"matchmaking and FACEIT the input is blocked anyway, and trying it can get you kicked or banned.\n\n" +
-				"Turn Competitive safe off?",
-				"LiteSynapse", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-			if (answer != DialogResult.Yes)
-			{
-				// Cancelled: put both switches back to on without re-triggering this.
-				loading = true;
-				try
-				{
-					tgSafe.Checked = true;
-					tgSafeKb.Checked = true;
-				}
-				finally
-				{
-					loading = false;
-				}
-				return;
-			}
-		}
-		app.SetCompetitiveSafe(on);
-		bool was = loading;
-		loading = true;
-		try
-		{
-			tgSafe.Checked = on;
-			tgSafeKb.Checked = on;
-		}
-		finally
-		{
-			loading = was;
-		}
-		UpdateSafeWarnings();
-	}
-
-	private void UpdateSafeWarnings()
-	{
-		bool on = app.CompetitiveSafe;
-		foreach (Label w in new[] { macroSafeWarn, snapSafeWarn })
-		{
-			if (w != null && ((Control)w).Visible != on)
-			{
-				((Control)w).Visible = on;
-			}
-		}
 	}
 
 	// Windows tools by full path: LiteSynapse runs as administrator, and a bare name is looked up in its own
@@ -1639,6 +1556,9 @@ internal class MainForm : Form
 		((ToolStripDropDown)menu).Show(anchor, new Point(0, anchor.Height));
 	}
 
+	private const string AntiCheatNote = "In CS2 and other anti-cheat games LiteSynapse sends and intercepts no keys at all: " +
+		"your buttons come straight from the mouse.";
+
 	private void BuildSettings()
 	{
 		//IL_0015: Unknown result type (might be due to invalid IL or missing references)
@@ -1662,21 +1582,11 @@ internal class MainForm : Form
 		((Control)ver).Location = new Point(40 + (int)Tx.Measure("GENERAL", Theme.P(11f, (FontStyle)0)).Width + 18, 37);
 		((Control)card2).Controls.Add((Control)(object)ver);
 		int y = 84;
-		// Competitive safe first: it decides whether macros and Snap Tap run at all, and as the last row it was
-		// the one a short window cut off.
-		Row("Competitive safe", (Control)(object)tgSafe, CompetitiveSafeNote);
 		Row("Run macros anywhere", (Control)(object)tgMacrosEverywhere,
-			"Normally the keyboard profile's macros only run while a linked game is in front. With this ON they run everywhere - " +
-			"the desktop, work apps, and with a game in the background - firing into whatever window you are using. The macro " +
-			"keys are the arrow keys and any Naga side button set to MACRO, so those fire their macro while you type too. Competitive safe " +
-			"still keeps macros off while an anti-cheat game is the front window; turning Competitive safe OFF overrides even " +
-			"that. This does NOT turn on Snap Tap off-game - that is the separate switch below.");
-		Row("Run Snap Tap everywhere too", (Control)(object)tgSnapEverywhere,
-			"Only matters when Run macros anywhere is ON. With this ON, Snap Tap's \"last key wins\" also applies to A and D " +
-			"outside games - so a quick \"ad\" while typing can drop or swap a letter. Leave it OFF unless you want Snap Tap " +
-			"active in work apps too; it does not affect Snap Tap inside a game, which is always on when the profile has it.");
+			"OFF: macros run only while a linked game is in front. ON: they also run on the desktop and in work apps, with a game " +
+			"in the background or not. The macro keys are the arrow keys and any Naga side button set to MACRO. " + AntiCheatNote);
 		Row("Switch profiles automatically when a game starts", (Control)(object)tgAuto);
-		Row("Start LiteSynapse with Windows", (Control)(object)tgStartup, "LiteSynapse runs as administrator, so games that run as administrator take its macros and Snap Tap. At sign-in it starts from a Task Scheduler task with those rights, so there is no UAC prompt then.");
+		Row("Start LiteSynapse with Windows", (Control)(object)tgStartup, "LiteSynapse runs as administrator, so games that run as administrator take its macros. At sign-in it starts from a Task Scheduler task with those rights, so there is no UAC prompt then.");
 		Row("Run selected profiles on the mouse itself", (Control)(object)tgLive, "Writes the profile into the mouse's memory (slots 1-2) and switches to it, so it keeps working if LiteSynapse is closed.");
 		Row("Close this window when a game starts", (Control)(object)tgCloseOnGame, "A window on top of a game costs frames. With this on, the window gets out of the way by itself when a linked game comes to the front.");
 		tgCloseOnGame.CheckedChanged += () =>
@@ -1687,25 +1597,11 @@ internal class MainForm : Form
 				prefs.Save();
 			}
 		};
-		tgSafe.CheckedChanged += () =>
-		{
-			if (!loading)
-			{
-				SetCompetitiveSafe(tgSafe.Checked);
-			}
-		};
 		tgMacrosEverywhere.CheckedChanged += () =>
 		{
 			if (!loading)
 			{
 				app.SetMacrosEverywhere(tgMacrosEverywhere.Checked);
-			}
-		};
-		tgSnapEverywhere.CheckedChanged += () =>
-		{
-			if (!loading)
-			{
-				app.SetSnapEverywhere(tgSnapEverywhere.Checked);
 			}
 		};
 		tgAuto.CheckedChanged += () =>
@@ -1768,7 +1664,7 @@ internal class MainForm : Form
 		((Control)rel).Click += (object? _, EventArgs _) =>
 		{
 			app.Reload();
-			app.ForceRecheck();
+			app.Reapply();
 			LoadAll();
 		};
 		PillButton resync = new PillButton();
@@ -1895,22 +1791,20 @@ internal class MainForm : Form
 		Panel bottom = new Panel
 		{
 			Dock = (DockStyle)2,
-			Height = 150,
+			Height = 104,
 			BackColor = Theme.Bg
 		};
-		((Control)bottom).Controls.AddRange(new Control[4]
+		((Control)bottom).Controls.AddRange(new Control[3]
 		{
 			thTop,
 			thSide,
-			modeSw,
 			(Control)lblCalibWarn
 		});
 		((Control)bottom).Resize += (object? _, EventArgs _) =>
 		{
 			((Control)thTop).Location = new Point(((Control)bottom).Width / 2 - 56, 6);
 			((Control)thSide).Location = new Point(((Control)bottom).Width / 2 + 6, 6);
-			((Control)modeSw).Location = new Point(((Control)bottom).Width / 2 - 140, 72);
-			((Control)lblCalibWarn).Location = new Point(24, 112);
+			((Control)lblCalibWarn).Location = new Point(24, 72);
 		};
 		((Control)pNagaCustom).Controls.Add((Control)(object)topView);
 		((Control)pNagaCustom).Controls.Add((Control)(object)sideView);
@@ -1938,28 +1832,21 @@ internal class MainForm : Form
 			Title = "Sensitivity"
 		};
 		((Control)card).Location = new Point(20, 20);
-		((Control)card).Size = new Size(580, 270);
+		((Control)card).Size = new Size(580, 220);
 		Card sens = card;
 		Label d1 = Lbl("The number of dots-per-inch (DPI) of mouse movement.", Theme.Text, 10.5f);
 		((Control)d1).Location = new Point(40, 78);
-		Label st = Lbl("Sensitivity Stages", Theme.Text, 10.5f);
-		((Control)st).Location = new Point(40, 118);
-		Toggle toggle = new Toggle();
-		((Control)toggle).BackColor = Theme.Card;
-		((Control)toggle).Enabled = false;
-		((Control)toggle).Location = new Point(176, 116);
-		Toggle stT = toggle;
 		Label hd = Lbl("DPI", Theme.Text);
-		((Control)hd).Location = new Point(70, 160);
+		((Control)hd).Location = new Point(70, 120);
 		Label hmin = Lbl("100", Theme.Text);
-		((Control)hmin).Location = new Point(150, 160);
+		((Control)hmin).Location = new Point(150, 120);
 		Label hmax = Lbl("20000", Theme.Text);
-		((Control)hmax).Location = new Point(400, 160);
+		((Control)hmax).Location = new Point(400, 120);
 		Label badge = new Label
 		{
 			Text = "1",
 			Size = new Size(30, 30),
-			Location = new Point(40, 190),
+			Location = new Point(40, 150),
 			TextAlign = (ContentAlignment)32,
 			ForeColor = Color.Black,
 			BackColor = Theme.Card,
@@ -1990,19 +1877,13 @@ internal class MainForm : Form
 		}
 		((Control)badge).Paint += val;
 		((Control)badge).Text = "";
-		((Control)lblDpi).Location = new Point(80, 196);
-		((Control)dpi).Location = new Point(150, 190);
+		((Control)lblDpi).Location = new Point(80, 156);
+		((Control)dpi).Location = new Point(150, 150);
 		((Control)dpi).Width = 300;
 		((Control)dpi).BackColor = Theme.Card;
-		// The stages toggle is disabled; say why, so it does not read as broken (matches the Lighting page pattern).
-		Label stNote = Lbl("not supported yet - one DPI is used", Color.FromArgb(120, 120, 120), 9f);
-		((Control)stNote).Location = new Point(222, 120);
-		((Control)sens).Controls.AddRange(new Control[10]
+		((Control)sens).Controls.AddRange(new Control[7]
 		{
 			(Control)d1,
-			(Control)st,
-			stT,
-			(Control)stNote,
 			(Control)hd,
 			(Control)hmin,
 			(Control)hmax,
@@ -2131,7 +2012,7 @@ internal class MainForm : Form
 				}
 			}
 		};
-		BuildLighting(pNagaLight, nagaBrightOn, nagaBright, "Mouse lighting isn't supported by LiteSynapse yet. The Naga keeps the lighting Synapse last set.");
+		BuildNagaLighting();
 		((Control)pNagaCalib).Padding = new Padding(24);
 		Panel cbar = new Panel
 		{
@@ -2177,6 +2058,156 @@ internal class MainForm : Form
 		}
 	}
 
+	// Mouse lighting: effect, colour and brightness for the whole mouse (wheel, logo and side buttons together), saved in
+	// the profile and written with it into the mouse's memory.
+	private readonly List<ChoiceButton> nagaEffects = new List<ChoiceButton>();
+
+	private readonly List<ChoiceButton> nagaColors = new List<ChoiceButton>();
+
+	private static readonly (string Name, string Color)[] NagaPalette = new (string, string)[]
+	{
+		("GREEN", "#00FF00"), ("RED", "#FF0000"), ("BLUE", "#0000FF"), ("WHITE", "#FFFFFF"),
+		("PURPLE", "#8000FF"), ("ORANGE", "#FF6000"), ("CYAN", "#00FFFF")
+	};
+
+	private void BuildNagaLighting()
+	{
+		((Control)pNagaLight).Padding = new Padding(20);
+		Card effect = new Card { Title = "Effect" };
+		((Control)effect).Location = new Point(20, 20);
+		((Control)effect).Size = new Size(570, 140);
+		Card color = new Card { Title = "Color" };
+		((Control)color).Location = new Point(20, 176);
+		((Control)color).Size = new Size(570, 180);
+		Card bright = new Card { Title = "Brightness" };
+		((Control)bright).Location = new Point(610, 20);
+		((Control)bright).Size = new Size(530, 190);
+		for (int i = 0; i < MouseLighting.Effects.Length; i++)
+		{
+			string id = MouseLighting.Effects[i];
+			ChoiceButton b = new ChoiceButton { Text = id.ToUpperInvariant(), Tag = id, Size = new Size(112, 32), Location = new Point(40 + i * 122, 78) };
+			((Control)b).Click += (object _, EventArgs _) => EditNagaLighting((MouseLightingSettings s) => s.Effect = id, zones: false);
+			nagaEffects.Add(b);
+			((Control)effect).Controls.Add((Control)(object)b);
+		}
+		for (int i = 0; i <= NagaPalette.Length; i++)
+		{
+			bool custom = i == NagaPalette.Length;
+			ChoiceButton b = new ChoiceButton
+			{
+				Text = custom ? "CUSTOM" : NagaPalette[i].Name,
+				Tag = custom ? "" : NagaPalette[i].Color,
+				Size = new Size(112, 32),
+				Location = new Point(40 + i % 4 * 122, 78 + i / 4 * 42)
+			};
+			((Control)b).Click += (object s, EventArgs _) =>
+			{
+				string pick = (string)((Control)s).Tag;
+				if (pick.Length == 0)
+				{
+					using ColorDialog dlg = new ColorDialog { FullOpen = true };
+					if (MouseLighting.TryParseColor(MP?.Lighting?.Color, out byte r, out byte g, out byte bl))
+					{
+						dlg.Color = Color.FromArgb(r, g, bl);
+					}
+					if (dlg.ShowDialog(this) != DialogResult.OK)
+					{
+						return;
+					}
+					pick = $"#{dlg.Color.R:X2}{dlg.Color.G:X2}{dlg.Color.B:X2}";
+				}
+				EditNagaLighting((MouseLightingSettings l) => l.Color = pick, zones: false);
+			};
+			nagaColors.Add(b);
+			((Control)color).Controls.Add((Control)(object)b);
+		}
+		((Control)nagaBrightOn).Location = new Point(176, 32);
+		((Control)nagaBright).Location = new Point(36, 100);
+		((Control)nagaBright).Width = 460;
+		((Control)nagaBright).BackColor = Theme.Card;
+		((Control)bright).Controls.Add((Control)(object)nagaBrightOn);
+		((Control)bright).Controls.Add((Control)(object)nagaBright);
+		nagaBright.Committed += () => EditNagaLighting((MouseLightingSettings s) => s.Brightness = nagaBright.Value, zones: true);
+		nagaBrightOn.CheckedChanged += () =>
+		{
+			if (!loading)
+			{
+				EditNagaLighting((MouseLightingSettings s) => s.Brightness = nagaBrightOn.Checked ? 100 : 0, zones: true);
+			}
+		};
+		((Control)pNagaLight).Controls.AddRange(new Control[3] { effect, color, bright });
+	}
+
+	// zones: the change also applies to a zone with settings of its own (brightness). Otherwise the whole mouse gets one look.
+	private void EditNagaLighting(Action<MouseLightingSettings> change, bool zones)
+	{
+		MouseProfile p = MP;
+		if (p == null || loading)
+		{
+			return;
+		}
+		app.Edit(() =>
+		{
+			// A changed copy, swapped in: the device worker may be reading the old one.
+			MouseLightingSettings s = p.Lighting?.Snapshot() ?? new MouseLightingSettings();
+			change(s);
+			if (!zones)
+			{
+				s.Zones = null;
+			}
+			else if (s.Zones != null)
+			{
+				foreach (string zone in s.Zones.Keys.ToList())
+				{
+					MouseLightingSettings z = s.Zones[zone]?.Snapshot();
+					if (z != null)
+					{
+						change(z);
+					}
+					s.Zones[zone] = z;
+				}
+			}
+			p.Lighting = s;
+		});
+		SaveProfiles();
+		string error = app.ApplyMouseLighting(p);
+		if (error != null)
+		{
+			MessageBox.Show((IWin32Window)(object)this, error, "LiteSynapse");
+		}
+		bool was = loading;
+		loading = true;
+		try
+		{
+			ShowNagaLighting(p);
+		}
+		finally
+		{
+			loading = was;
+		}
+	}
+
+	private void ShowNagaLighting(MouseProfile p)
+	{
+		MouseLightingSettings s = p.Lighting ?? new MouseLightingSettings();
+		foreach (ChoiceButton b in nagaEffects)
+		{
+			b.Selected = string.Equals((string)((Control)b).Tag, s.Effect, StringComparison.OrdinalIgnoreCase);
+			((Control)b).Invalidate();
+		}
+		bool colored = MouseLighting.NeedsColor(s.Effect);
+		bool known = NagaPalette.Any(((string Name, string Color) c) => string.Equals(c.Color, s.Color, StringComparison.OrdinalIgnoreCase));
+		foreach (ChoiceButton b in nagaColors)
+		{
+			string tag = (string)((Control)b).Tag;
+			b.Selected = colored && (tag.Length == 0 ? !known : string.Equals(tag, s.Color, StringComparison.OrdinalIgnoreCase));
+			((Control)b).Enabled = colored;
+			((Control)b).Invalidate();
+		}
+		nagaBright.Value = s.Brightness;
+		nagaBrightOn.Checked = s.Brightness > 0;
+	}
+
 	private void BuildLighting(Panel page, Toggle on, GreenSlider slider, string note)
 	{
 		//IL_0003: Unknown result type (might be due to invalid IL or missing references)
@@ -2202,74 +2233,20 @@ internal class MainForm : Form
 		((Control)slider).BackColor = Theme.Card;
 		((Control)bright).Controls.Add((Control)(object)on);
 		((Control)bright).Controls.Add((Control)(object)slider);
-		Card card2 = new Card
-		{
-			Title = "Switch off lighting"
-		};
-		((Control)card2).Location = new Point(20, 226);
-		((Control)card2).Size = new Size(570, 220);
-		card2.Muted = true;
-		Card sw = card2;
-		Label c1 = Lbl("When display is turned Off", Color.FromArgb(120, 120, 120), 10.5f);
-		((Control)c1).Location = new Point(70, 84);
-		Label c2 = Lbl("When idle for (minutes)", Color.FromArgb(120, 120, 120), 10.5f);
-		((Control)c2).Location = new Point(70, 120);
-		int[] array = new int[2] { 86, 122 };
-		foreach (int cy in array)
-		{
-			Panel b = new Panel
-			{
-				Location = new Point(40, cy),
-				Size = new Size(18, 18),
-				BackColor = Theme.Card
-			};
-			PaintEventHandler val = _003C_003Ec._003C_003E9__80_0;
-			if (val == null)
-			{
-				PaintEventHandler val2 = (object? _, PaintEventArgs pe) =>
-				{
-					//IL_000b: Unknown result type (might be due to invalid IL or missing references)
-					//IL_0011: Expected Obj, but got Unknown
-					Pen val3 = new Pen(Color.FromArgb(90, 90, 90));
-					try
-					{
-						pe.Graphics.DrawRectangle(val3, 0, 0, 16, 16);
-					}
-					finally
-					{
-						((IDisposable)val3)?.Dispose();
-					}
-				};
-				_003C_003Ec._003C_003E9__80_0 = val2;
-				val = val2;
-			}
-			((Control)b).Paint += val;
-			((Control)sw).Controls.Add((Control)(object)b);
-		}
-		((Control)sw).Controls.AddRange(new Control[2]
-		{
-			(Control)c1,
-			(Control)c2
-		});
 		Card card3 = new Card
 		{
 			Title = "Effects"
 		};
 		((Control)card3).Location = new Point(610, 20);
-		((Control)card3).Size = new Size(530, 280);
-		card3.Muted = true;
+		((Control)card3).Size = new Size(530, 190);
 		Card fx = card3;
-		Label q = Lbl("Quick effects are presets saved to a device's profile.", Color.FromArgb(120, 120, 120));
-		((Control)q).Location = new Point(40, 78);
-		((Control)fx).Controls.Add((Control)(object)q);
-		Label n = Lbl(note, Color.FromArgb(230, 170, 60));
-		((Control)n).Location = new Point(40, 130);
+		Label n = Lbl(note, Theme.Dim);
+		((Control)n).Location = new Point(40, 78);
 		((Control)n).MaximumSize = new Size(450, 0);
 		((Control)fx).Controls.Add((Control)(object)n);
-		((Control)page).Controls.AddRange(new Control[3]
+		((Control)page).Controls.AddRange(new Control[2]
 		{
 			(Control)bright,
-			(Control)sw,
 			(Control)fx
 		});
 	}
@@ -2335,56 +2312,12 @@ internal class MainForm : Form
 			((Control)card2).Controls.Add((Control)(object)c);
 			y += 52;
 		}
-		Label safeLabel = Lbl("COMPETITIVE SAFE", Theme.Text, 10.5f, bold: true);
-		((Control)safeLabel).Location = new Point(40, y + 5);
-		((Control)tgSafeKb).Location = new Point(220, y + 2);
-		((Control)card2).Controls.Add((Control)(object)safeLabel);
-		((Control)card2).Controls.Add((Control)(object)tgSafeKb);
-		tgSafeKb.CheckedChanged += () =>
-		{
-			if (!loading)
-			{
-				SetCompetitiveSafe(tgSafeKb.Checked);
-			}
-		};
-		macroSafeWarn = SafeWarning("these macros do not run", "just above (or in Settings)");
-		((Control)macroSafeWarn).Location = new Point(40, y + 40);
-		((Control)card2).Controls.Add((Control)(object)macroSafeWarn);
-		((Control)card2).Height = Math.Max(((Control)card2).Height, ((Control)macroSafeWarn).Bottom + 24);
+		Label safe = Lbl(AntiCheatNote, Theme.Dim);
+		((Control)safe).Location = new Point(40, y + 4);
+		((Control)safe).MaximumSize = new Size(560, 0);
+		((Control)card2).Controls.Add((Control)(object)safe);
+		((Control)card2).Height = y + 4 + ((Control)safe).PreferredSize.Height + 24;
 		((Control)pKbCustom).Controls.Add((Control)(object)card2);
-		((Control)pKbPerf).Padding = new Padding(20);
-		Card card3 = new Card
-		{
-			Title = "Snap Tap"
-		};
-		((Control)card3).Location = new Point(20, 20);
-		((Control)card3).Size = new Size(640, 180);
-		Card sc = card3;
-		Label sd = Lbl("When both A and D are held, the most recent one wins. Active while a linked game is in front, or anywhere but the desktop's own programs (browser, chat, editors) while you have picked a profile by hand.", Theme.Text);
-		((Control)sd).Location = new Point(40, 78);
-		((Control)sd).MaximumSize = new Size(560, 0);
-		// Under the text however many lines it wraps to, and the card grows to fit.
-		((Control)snap).Location = new Point(40, 78 + ((Control)sd).PreferredSize.Height + 12);
-		snapSafeWarn = SafeWarning("Snap Tap does not run", "on the CUSTOMIZE page or in Settings");
-		((Control)snapSafeWarn).Location = new Point(40, ((Control)snap).Bottom + 12);
-		((Control)sc).Height = Math.Max(180, ((Control)snapSafeWarn).Bottom + 24);
-		((Control)sc).Controls.Add((Control)(object)sd);
-		((Control)sc).Controls.Add((Control)(object)snap);
-		((Control)sc).Controls.Add((Control)(object)snapSafeWarn);
-		((Control)pKbPerf).Controls.Add((Control)(object)sc);
-		snap.CheckedChanged += () =>
-		{
-			if (!loading)
-			{
-				KbProfile kP = KP;
-				if (kP != null)
-				{
-					kP.SnapTap = snap.Checked;
-					SaveProfiles();
-					app.ApplyNames(app.ActiveMouse, app.ActiveKeyboard, app.InGame);
-				}
-			}
-		};
 		BuildLighting(pKbLight, kbBrightOn, kbBright, "The BlackWidow Lite has a single-color backlight: brightness is the only lighting control.");
 		kbBright.Committed += () =>
 		{
@@ -2667,7 +2600,15 @@ internal class MainForm : Form
 
 	private void SaveProfiles()
 	{
-		Cfg.Save(Cfg.Profiles, app.Store);
+		try
+		{
+			Cfg.Save(Cfg.Profiles, app.Store);
+		}
+		catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+		{
+			Cfg.Log("profiles not saved: " + ex.Message);
+			MessageBox.Show((IWin32Window)(object)this, "Your change is in use, but could not be saved to disk: " + ex.Message, "LiteSynapse");
+		}
 	}
 
 	private void SelectProfile(string name)
@@ -2707,11 +2648,11 @@ internal class MainForm : Form
 			string title = ((c != null) ? c.Default : ("Side button " + id.Substring(4)));
 			bool editable = c == null || c.Editable;
 			((Control)assign).Height = Math.Min(330, ((Control)host).Height - 24);
-			assign.Open(id, title, p.Buttons.TryGetValue(id, out var t) ? t.Key : null, def, editable);
+			assign.Open(id, title, p.Buttons.TryGetValue(id, out var t) ? t : null, def, editable);
 		}
 	}
 
-	private void SaveButton(string id, string value)
+	private void SaveButton(string id, KeyTarget target)
 	{
 		MouseProfile p = MP;
 		if (p != null)
@@ -2720,16 +2661,13 @@ internal class MainForm : Form
 			// mutated while it is being enumerated for an onboard write.
 			app.Edit(delegate
 			{
-				if (value == "")
+				if (target == null)
 				{
 					p.Buttons.Remove(id);
 				}
 				else
 				{
-					p.Buttons[id] = new KeyTarget
-					{
-						Key = value
-					};
+					p.Buttons[id] = target;
 				}
 			});
 			SaveProfiles();
@@ -2763,10 +2701,6 @@ internal class MainForm : Form
 		//IL_0250: Unknown result type (might be due to invalid IL or missing references)
 		//IL_025a: Expected Obj, but got Unknown
 		string cur = (string)cbProfile.SelectedItem;
-		if (cur == null)
-		{
-			return;
-		}
 		ContextMenuStrip menu = Ui.Menu();
 		// Disposed once closed (after its item's click has run): a new menu per click used to stay behind.
 		menu.Closed += (object? _, ToolStripDropDownClosedEventArgs _) => BeginInvoke((Action)menu.Dispose);
@@ -2778,6 +2712,11 @@ internal class MainForm : Form
 		{
 			ImportProfiles();
 		}));
+		if (cur == null)
+		{
+			((ToolStripDropDown)menu).Show((Control)(object)btnMore, new Point(0, ((Control)btnMore).Height));
+			return;
+		}
 		((ToolStrip)menu).Items.Add((ToolStripItem)new ToolStripSeparator());
 		ToolStripMenuItem lg = new ToolStripMenuItem("Linked Games")
 		{
@@ -2840,6 +2779,16 @@ internal class MainForm : Form
 		((ToolStripDropDown)menu).Show((Control)(object)btnMore, new Point(0, ((Control)btnMore).Height));
 	}
 
+	private bool TellIfTaken(string n)
+	{
+		if (!NameTaken(n))
+		{
+			return false;
+		}
+		MessageBox.Show((IWin32Window)(object)this, $"There is already a profile called \"{n}\".", "LiteSynapse");
+		return true;
+	}
+
 	private bool NameTaken(string n)
 	{
 		if (!IsMouse)
@@ -2870,7 +2819,11 @@ internal class MainForm : Form
 	private void AddProfile()
 	{
 		string n = Ui.Prompt((IWin32Window)(object)this, "New profile", "Profile name", "New profile");
-		if (n != null && !NameTaken(n))
+		if (n != null && TellIfTaken(n))
+		{
+			return;
+		}
+		if (n != null)
 		{
 			if (IsMouse)
 			{
@@ -2918,9 +2871,11 @@ internal class MainForm : Form
 			}
 			try
 			{
-				Importer.Run(((FileDialog)dlg).FileNames);
+				string result = Importer.Run(((FileDialog)dlg).FileNames);
 				app.Reload();
+				app.Reapply();
 				LoadAll();
+				MessageBox.Show((IWin32Window)(object)this, result, "LiteSynapse");
 			}
 			catch (Exception ex)
 			{
@@ -2936,7 +2891,7 @@ internal class MainForm : Form
 	private void RenameProfile(string cur)
 	{
 		string n = Ui.Prompt((IWin32Window)(object)this, "Rename profile", "New name", cur);
-		if (n == null || n == cur || NameTaken(n))
+		if (n == null || n == cur || TellIfTaken(n))
 		{
 			return;
 		}
@@ -3128,13 +3083,13 @@ internal class MainForm : Form
 			{
 				return "";
 			}
-			return "26A0  Buttons aren't calibrated yet, so remapping is off. Click here to calibrate.";
+			return "\u26A0  Buttons aren't calibrated yet, so remapping is off. Click here to calibrate.";
 		}
 		if (app.LiveStatus.Length <= 0)
 		{
 			return "";
 		}
-		return "2713  " + app.LiveStatus;
+		return "\u2713  " + app.LiveStatus;
 	}
 
 	private void Sync()
@@ -3154,6 +3109,11 @@ internal class MainForm : Form
 		loading = true;
 		try
 		{
+			if (lastMouse != app.ActiveMouse)
+			{
+				// The open button editor belongs to the profile that was shown: SAVE would change the new one.
+				((Control)assign).Hide();
+			}
 			lastMouse = app.ActiveMouse;
 			lastKb = app.ActiveKeyboard;
 			List<object> names = (IsMouse ? app.Store.Mouse.Select((MouseProfile p) => p.Name) : app.Store.Keyboard.Select((KbProfile p) => p.Name)).Cast<object>().ToList();
@@ -3177,15 +3137,11 @@ internal class MainForm : Form
 					obj.Selected = (int)((Control)obj).Tag == mp.PollingRate;
 					((Control)obj).Invalidate();
 				}
-				nagaBright.Value = 100;
-				nagaBrightOn.Checked = true;
+				ShowNagaLighting(mp);
 			}
-			tgSafeKb.Checked = app.CompetitiveSafe;
-			UpdateSafeWarnings();
 			KbProfile kp = KP;
 			// With no keyboard profile active there is nothing for these to change: greyed out, so a flip can
 			// never look saved when it was not.
-			((Control)snap).Enabled = kp != null;
 			((Control)kbBrightOn).Enabled = kp != null;
 			((Control)kbBright).Enabled = kp != null;
 			foreach (var (_, combo) in arrowCombos)
@@ -3196,7 +3152,6 @@ internal class MainForm : Form
 			{
 				kbBright.Value = kp.Brightness;
 				kbBrightOn.Checked = kp.Brightness > 0;
-				snap.Checked = kp.SnapTap;
 				foreach (var (key, c) in arrowCombos)
 				{
 					c.Items.Clear();
@@ -3237,7 +3192,7 @@ internal class MainForm : Form
 			string br = (kpNow != null) ? kpNow.Brightness.ToString() : "?";
 			if (top.Selected == 0)
 			{
-				((Control)lblHome1).Text = $"Profile: {app.ActiveMouse}\nDPI {dpiNow}   -   {hz} Hz\n{app.Base.Count}/{InputEngine.ButtonIds.Length} buttons mapped";
+				((Control)lblHome1).Text = $"Profile: {app.ActiveMouse}\nDPI {dpiNow}   -   {hz} Hz\n{mpNow?.Buttons.Count ?? 0} buttons remapped";
 				((Control)lblHome2).Text = $"Profile: {((app.ActiveKeyboard.Length == 0) ? "(none)" : app.ActiveKeyboard)}\nBrightness {br}%";
 			}
 			if (top.Selected == 5)
@@ -3246,9 +3201,7 @@ internal class MainForm : Form
 				tgStartup.Checked = Service.IsStartup();
 				tgLive.Checked = app.LiveWrite;
 				tgCloseOnGame.Checked = prefs.CloseOnGame;
-				tgSafe.Checked = app.CompetitiveSafe;
 				tgMacrosEverywhere.Checked = app.MacrosEverywhere;
-				tgSnapEverywhere.Checked = app.SnapEverywhere;
 				LoadLog();
 			}
 			if (top.Selected == 2)

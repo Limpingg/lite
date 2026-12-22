@@ -9,13 +9,13 @@ public class ServicePlanTests
 
 	private static readonly MouseProfile Peak = new MouseProfile { Name = "PEAK" };
 
-	private static readonly KbProfile Gamer = new KbProfile { Name = "gamer - S3", SnapTap = true };
+	private static readonly KbProfile Gamer = new KbProfile { Name = "gamer - S3" };
 
 	[Fact]
 	public void NothingRunsWithoutALinkedGameInFront()
 	{
-		// Automatic switching on the desktop: Snap Tap/macros/remaps wait for a game (P1-9).
-		EngineInputs e = ServicePlan.Engine(Cs2, Gamer, gameInFront: false, mouseOnboard: false, competitiveSafe: false, null, suspended: false);
+		// Automatic switching on the desktop: macros/remaps wait for a game (P1-9).
+		EngineInputs e = ServicePlan.Engine(Cs2, Gamer, gameInFront: false, mouseOnboard: false, null, suspended: false);
 		Assert.Equal(EngineInputs.Off, e);
 		Assert.True(e.IsOff);
 	}
@@ -23,29 +23,29 @@ public class ServicePlanTests
 	[Fact]
 	public void AProfilePickedByHandRunsEverywhere()
 	{
-		// "Use whatever profile I click": its macros and Snap Tap work without a linked game in front.
-		EngineInputs e = ServicePlan.Engine(Cs2, Gamer, gameInFront: false, mouseOnboard: true, competitiveSafe: false, null, suspended: false, pickedByHand: true);
+		// "Use whatever profile I click": its macros work without a linked game in front.
+		EngineInputs e = ServicePlan.Engine(Cs2, Gamer, gameInFront: false, mouseOnboard: true, null, suspended: false, pickedByHand: true);
 		Assert.Same(Gamer, e.Keyboard);
 		Assert.Null(e.Mouse);
 		Assert.True(e.InGame);
 		Assert.False(e.IsOff);
 		// Sleep and lock still remove the hook.
-		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Cs2, Gamer, gameInFront: false, mouseOnboard: true, competitiveSafe: false, null, suspended: true, pickedByHand: true));
+		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Cs2, Gamer, gameInFront: false, mouseOnboard: true, null, suspended: true, pickedByHand: true));
 	}
 
 	[Fact]
-	public void CompetitiveSafeOnlyBlocksAnAntiCheatGameInFront()
+	public void AntiCheatOnlyBlocksAnAntiCheatGameInFront()
 	{
 		// On the desktop a profile picked by hand is not blocked, even if it is named after an anti-cheat game.
-		Assert.Same(Gamer, ServicePlan.Engine(Cs2, Gamer, gameInFront: false, mouseOnboard: true, competitiveSafe: true, null, suspended: false, pickedByHand: true).Keyboard);
-		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: true, competitiveSafe: true, "CS2", suspended: false, pickedByHand: true));
+		Assert.Same(Gamer, ServicePlan.Engine(Cs2, Gamer, gameInFront: false, mouseOnboard: true, null, suspended: false, pickedByHand: true).Keyboard);
+		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: true, "CS2", suspended: false, pickedByHand: true));
 	}
 
 	[Fact]
 	public void InAGameTheKeyboardProfileAndSoftwareRemapsApply()
 	{
-		EngineInputs e = ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: false, competitiveSafe: false, "CS2", suspended: false);
-		Assert.Same(Cs2, e.Mouse);
+		EngineInputs e = ServicePlan.Engine(Peak, Gamer, gameInFront: true, mouseOnboard: false, "PEAK", suspended: false);
+		Assert.Same(Peak, e.Mouse);
 		Assert.Same(Gamer, e.Keyboard);
 		Assert.True(e.InGame);
 	}
@@ -53,73 +53,65 @@ public class ServicePlanTests
 	[Fact]
 	public void TheMouseRunningTheProfileOnboardNeedsNoSoftwareRemap()
 	{
-		EngineInputs e = ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: true, competitiveSafe: false, "CS2", suspended: false);
+		EngineInputs e = ServicePlan.Engine(Peak, Gamer, gameInFront: true, mouseOnboard: true, "PEAK", suspended: false);
 		Assert.Null(e.Mouse);
 		Assert.Same(Gamer, e.Keyboard);
 	}
 
 	[Fact]
-	public void CompetitiveSafeTurnsEverythingOffInAntiCheatGames()
+	public void AntiCheatTurnsEverythingOffInAntiCheatGames()
 	{
-		EngineInputs e = ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: false, competitiveSafe: true, "CS2", suspended: false);
+		EngineInputs e = ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: false, "CS2", suspended: false);
 		Assert.Equal(EngineInputs.Off, e);
-		// Also when the user picked an anti-cheat profile by hand for another game.
-		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: false, competitiveSafe: true, "PEAK", suspended: false));
+		// An anti-cheat game's profile used in a game without anti-cheat is that game's business.
+		Assert.False(ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: false, "PEAK", suspended: false, foregroundExe: "PEAK.exe").IsOff);
+		// No hook at all, even with macros allowed everywhere and a profile picked by hand.
+		Assert.True(ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: true, "CS2", suspended: false, pickedByHand: true, foregroundExe: "cs2.exe", macrosEverywhere: true).IsOff);
 	}
 
 	[Fact]
-	public void CompetitiveSafeLeavesOtherGamesAlone()
+	public void AntiCheatLeavesOtherGamesAlone()
 	{
-		EngineInputs e = ServicePlan.Engine(Peak, Gamer, gameInFront: true, mouseOnboard: false, competitiveSafe: true, "PEAK", suspended: false);
+		EngineInputs e = ServicePlan.Engine(Peak, Gamer, gameInFront: true, mouseOnboard: false, "PEAK", suspended: false);
 		Assert.Same(Gamer, e.Keyboard);
 		Assert.True(e.InGame);
 	}
 
 	[Fact]
-	public void CompetitiveSafeOffKeepsTheUsersCs2Setup()
-	{
-		// Default: existing users keep Snap Tap and macros in CS2 until they turn the switch on.
-		Assert.False(new AppSettings().CompetitiveSafe);
-		EngineInputs e = ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: true, competitiveSafe: false, "CS2", suspended: false);
-		Assert.Same(Gamer, e.Keyboard);
-	}
-
-	[Fact]
 	public void SleepOrLockRemovesTheHook()
 	{
-		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: false, competitiveSafe: false, "CS2", suspended: true));
+		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: false, "CS2", suspended: true));
 	}
 
 	[Fact]
-	public void CompetitiveSafeFollowsTheAntiCheatProgramWhateverItsProfile()
+	public void AntiCheatFollowsTheAntiCheatProgramWhateverItsProfile()
 	{
 		MouseProfile renamed = new MouseProfile { Name = "CS2 Premier" };
 		// The CS2 profile was renamed: cs2.exe in front is still protected.
-		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(renamed, Gamer, gameInFront: true, mouseOnboard: true, competitiveSafe: true, "CS2 Premier", suspended: false, foregroundExe: "cs2.exe"));
+		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(renamed, Gamer, gameInFront: true, mouseOnboard: true, "CS2 Premier", suspended: false, foregroundExe: "cs2.exe"));
 		// cs2.exe is not linked at all and a keyboard profile was picked by hand.
-		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: true, competitiveSafe: true, null, suspended: false, pickedByHand: true, foregroundExe: "CS2.EXE"));
-		Assert.True(ServicePlan.BlockedByCompetitiveSafe(competitiveSafe: true, gameInFront: false, null, "PEAK", "VALORANT-Win64-Shipping.exe"));
-		// Competitive-safe off, or another program in front: nothing changes.
-		Assert.Same(Gamer, ServicePlan.Engine(renamed, Gamer, gameInFront: true, mouseOnboard: true, competitiveSafe: false, "CS2 Premier", suspended: false, foregroundExe: "cs2.exe").Keyboard);
-		Assert.Same(Gamer, ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: true, competitiveSafe: true, null, suspended: false, pickedByHand: true, foregroundExe: "SomeIndieGame.exe").Keyboard);
-		Assert.Same(Gamer, ServicePlan.Engine(Peak, Gamer, gameInFront: true, mouseOnboard: true, competitiveSafe: true, "PEAK", suspended: false, foregroundExe: "PEAK.exe").Keyboard);
+		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: true, null, suspended: false, pickedByHand: true, foregroundExe: "CS2.EXE"));
+		Assert.True(ServicePlan.BlockedByAntiCheat(gameInFront: false, null, "VALORANT-Win64-Shipping.exe"));
+		// Another program in front: nothing changes.
+		Assert.Same(Gamer, ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: true, null, suspended: false, pickedByHand: true, foregroundExe: "SomeIndieGame.exe").Keyboard);
+		Assert.Same(Gamer, ServicePlan.Engine(Peak, Gamer, gameInFront: true, mouseOnboard: true, "PEAK", suspended: false, foregroundExe: "PEAK.exe").Keyboard);
 	}
 
 	[Fact]
 	public void APickedProfileLeavesTypingInTheDesktopsOwnProgramsAlone()
 	{
-		// Picked by hand, a browser or a text editor in front: Snap Tap and arrow macros would put stray keys
+		// Picked by hand, a browser or a text editor in front: arrow macros would put stray keys
 		// into what the user types, so the keyboard part is off - the mouse's buttons keep the profile.
 		foreach (string exe in new[] { "chrome.exe", "C:\\Windows\\explorer.exe", "Discord.exe", "NOTEPAD.EXE", "LiteSynapse.exe" })
 		{
-			EngineInputs e = ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: false, competitiveSafe: false, null,
+			EngineInputs e = ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: false, null,
 				suspended: false, pickedByHand: true, foregroundExe: exe);
 			Assert.Null(e.Keyboard);
 			Assert.Same(Peak, e.Mouse);
 			Assert.False(e.LinkedGame);
 		}
 		// A linked game in front is a game whatever its name, and it is the only time the GC is held.
-		EngineInputs game = ServicePlan.Engine(Peak, Gamer, gameInFront: true, mouseOnboard: false, competitiveSafe: false, "PEAK",
+		EngineInputs game = ServicePlan.Engine(Peak, Gamer, gameInFront: true, mouseOnboard: false, "PEAK",
 			suspended: false, foregroundExe: "PEAK.exe");
 		Assert.Same(Gamer, game.Keyboard);
 		Assert.True(game.LinkedGame);
@@ -129,63 +121,36 @@ public class ServicePlanTests
 	public void RunMacrosAnywhereArmsOnTheDesktopAndInWorkApps()
 	{
 		// Off (default): on the desktop with nothing picked, the engine is off.
-		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: false, competitiveSafe: false, null,
+		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: false, null,
 			suspended: false, pickedByHand: false, foregroundExe: "EXCEL.EXE", macrosEverywhere: false));
 		// On: the keyboard profile (arrow macros) is armed in a work app, even in auto mode with no game.
-		EngineInputs work = ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: false, competitiveSafe: false, null,
+		EngineInputs work = ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: false, null,
 			suspended: false, pickedByHand: false, foregroundExe: "EXCEL.EXE", macrosEverywhere: true);
 		Assert.Same(Gamer, work.Keyboard);
 		Assert.False(work.LinkedGame);
-		// But Snap Tap is NOT armed off-game by "run macros anywhere" alone - it would reorder A/D while typing.
-		Assert.False(work.SnapTapAllowed);
 	}
 
 	[Fact]
-	public void SnapTapOffGameNeedsItsOwnOptIn()
+	public void RunMacrosAnywhereStillLetsAntiCheatBlockAForegroundGame()
 	{
-		// Run macros anywhere on, Snap Tap everywhere off: the macro keys arm in a work app, Snap Tap stays off there.
-		EngineInputs macroOnly = ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: false, competitiveSafe: false, null,
-			suspended: false, pickedByHand: false, foregroundExe: "WINWORD.EXE", macrosEverywhere: true, snapEverywhere: false);
-		Assert.Same(Gamer, macroOnly.Keyboard);
-		Assert.False(macroOnly.SnapTapAllowed);
-		// Snap Tap everywhere on: now Snap Tap is allowed in the work app too.
-		EngineInputs both = ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: false, competitiveSafe: false, null,
-			suspended: false, pickedByHand: false, foregroundExe: "WINWORD.EXE", macrosEverywhere: true, snapEverywhere: true);
-		Assert.Same(Gamer, both.Keyboard);
-		Assert.True(both.SnapTapAllowed);
-		// A real linked game always allows Snap Tap, whatever the off-game switch is.
-		Assert.True(ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: false, competitiveSafe: false, "CS2",
-			suspended: false, foregroundExe: "cs2.exe", snapEverywhere: false).SnapTapAllowed);
-		// A profile picked by hand in a real app (not the desktop) keeps Snap Tap, as before this split.
-		Assert.True(ServicePlan.Engine(Peak, Gamer, gameInFront: false, mouseOnboard: false, competitiveSafe: false, null,
-			suspended: false, pickedByHand: true, foregroundExe: "SomeIndieGame.exe").SnapTapAllowed);
-	}
-
-	[Fact]
-	public void RunMacrosAnywhereStillLetsCompetitiveSafeBlockAForegroundGame()
-	{
-		// CS2 is the FRONT window and Competitive safe is on: blocked even with "run macros anywhere".
-		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: false, competitiveSafe: true, "CS2",
+		// CS2 is the FRONT window: blocked even with "run macros anywhere".
+		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: false, "CS2",
 			suspended: false, foregroundExe: "cs2.exe", macrosEverywhere: true));
 		// CS2 only in the BACKGROUND (a work app is front): not blocked, so the macros arm.
-		EngineInputs bg = ServicePlan.Engine(Cs2, Gamer, gameInFront: false, mouseOnboard: false, competitiveSafe: true, null,
+		EngineInputs bg = ServicePlan.Engine(Cs2, Gamer, gameInFront: false, mouseOnboard: false, null,
 			suspended: false, foregroundExe: "WINWORD.EXE", macrosEverywhere: true);
 		Assert.Same(Gamer, bg.Keyboard);
-		// Competitive safe OFF is the full override: macros arm even with CS2 the front window.
-		Assert.Same(Gamer, ServicePlan.Engine(Cs2, Gamer, gameInFront: true, mouseOnboard: false, competitiveSafe: false, "CS2",
-			suspended: false, foregroundExe: "cs2.exe", macrosEverywhere: true).Keyboard);
 		// Sleeping/locked still wins over everything.
-		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Cs2, Gamer, gameInFront: false, mouseOnboard: false, competitiveSafe: false, null,
+		Assert.Equal(EngineInputs.Off, ServicePlan.Engine(Cs2, Gamer, gameInFront: false, mouseOnboard: false, null,
 			suspended: true, foregroundExe: "WINWORD.EXE", macrosEverywhere: true));
 	}
 
 	[Fact]
-	public void BlockedOnlyWhenOnAndAGameIsInFront()
+	public void BlockedOnlyWhenAnAntiCheatGameIsInFront()
 	{
-		Assert.True(ServicePlan.BlockedByCompetitiveSafe(competitiveSafe: true, gameInFront: true, "Valorant", null));
-		Assert.False(ServicePlan.BlockedByCompetitiveSafe(competitiveSafe: false, gameInFront: true, "Valorant", "Valorant"));
-		Assert.False(ServicePlan.BlockedByCompetitiveSafe(competitiveSafe: true, gameInFront: false, "Valorant", "Valorant"));
-		Assert.False(ServicePlan.BlockedByCompetitiveSafe(competitiveSafe: true, gameInFront: true, "PEAK", "PEAK"));
+		Assert.True(ServicePlan.BlockedByAntiCheat(gameInFront: true, "Valorant", null));
+		Assert.False(ServicePlan.BlockedByAntiCheat(gameInFront: false, "Valorant", null));
+		Assert.False(ServicePlan.BlockedByAntiCheat(gameInFront: true, "PEAK", "PEAK.exe"));
 	}
 
 	[Fact]

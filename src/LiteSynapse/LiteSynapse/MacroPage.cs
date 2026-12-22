@@ -91,7 +91,16 @@ internal sealed class MacroPage : Panel
 
 		lblBinds.AutoSize = false;
 		lblBinds.Dock = (DockStyle)2; // Bottom
-		lblBinds.Height = 62;
+		void FitNote()
+		{
+			int h = TextRenderer.MeasureText(lblBinds.Text, lblBinds.Font, new Size(Math.Max(100, lblBinds.Width), 0), TextFormatFlags.WordBreak).Height + 10;
+			if (lblBinds.Height != h)
+			{
+				lblBinds.Height = h;
+			}
+		}
+		lblBinds.TextChanged += (object _, EventArgs _) => FitNote();
+		lblBinds.SizeChanged += (object _, EventArgs _) => FitNote();
 		lblBinds.ForeColor = Theme.Dim;
 		lblBinds.BackColor = Color.Transparent;
 		lblBinds.Font = Theme.P(9.5f, (FontStyle)0);
@@ -230,10 +239,9 @@ internal sealed class MacroPage : Panel
 		}
 	}
 
-	// Shown under every macro: macros are for allowed servers only, and Competitive safe keeps them off anti-cheat games.
-	private const string VacNote = "Macros are for offline, workshop and community servers that allow them. " +
-		"Competitive safe (Settings) keeps them off CS2 and other anti-cheat games - on official matchmaking and FACEIT " +
-		"they are blocked anyway and trying them risks a ban.";
+	// Shown under every macro.
+	private const string VacNote = "Macros never run in CS2 or other anti-cheat games: they are blocked there and trying them " +
+		"risks a kick or a ban. They work on the desktop, in work apps and in games without anti-cheat.";
 
 	private void RefreshBindings()
 	{
@@ -260,6 +268,7 @@ internal sealed class MacroPage : Panel
 		string name = MacroEdit.UniqueName(app.Store.Macros.Select((Macro m) => m.Name), "New Macro");
 		app.Edit(() => app.Store.Macros.Add(new Macro { Name = name }));
 		Persist();
+		dirty = false;
 		Reload();
 		lstMacros.SelectedItem = (object)name;
 	}
@@ -305,9 +314,25 @@ internal sealed class MacroPage : Panel
 			MessageBox.Show((IWin32Window)(object)owner, problem, "LiteSynapse");
 			return;
 		}
+		string oldName = editingStored;
 		List<string> moved = null;
 		app.Edit(() => moved = MacroEdit.Rename(app.Store, editingStored, wanted));
 		editingStored = wanted;
+		// Unsaved steps are kept, and Reload leaves the list alone then: rename the row itself.
+		int row = lstMacros.Items.IndexOf(oldName);
+		if (row >= 0)
+		{
+			bool was = loading;
+			loading = true;
+			try
+			{
+				lstMacros.Items[row] = wanted;
+			}
+			finally
+			{
+				loading = was;
+			}
+		}
 		if (editing != null)
 		{
 			editing.Name = wanted;
@@ -358,6 +383,7 @@ internal sealed class MacroPage : Panel
 			{
 				return;
 			}
+			string skipped = "";
 			List<string> added = new List<string>();
 			List<string> failed = new List<string>();
 			foreach (string file in ((FileDialog)dlg).FileNames)
@@ -367,6 +393,7 @@ internal sealed class MacroPage : Panel
 					// A Synapse 4 file can hold several macros; .xml / .json hold one.
 					foreach (Macro m in Importer.ImportMacrosFromFile(file))
 					{
+						skipped += m.SkippedNote;
 						Macro macro = m;
 						app.Edit(() =>
 						{
@@ -394,7 +421,7 @@ internal sealed class MacroPage : Panel
 			}
 			else if (added.Count > 0)
 			{
-				lblInfo.Text = "Imported: " + string.Join(", ", added) + ".";
+				lblInfo.Text = "Imported: " + string.Join(", ", added) + "." + skipped;
 			}
 		}
 		finally
@@ -444,7 +471,7 @@ internal sealed class MacroPage : Panel
 		}
 		if (MacroCapture.AskKey(owner, out int vk, out bool ext))
 		{
-			InsertSteps(MacroEdit.Tap(MacroEdit.KeyStep(vk, ext, down: true), 0));
+			InsertSteps(MacroEdit.Tap(MacroEdit.KeyStep(vk, ext, down: true), MacroEdit.TapHoldMs));
 		}
 	}
 
@@ -456,7 +483,7 @@ internal sealed class MacroPage : Panel
 		}
 		if (MacroCapture.AskMouse(owner, out int button))
 		{
-			InsertSteps(MacroEdit.Tap(MacroEdit.MouseStep(button, down: true), 0));
+			InsertSteps(MacroEdit.Tap(MacroEdit.MouseStep(button, down: true), MacroEdit.TapHoldMs));
 		}
 	}
 
@@ -595,7 +622,38 @@ internal sealed class MacroPage : Panel
 		}
 	}
 
-	private void Save()
+	public bool HasUnsavedChanges => dirty && editing != null;
+
+	// LiteSynapse or Windows is closing and there is nobody to ask: the edits are kept as a separate macro.
+	public void KeepDraft()
+	{
+		if (!HasUnsavedChanges)
+		{
+			return;
+		}
+		try
+		{
+			app.Edit(() =>
+			{
+				Macro draft = MacroEdit.Copy(editing);
+				string name = editing.Name + " (not saved)";
+				for (int n = 2; app.Store.Macros.Any((Macro m) => m.Name == name); n++)
+				{
+					name = $"{editing.Name} (not saved {n})";
+				}
+				draft.Name = name;
+				app.Store.Macros.Add(draft);
+			});
+			Cfg.Save(Cfg.Profiles, app.Store);
+			dirty = false;
+		}
+		catch (Exception ex)
+		{
+			Cfg.Log("macro draft not kept: " + ex.Message);
+		}
+	}
+
+	internal void Save()
 	{
 		if (editing == null || !dirty)
 		{
@@ -613,8 +671,8 @@ internal sealed class MacroPage : Panel
 				stored.Steps = MacroEdit.Copy(editing).Steps;
 			}
 		});
-		dirty = false;
 		Persist();
+		dirty = false;
 		ShowEditing();
 		lblInfo.Text = "Saved. The macro is live now.";
 	}

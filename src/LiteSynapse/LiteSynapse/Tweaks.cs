@@ -445,7 +445,7 @@ internal static class Tweaks
 				"identical pages and compressing memory. All of it is CPU and disk work while you play, and on an " +
 				"SSD with enough RAM it buys nothing.",
 			Cost = "With less than 16 GB of RAM, memory compression is doing real work - leave this off. Programs " +
-				"may open a touch slower.",
+				"may open a touch slower. Windows refuses this change while the SysMain service is off: turn SysMain on first.",
 			Risk = Caution,
 			Source = "fr33thy",
 			NeedsAdmin = true,
@@ -740,7 +740,8 @@ internal static class Tweaks
 			What = "Windows Update fetches manufacturer apps and co-installers for devices it finds. That is how " +
 				"Synapse comes back after you remove it. This stops both.",
 			Cost = "Windows stops pulling optional apps and co-installers for any device, so some vendor software " +
-				"will not install itself any more. Drivers still come through Windows Update.",
+				"will not install itself any more. Windows Update also stops offering device drivers: get those from the maker.",
+			Risk = Caution,
 			Source = "winutil",
 			NeedsAdmin = true,
 			Values = new[]

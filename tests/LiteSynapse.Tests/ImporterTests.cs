@@ -41,6 +41,13 @@ public class ImporterTests
 	}
 
 	[Fact]
+	public void A_macro_on_a_side_button_comes_over()
+	{
+		string macro = "{\"inputID\": \"KEY_4\", \"outputType\": \"macroGroup\", \"macroGroup\": {\"name\": \"Heal\"}}";
+		Assert.Equal("MACRO:Heal", Importer.MouseFrom(Payload(SwapMappings, macro)).Buttons["Side4"].Key);
+	}
+
+	[Fact]
 	public void Old_exports_number_the_last_side_buttons_ten_to_twelve()
 	{
 		MouseProfile p = Importer.MouseFrom(Payload(SwapMappings, Key("KEY_10", "KEY_A") + "," + Key("KEY_11", "KEY_S") + "," + Key("KEY_12", "KEY_D")));

@@ -115,6 +115,26 @@ public class LiveProfileTests : IDisposable
 	}
 
 	[Fact]
+	public void ABusyMouseDoesNotLoseTheUsersOwnSlot()
+	{
+		RazerDevice dev = new RazerDevice { ActiveSlot = 3 };
+		LiveProfile live = new LiveProfile(table);
+		Assert.Null(live.Apply(dev, Profile("CS2")));
+		dev.SlotSwitchFails = true;
+		Assert.NotNull(live.Restore(dev));
+		dev.SlotSwitchFails = false;
+		Assert.Null(live.Restore(dev));
+		Assert.Equal(3, dev.ActiveSlot);
+		// A slot the mouse says it does not have is not tried again.
+		Assert.Null(live.Apply(dev, Profile("CS2")));
+		dev.SlotSwitchFails = dev.SlotRefused = true;
+		Assert.Null(live.Restore(dev));
+		dev.SlotSwitchFails = false;
+		Assert.Null(live.Restore(dev));
+		Assert.Equal(1, dev.ActiveSlot);
+	}
+
+	[Fact]
 	public void SlotKnowledgeSurvivesARestart()
 	{
 		RazerDevice dev = new RazerDevice { ActiveSlot = 3 };

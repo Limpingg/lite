@@ -10,8 +10,6 @@ public class KbProfile
 
 	public int Brightness { get; set; } = 100;
 
-	public bool SnapTap { get; set; }
-
 	public Dictionary<string, string> MacroKeys { get; set; } = new Dictionary<string, string>();
 
 	// One of KbLighting.Effects.

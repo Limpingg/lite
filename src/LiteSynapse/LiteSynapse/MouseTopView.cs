@@ -7,18 +7,8 @@ using System.Windows.Forms;
 
 namespace LiteSynapse;
 
-internal class MouseTopView : Control
+internal class MouseTopView : MouseView
 {
-	public MouseProfile Profile;
-
-	public Action<string, string> EditRequested;
-
-	public Func<string, string> BaseLabel;
-
-	private readonly List<(RectangleF rect, Callout c)> hits = new List<(RectangleF, Callout)>();
-
-	private string hover;
-
 	public static readonly Callout[] Items = new Callout[10]
 	{
 		new Callout("LeftClick", "Left Click", Left: true, 0, new PointF(-34f, -98f), Editable: false),
@@ -33,11 +23,6 @@ internal class MouseTopView : Control
 		new Callout("TiltR", "Tilt Right", Left: false, 2, new PointF(8f, -73f), Editable: true)
 	};
 
-	public MouseTopView()
-	{
-		base.DoubleBuffered = true;
-		base.BackColor = Theme.Bg;
-	}
 
 	public static string LabelFor(MouseProfile p, string id, string def)
 	{
@@ -353,7 +338,7 @@ internal class MouseTopView : Control
 								{
 									g.FillEllipse((Brush)(object)dot, tgt.X - 2.5f, tgt.Y - 2.5f, 5f, 5f);
 								}
-								hits.Add((RectangleF.Inflate(rect, 14f, 9f), c));
+								hits.Add((RectangleF.Inflate(rect, 14f, 9f), c.Id, BaseLabel?.Invoke(c.Id) ?? c.Default));
 							}
 							finally
 							{
@@ -382,46 +367,6 @@ internal class MouseTopView : Control
 		PointF P(float x, float num)
 		{
 			return new PointF(cx + x * s, cy + num * s);
-		}
-	}
-
-	protected override void OnMouseMove(MouseEventArgs e)
-	{
-		string h = null;
-		foreach (var (r, c) in hits)
-		{
-			if (r.Contains(e.Location))
-			{
-				h = c.Id;
-				break;
-			}
-		}
-		if (h != hover)
-		{
-			hover = h;
-			base.Cursor = ((h != null) ? Cursors.Hand : Cursors.Default);
-			base.Invalidate();
-		}
-	}
-
-	protected override void OnMouseLeave(EventArgs e)
-	{
-		if (hover != null)
-		{
-			hover = null;
-			base.Invalidate();
-		}
-	}
-
-	protected override void OnMouseClick(MouseEventArgs e)
-	{
-		foreach (var (r, c) in hits)
-		{
-			if (r.Contains(e.Location))
-			{
-				EditRequested?.Invoke(c.Id, (!c.Editable) ? c.Default : (BaseLabel?.Invoke(c.Id) ?? c.Default));
-				break;
-			}
 		}
 	}
 }

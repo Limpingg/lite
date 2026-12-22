@@ -6,23 +6,8 @@ using System.Windows.Forms;
 
 namespace LiteSynapse;
 
-internal class MouseSideView : Control
+internal class MouseSideView : MouseView
 {
-	public MouseProfile Profile;
-
-	public Action<string, string> EditRequested;
-
-	public Func<string, string> BaseLabel;
-
-	private readonly List<(RectangleF rect, string id, string def)> hits = new List<(RectangleF, string, string)>();
-
-	private string hover;
-
-	public MouseSideView()
-	{
-		base.DoubleBuffered = true;
-		base.BackColor = Theme.Bg;
-	}
 
 	protected override void OnPaint(PaintEventArgs e)
 	{
@@ -141,6 +126,8 @@ internal class MouseSideView : Control
 								string def = BaseLabel?.Invoke(id) ?? DefaultKey(i);
 								string text = MouseTopView.LabelFor(Profile, id, def);
 								SizeF size = Tx.Measure(text, f);
+								// A long macro name stays inside the window and ends in "...".
+								size.Width = Math.Min(size.Width, Math.Max(40f, left ? (ccx - 36f) : (base.Width - ccx - 36f)));
 								float tx = (left ? (ccx - 28f - size.Width) : (ccx + 28f));
 								RectangleF rect2 = new RectangleF(tx, y - size.Height / 2f, size.Width, size.Height);
 								Tx.Left(g, text, f, mapped ? Theme.Green : Theme.Text, RectangleF.Inflate(rect2, 2f, 2f));
@@ -182,45 +169,5 @@ internal class MouseSideView : Control
 			};
 		}
 		return (i + 1).ToString();
-	}
-
-	protected override void OnMouseMove(MouseEventArgs e)
-	{
-		string h = null;
-		foreach (var (r, id, _) in hits)
-		{
-			if (r.Contains(e.Location))
-			{
-				h = id;
-				break;
-			}
-		}
-		if (h != hover)
-		{
-			hover = h;
-			base.Cursor = ((h != null) ? Cursors.Hand : Cursors.Default);
-			base.Invalidate();
-		}
-	}
-
-	protected override void OnMouseLeave(EventArgs e)
-	{
-		if (hover != null)
-		{
-			hover = null;
-			base.Invalidate();
-		}
-	}
-
-	protected override void OnMouseClick(MouseEventArgs e)
-	{
-		foreach (var (r, id, def) in hits)
-		{
-			if (r.Contains(e.Location))
-			{
-				EditRequested?.Invoke(id, def);
-				break;
-			}
-		}
 	}
 }

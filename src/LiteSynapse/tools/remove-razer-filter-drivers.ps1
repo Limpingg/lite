@@ -153,7 +153,7 @@ Write-Host "Backup complete: $backup" -ForegroundColor Green
 
 Write-Step 'Creating a system restore point...'
 try {
-    Checkpoint-Computer -Description 'Before removing Razer filter drivers (LiteSynapse)' -RestorePointType 'MODIFY_SETTINGS'
+    Checkpoint-Computer -Description 'Before removing Razer filter drivers (LiteSynapse)' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop -WarningAction Stop
     Write-Host 'Restore point created.' -ForegroundColor Green
 } catch {
     Write-Host "No restore point: $($_.Exception.Message)" -ForegroundColor Yellow

@@ -24,9 +24,24 @@ internal class KeyCapture : Control
 		base.Cursor = Cursors.Hand;
 	}
 
+	// Tab and Esc keep their meaning in the window (next control, close); Set adds them as keys.
 	protected override bool IsInputKey(Keys k)
 	{
-		return true;
+		Keys code = k & Keys.KeyCode;
+		return code != Keys.Tab && code != Keys.Escape;
+	}
+
+	public void Set(int vk)
+	{
+		string n = Keys2.NameFromVk(vk);
+		if (n != null)
+		{
+			KeyName = n;
+			Vk = vk;
+			Ext = Keys2.IsExt(vk);
+			base.Invalidate();
+			Captured?.Invoke();
+		}
 	}
 
 	protected override bool ProcessCmdKey(ref Message m, Keys keyData)
@@ -42,9 +57,14 @@ internal class KeyCapture : Control
 		// Tab/Shift-Tab and Escape must still move focus away, or a keyboard user is trapped in the field forever.
 		// Everything else is captured as the key to bind.
 		Keys kc = keyData & Keys.KeyCode;
-		if (kc == Keys.Tab || kc == Keys.Escape)
+		if (kc == Keys.Tab || kc == Keys.Escape || keyData == (Keys.Alt | Keys.F4))
 		{
 			return base.ProcessCmdKey(ref m, keyData);
+		}
+		// Still held from opening this box (Enter): not a key the user chose.
+		if (((long)m.LParam & 0x40000000) != 0)
+		{
+			return true;
 		}
 		int vk = (int)(keyData & Keys.KeyCode);
 		// WinForms hands over the generic Shift/Ctrl/Alt codes; the message says which side. Shift is told
@@ -62,15 +82,7 @@ internal class KeyCapture : Control
 		{
 			vk = (((lp >> 24) & 1) != 0) ? 165 : 164;
 		}
-		string n = Keys2.NameFromVk(vk);
-		if (n != null)
-		{
-			KeyName = n;
-			Vk = vk;
-			Ext = Keys2.IsExt(vk);
-			base.Invalidate();
-			Captured?.Invoke();
-		}
+		Set(vk);
 		return true;
 	}
 

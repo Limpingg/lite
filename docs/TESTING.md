@@ -1,5 +1,29 @@
 # Testing LiteSynapse
 
+## Build 38 (1.2.27): Snap Tap removed, nothing in software in anti-cheat games, review fixes
+
+**Removed.** Snap Tap, its settings, and the Competitive safe switch. While CS2 or another anti-cheat game is in front the
+keyboard hook is removed and no key is sent; the buttons come from the mouse's own memory. There is no override.
+
+**Refresh rate.** Nothing in LiteSynapse runs per frame; timing is in milliseconds. ADD KEY and ADD MOUSE now hold for
+20 ms, longer than one frame at 60 Hz (16.7 ms), so a game that samples once per frame sees them at 60, 240 and 540 Hz.
+
+**New.** Naga lighting page (effect, colour, brightness). The button editor shows and sets Ctrl, Shift and Alt, and can bind
+Tab and Esc. Button drawings, the button editor, the profile menu and the Performance lists work from the keyboard.
+
+**Fixed.** Highlights of a four-area review in which every finding was checked by a second reviewer:
+- a failed or partial profile write to the mouse is retried; the user's own slot is no longer forgotten after one missed answer;
+- import and RELOAD CONFIG update the mouse; macros on side buttons are imported; steps left out of an import are reported;
+- an interrupted save is finished at the next start; a failed save says so;
+- the macro recorder records mouse buttons, Tab and arrows, and a held key once;
+- unsaved macro edits are not lost when the window closes; saving a button keeps its modifiers and its profile;
+- Enter in a dialog no longer presses the button behind it; two quick clicks count as two;
+- the Defender scan no longer reports "found nothing" when it never ran;
+- TURN ON RAZER SERVICES also restores Razer's sign-in autostart and tasks.
+
+**To check on the real mouse (not possible in the build container):** all of the lighting page; a side button running a macro
+(F13-F24); Ctrl/Shift/Alt with a key on a button; the profile switch when CS2 starts and ends.
+
 ## Build 37 (1.2.26): macros on the Naga's side buttons
 
 Macros could only be started with the arrow keys, which a one-handed player with the hand on the mouse cannot reach.

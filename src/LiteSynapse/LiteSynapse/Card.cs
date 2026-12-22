@@ -13,6 +13,9 @@ internal class Card : Panel
 
 	private bool hover;
 
+	// Space or Enter went down on this card (see PressControl).
+	private bool armed;
+
 	public Card()
 	{
 		base.DoubleBuffered = true;
@@ -43,6 +46,7 @@ internal class Card : Panel
 		base.OnKeyDown(e);
 		if (base.Cursor == Cursors.Hand && base.Enabled && (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter))
 		{
+			armed = true;
 			e.Handled = true;
 		}
 	}
@@ -51,8 +55,9 @@ internal class Card : Panel
 	protected override void OnKeyUp(KeyEventArgs e)
 	{
 		base.OnKeyUp(e);
-		if (base.Cursor == Cursors.Hand && base.Enabled && (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter))
+		if (armed && base.Cursor == Cursors.Hand && base.Enabled && (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter))
 		{
+			armed = false;
 			OnClick(EventArgs.Empty);
 			e.Handled = true;
 		}
@@ -67,6 +72,7 @@ internal class Card : Panel
 	protected override void OnLostFocus(EventArgs e)
 	{
 		base.OnLostFocus(e);
+		armed = false;
 		base.Invalidate();
 	}
 

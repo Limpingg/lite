@@ -137,18 +137,6 @@ internal static class Tests
 			Check("macro \"" + name + "\" timing", !hasDelay || dt >= 190, $"{dt} ms total");
 			Check("macro \"" + name + "\" releases every key it pressed", Net(got) == 0, got);
 		}
-		engine.TestSnapTap(on: true);
-		lock (seen)
-		{
-			seen.Clear();
-		}
-		engine.TestOutput(65, down: true);
-		engine.TestOutput(68, down: true);
-		engine.TestOutput(68, down: false);
-		engine.TestOutput(65, down: false);
-		Pump(50);
-		Check("Snap Tap: A down, D down -> A released then D; D up -> A re-pressed", Seq().Replace("e", "") == "+41 -41 +44 -44 +41 -41", Seq());
-		engine.TestSnapTap(on: false);
 		MethodInfo hm = typeof(InputEngine).GetMethod("Hook", BindingFlags.Instance | BindingFlags.NonPublic);
 		Native.HookProc hookFn = (Native.HookProc)Delegate.CreateDelegate(typeof(Native.HookProc), engine, hm);
 		nint mem = Marshal.AllocHGlobal(32);
@@ -162,7 +150,7 @@ internal static class Tests
 		double a = Bench("desktop (nothing active)");
 		engine.Base = Cfg.Load<Dictionary<string, BaseKey>>(Cfg.Calib);
 		engine.SetProfile(store.Mouse.First((MouseProfile p) => p.Name == "Valorant"), store.Keyboard.First((KbProfile p) => p.Name == "gamer - S3"), store.Macros, inGame: true);
-		double b = Bench("in game (remap table + macros + Snap Tap on)");
+		double b = Bench("in game (remap table + macros on)");
 		Check("keyboard hook adds under 50 microseconds per key press", a < 50.0 && b < 50.0, $"{a:N2} / {b:N2} us");
 		Marshal.FreeHGlobal(mem);
 		List<long> sent = new List<long>();

@@ -533,7 +533,7 @@ public class RazerLeftovers
 			// Removing a rule does not block anything that was allowed by another rule; Windows simply stops
 			// making an exception for Razer.
 			sb.Append("$rules = @(Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue | " +
-				"Where-Object { $_.Program -match '\\\\Razer' } | Get-NetFirewallRule -ErrorAction SilentlyContinue)\n");
+				"Where-Object { ($_.Program -replace '^([A-Za-z]:|%SystemDrive%)\\\\Users\\\\[^\\\\]+','') -match '\\\\Razer( [^\\\\]*)?\\\\' } | Get-NetFirewallRule -ErrorAction SilentlyContinue)\n");
 			sb.Append("$rules += @(Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*Razer*' })\n");
 			sb.Append("$rules | Sort-Object -Property Name -Unique | Remove-NetFirewallRule -ErrorAction SilentlyContinue\n");
 		}
@@ -886,7 +886,7 @@ public class RazerLeftovers
 			return refusal;
 		}
 		List<string> autostart = new List<string>();
-		foreach (string v in Win.RazerAutostart())
+		foreach (string v in Win.RazerAutostart(includeDisabled: true))
 		{
 			try
 			{
@@ -916,18 +916,20 @@ public class RazerLeftovers
 			}
 		}
 		bool task = before.UpgradeTask == "disabled";
-		if (services.Count == 0 && !task && autostart.Count == 0)
+		List<string> tasks = (before.Tasks ?? new List<RazerTask>()).Where((RazerTask t) => t?.State == "disabled" && !string.IsNullOrWhiteSpace(t.Path)
+			&& !(task && t.Path.TrimStart('\\') == UpgradeTaskName)).Select((RazerTask t) => t.Path).ToList();
+		if (services.Count == 0 && !task && tasks.Count == 0 && autostart.Count == 0)
 		{
 			return "Nothing of Razer's was turned off. Nothing to turn back on." +
 				(before.SynapseInstalled ? "" : " (Razer Synapse is not installed, so there are no Razer services here.)");
 		}
 		int code = 0;
 		bool adminRan = false;
-		if (services.Count > 0 || task)
+		if (services.Count > 0 || task || tasks.Count > 0)
 		{
 			try
 			{
-				code = RunElevatedPowerShell(EnableScript(services, task), hidden: true, waitMs: 60000);
+				code = RunElevatedPowerShell(EnableScript(services, task, tasks), hidden: true, waitMs: 60000);
 				adminRan = true;
 				Cfg.Log("razer restore: enable " + (services.Count > 0 ? string.Join(", ", services) : "(no services)") +
 					(task ? "; upgrade task" : "") + " -> exit code " + code);
@@ -952,6 +954,10 @@ public class RazerLeftovers
 		if (task)
 		{
 			parts.Add("the upgrade task");
+		}
+		if (tasks.Count > 0)
+		{
+			parts.Add(tasks.Count + " scheduled task(s)");
 		}
 		string done = "Turned back on: " + string.Join(", ", parts) + ".";
 		if (adminRan && code != 0)
@@ -1041,7 +1047,7 @@ public class RazerLeftovers
 		return "Razer device";
 	}
 
-	internal static string EnableScript(IEnumerable<string> services, bool task)
+	internal static string EnableScript(IEnumerable<string> services, bool task, IEnumerable<string> tasks = null)
 	{
 		StringBuilder sb = new StringBuilder();
 		sb.Append("$failed = 0\n");
@@ -1055,6 +1061,11 @@ public class RazerLeftovers
 		if (task)
 		{
 			sb.Append("schtasks.exe /Change /TN " + Ps(UpgradeTaskName) + " /ENABLE | Out-Null\n");
+			sb.Append("if ($LASTEXITCODE -ne 0) { $failed++ }\n");
+		}
+		foreach (string t in tasks ?? Enumerable.Empty<string>())
+		{
+			sb.Append("schtasks.exe /Change /TN " + Ps(t.TrimStart('\\')) + " /ENABLE | Out-Null\n");
 			sb.Append("if ($LASTEXITCODE -ne 0) { $failed++ }\n");
 		}
 		sb.Append("exit $failed\n");
@@ -1536,8 +1547,8 @@ public class RazerLeftovers
 			return list;
 		}
 
-		// HKCU Run values that start Razer software and that Task Manager's Startup apps has not turned off.
-		public static List<string> RazerAutostart()
+		// HKCU Run values that start Razer software; without the ones Task Manager's Startup apps has turned off, unless asked.
+		public static List<string> RazerAutostart(bool includeDisabled = false)
 		{
 			List<string> on = new List<string>();
 			using RegistryKey run = Registry.CurrentUser.OpenSubKey(StartupApproved.RunKey);
@@ -1549,7 +1560,7 @@ public class RazerLeftovers
 			foreach (string name in run.GetValueNames())
 			{
 				string command = run.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
-				if (IsRazerRunEntry(name, command) && !StartupApproved.IsDisabled(approved?.GetValue(name) as byte[]))
+				if (IsRazerRunEntry(name, command) && (includeDisabled || !StartupApproved.IsDisabled(approved?.GetValue(name) as byte[])))
 				{
 					on.Add(name);
 				}

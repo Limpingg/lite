@@ -142,7 +142,7 @@ internal sealed class TrayFlyout : Form
 		{
 			if (!trayFlyout.loading)
 			{
-				svc.SetAuto(trayFlyout.auto.Checked);
+				svc.SetAutoSaved(trayFlyout.auto.Checked);
 			}
 		};
 		((Control)gear).Click += (object? _, EventArgs _) =>

@@ -9,7 +9,7 @@ Tray icon
 Starting profile
   CS2 (mouse) and "gamer - S3" (keyboard) are used when LiteSynapse starts and whenever no game is running.
   Change it: Naga or BlackWidow tab -> "..." menu -> "Set as starting profile".
-  When a game from the Linked Games list is in front, its profile is written to the mouse and its macros / Snap Tap are active.
+  When a game from the Linked Games list is in front, its profile is written to the mouse and its macros run (never in CS2 and other anti-cheat games).
   When you leave the game, the mouse goes back to the slot you were using.
 
 Files

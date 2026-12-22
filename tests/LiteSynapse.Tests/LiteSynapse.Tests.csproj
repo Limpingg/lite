@@ -7,7 +7,6 @@
     <RootNamespace>LiteSynapse.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\src\LiteSynapse\LiteSynapse\SnapTap.cs" Link="App\SnapTap.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\MacroPlan.cs" Link="App\MacroPlan.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\MacroStep.cs" Link="App\MacroStep.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\Macro.cs" Link="App\Macro.cs" />

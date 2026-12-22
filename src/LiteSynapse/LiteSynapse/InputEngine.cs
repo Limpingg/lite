@@ -10,11 +10,11 @@ using System.Threading;
 
 namespace LiteSynapse;
 
-// Keyboard side of LiteSynapse: arrow-key macros, Snap Tap and software remaps of Naga keys.
+// Keyboard side of LiteSynapse: macros (arrow keys and Naga side buttons) and software remaps of Naga keys.
 //
 // Latency rules:
-//  - The low-level keyboard hook is only installed while something needs it (a game profile with macro keys,
-//    Snap Tap or software remaps). On the desktop, or in games that need none of it, no hook exists at all,
+//  - The low-level keyboard hook is only installed while something needs it (a game profile with macros
+//    or software remaps). On the desktop, or in games that need none of it, no hook exists at all,
 //    so keystrokes reach the game with zero added work.
 //  - The raw-input sink (used to tell Naga keys from real keyboard keys) is only registered for software
 //    remaps and calibration; normally button remaps live in the mouse's own memory and cost nothing.
@@ -55,10 +55,6 @@ internal class InputEngine : IDisposable
 		"Side1", "Side2", "Side3", "Side4", "Side5", "Side6", "Side7", "Side8", "Side9", "Side10",
 		"Side11", "Side12", "Scroll", "M1", "M2", "TiltL", "TiltR"
 	};
-
-	private const int VK_A = 65;
-
-	private const int VK_D = 68;
 
 	private const uint WM_INPUT = 255u;
 
@@ -163,8 +159,6 @@ internal class InputEngine : IDisposable
 
 	private bool anyArrowMacro;
 
-	private bool snapTapActive;
-
 	private readonly HashSet<int> macroKeysDown = new HashSet<int>(8);
 
 	// Arrow keys already held when the hook was installed: their auto-repeat must not fire a macro and
@@ -187,14 +181,10 @@ internal class InputEngine : IDisposable
 
 	public Dictionary<string, BaseKey> Base = new Dictionary<string, BaseKey>();
 
-	private readonly SnapTap snap = new SnapTap(VK_A, VK_D);
-
-	private readonly Action<int, bool> sendPlain = (int vk, bool down) => Native.SendKey(vk, ext: false, down);
-
 	// A software remap to middle click is holding the middle button down, so ReleaseAll can lift it.
 	private bool middleDown;
 
-	// Keys held down by remapped output (not Snap Tap), so ReleaseAll only lifts what we pressed.
+	// Keys held down by remapped output, so ReleaseAll only lifts what we pressed.
 	private readonly HashSet<int> injected = new HashSet<int>(16);
 
 	private readonly Thread thread;
@@ -354,14 +344,12 @@ internal class InputEngine : IDisposable
 		{
 			RuntimeHelpers.PrepareMethod(typeof(InputEngine).GetMethod("Hook", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).MethodHandle);
 			RuntimeHelpers.PrepareMethod(typeof(InputEngine).GetMethod("Output", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).MethodHandle);
-			RuntimeHelpers.PrepareMethod(typeof(SnapTap).GetMethod("OnReal").MethodHandle);
-			RuntimeHelpers.PrepareMethod(typeof(SnapTap).GetMethod("OnOutput").MethodHandle);
 			RuntimeHelpers.PrepareMethod(typeof(Native).GetMethod("SendKey").MethodHandle);
 			RuntimeHelpers.PrepareMethod(typeof(Native).GetMethod("SendKeys").MethodHandle);
 			Native.SendKeys(new Native.INPUT[1], 0);
 			Native.KeyInput(65, ext: false, down: false);
 			// The P/Invoke marshalling stubs are not in the precompiled image: build them here, on this thread,
-			// rather than on the first counter-strafe of the first match. Same for the dictionary and set
+			// rather than on the first macro of the first match. Same for the dictionary and set
 			// instantiations the hook uses.
 			foreach (Type t in new[] { typeof(Native), typeof(W32) })
 			{
@@ -391,7 +379,7 @@ internal class InputEngine : IDisposable
 	private void UpdateRegistration(bool reinstall = false)
 	{
 		bool needRaw = enabled && (calibrating != null || map.Count > 0);
-		bool needHook = enabled && (map.Count > 0 || snapTapActive || anyArrowMacro);
+		bool needHook = enabled && (map.Count > 0 || anyArrowMacro);
 		if (needRaw != rawOn)
 		{
 			Native.RegisterRawInputDevices(new Native.RID[1]
@@ -456,6 +444,8 @@ internal class InputEngine : IDisposable
 			Native.UnhookWindowsHookEx(hook);
 			hook = IntPtr.Zero;
 			heldAtInstall.Clear();
+			// Nobody sees these keys go up now.
+			macroKeysDown.Clear();
 			Cfg.Log("keyboard hook off");
 		}
 		GcMode(hook != IntPtr.Zero && linkedGameActive);
@@ -475,7 +465,6 @@ internal class InputEngine : IDisposable
 			}
 		}
 		parts.Add(armed.Count > 0 ? "macros " + string.Join(", ", armed) : "no macros");
-		parts.Add(snapTapActive ? "Snap Tap on" : "Snap Tap off");
 		parts.Add(map.Count + " software remap(s)");
 		string line = "keyboard hook on: " + string.Join("; ", parts);
 		if (line != armedLogged)
@@ -537,12 +526,9 @@ internal class InputEngine : IDisposable
 		});
 	}
 
-	// snapTapAllowed: whether Snap Tap may run in this context (a linked game, a hand-picked context, or "Run Snap
-	//   Tap everywhere too"). Arrow macros run wherever the keyboard profile is given; Snap Tap is gated by this so
-	//   it does not reorder A/D while the user is typing on the desktop.
 	// linkedGame: a real linked game is in front. The low-latency GC mode is held only then, so a tray-resident
 	//   "run macros anywhere" session (hook armed on the desktop for arrow macros) does not suppress gen-2 for days.
-	public void SetProfile(MouseProfile mp, KbProfile kp, IEnumerable<Macro> allMacros, bool inGame, bool snapTapAllowed = true, bool linkedGame = true, MouseProfile macroMouse = null)
+	public void SetProfile(MouseProfile mp, KbProfile kp, IEnumerable<Macro> allMacros, bool inGame, bool linkedGame = true, MouseProfile macroMouse = null)
 	{
 		// Build everything on the caller's thread; the input thread only swaps references, so it is never
 		// busy with LINQ or allocation while a game is in front.
@@ -572,22 +558,17 @@ internal class InputEngine : IDisposable
 		Macro[] triggers = MacroEdit.MacroTriggers(kb, inGame ? (macroMouse ?? mp) : null, byName);
 		PreparedMacro[] arrows = Array.ConvertAll(triggers, (Macro t) => (t != null) ? new PreparedMacro(t) : null);
 		bool anyArrow = Array.Exists(arrows, (PreparedMacro a) => a != null);
-		bool snapOn = (kp?.SnapTap ?? false) && inGame && snapTapAllowed;
 		OnEngine(() =>
 		{
 			linkedGameActive = linkedGame;
-			// A keyboard layout switched between games is picked up here, not on a keystroke - and the two keys
-			// Snap Tap injects are looked up again right away, on this thread, so the first strafe of the match
-			// does not pay for it.
+			// A keyboard layout switched between games is picked up here, not on a keystroke.
 			Native.ResetScanCodes();
-			Native.KeyInput(VK_A, ext: false, down: false);
-			Native.KeyInput(VK_D, ext: false, down: false);
-			ReleaseAll();
+			ReleaseAll(keepMacroKeys: true);
 			map = m;
 			macros = byName;
 			Array.Copy(arrows, arrowMacros, MacroEdit.MacroSlots);
 			anyArrowMacro = anyArrow;
-			snapTapActive = snapOn;
+			macroKeysDown.RemoveWhere((int vk) => arrowMacros[MacroEdit.MacroSlot(vk)] == null);
 			UpdateRegistration(reinstall: true);
 		});
 	}
@@ -622,14 +603,6 @@ internal class InputEngine : IDisposable
 	internal void TestRunMacro(Macro m)
 	{
 		RunMacro(new PreparedMacro(m));
-	}
-
-	internal void TestSnapTap(bool on)
-	{
-		OnEngine(() =>
-		{
-			snapTapActive = on;
-		});
 	}
 
 	internal void TestOutput(int vk, bool down)
@@ -733,10 +706,6 @@ internal class InputEngine : IDisposable
 					Naga(sc, ext, up);
 					return 1;
 				}
-			}
-			if (snapTapActive && snap.Handles(vk) && snap.OnReal(vk, up, sendPlain))
-			{
-				return 1;
 			}
 		}
 		catch (Exception ex)
@@ -869,7 +838,7 @@ internal class InputEngine : IDisposable
 			return;
 		}
 		int slot = anyArrowMacro ? MacroEdit.MacroSlot(vk) : -1;
-		if (slot >= 4 && arrowMacros[slot] != null)
+		if (slot >= 0 && arrowMacros[slot] != null)
 		{
 			if (up)
 			{
@@ -907,14 +876,9 @@ internal class InputEngine : IDisposable
 		}
 	}
 
-	// Injects a key for remapped Naga buttons and for delayed keyboard keys, applying Snap Tap to A/D.
+	// Injects a key for remapped Naga buttons and for delayed keyboard keys.
 	private void Output(int vk, bool ext, bool down)
 	{
-		if (snapTapActive && snap.Handles(vk))
-		{
-			snap.OnOutput(vk, down, sendPlain);
-			return;
-		}
 		if (down)
 		{
 			injected.Add(vk);
@@ -926,11 +890,11 @@ internal class InputEngine : IDisposable
 		Native.SendKey(vk, ext || Keys2.IsExt(vk), down);
 	}
 
-	private void ReleaseAll()
+	// keepMacroKeys: a macro button still held stays known as held, so its key repeat does not run the macro again.
+	private void ReleaseAll(bool keepMacroKeys = false)
 	{
 		Interlocked.Increment(ref macroGen);
 		macroCancel.Set();
-		snap.Reset(sendPlain);
 		if (middleDown)
 		{
 			// A button remapped to middle click was held when the profile changed: the mouse's own release goes to
@@ -944,7 +908,10 @@ internal class InputEngine : IDisposable
 		}
 		injected.Clear();
 		pending.Clear();
-		macroKeysDown.Clear();
+		if (!keepMacroKeys)
+		{
+			macroKeysDown.Clear();
+		}
 	}
 
 	private void RunMacro(PreparedMacro m)

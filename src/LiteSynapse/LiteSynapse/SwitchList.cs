@@ -135,9 +135,8 @@ internal sealed class SwitchList : Control
 	{
 		DoubleBuffered = true;
 		BackColor = Theme.Bg;
-		// Focusable so the mouse wheel reaches it, but out of the tab order: it is a list, not a field.
 		SetStyle(ControlStyles.Selectable, value: true);
-		TabStop = false;
+		TabStop = true;
 		bar.Dock = DockStyle.Right;
 		bar.Width = 14;
 		bar.SmallChange = 24;
@@ -702,6 +701,80 @@ internal sealed class SwitchList : Control
 
 	// A click on a row's switch (or its badge) flips it; a click anywhere else on the row selects it, for
 	// SCAN WITH DEFENDER, without changing anything.
+	private void Flip(int at)
+	{
+		Row r = items[at];
+		r.Want = PerfModel.NextWant(r.Current, r.Want, r.HelpsWhenOn);
+		if (!r.Pending)
+		{
+			r.Want = null;
+		}
+		Reflow(at);
+	}
+
+	protected override bool IsInputKey(Keys keyData)
+	{
+		return keyData is Keys.Up or Keys.Down or Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End or Keys.Space or Keys.Enter
+			|| base.IsInputKey(keyData);
+	}
+
+	private bool flipKeyDown;
+
+	// Arrows pick a row, Space or Enter flips its switch.
+	protected override void OnKeyDown(KeyEventArgs e)
+	{
+		base.OnKeyDown(e);
+		int step;
+		switch (e.KeyCode)
+		{
+		case Keys.Up: step = -1; break;
+		case Keys.Down: step = 1; break;
+		case Keys.PageUp: step = -8; break;
+		case Keys.PageDown: step = 8; break;
+		case Keys.Home: step = -items.Count; break;
+		case Keys.End: step = items.Count; break;
+		case Keys.Space:
+		case Keys.Enter:
+			e.Handled = true;
+			if (!flipKeyDown && SelectedRow is { Header: false, Can: true })
+			{
+				flipKeyDown = true;
+				Flip(selected);
+				Raise();
+			}
+			return;
+		default:
+			return;
+		}
+		e.Handled = true;
+		List<int> rows = Enumerable.Range(0, items.Count).Where((int i) => !items[i].Header).ToList();
+		if (rows.Count == 0)
+		{
+			return;
+		}
+		int at = rows.IndexOf(selected);
+		selected = rows[Math.Clamp(at < 0 ? 0 : at + step, 0, rows.Count - 1)];
+		// The first row brings its group title with it.
+		int from = (selected > 0 && items[selected - 1].Header) ? items[selected - 1].Y : items[selected].Y;
+		int to = items[selected].Y + items[selected].H;
+		int value = (from < bar.Value) ? from : (to > bar.Value + Height) ? to - Height : bar.Value;
+		bar.Value = Math.Clamp(value, 0, Math.Max(0, total - Math.Max(1, Height)));
+		Invalidate();
+		Raise();
+	}
+
+	protected override void OnKeyUp(KeyEventArgs e)
+	{
+		base.OnKeyUp(e);
+		flipKeyDown = false;
+	}
+
+	protected override void OnLostFocus(EventArgs e)
+	{
+		base.OnLostFocus(e);
+		flipKeyDown = false;
+	}
+
 	protected override void OnMouseDown(MouseEventArgs e)
 	{
 		base.OnMouseDown(e);
@@ -722,12 +795,7 @@ internal sealed class SwitchList : Control
 		selected = at;
 		if (r.Can && OnSwitch(e.X))
 		{
-			r.Want = PerfModel.NextWant(r.Current, r.Want, r.HelpsWhenOn);
-			if (!r.Pending)
-			{
-				r.Want = null;
-			}
-			Reflow(at);
+			Flip(at);
 		}
 		else
 		{

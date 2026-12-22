@@ -678,6 +678,9 @@ internal sealed class RazerDevice : IDisposable
 		}
 	}
 
+	// The last failed SetActiveSlot was the mouse saying no (the slot is not there), not a busy mouse or a lost answer.
+	public bool SlotRefused { get; private set; }
+
 	public bool SetActiveSlot(int slot)
 	{
 		lock (gate)
@@ -691,6 +694,7 @@ internal sealed class RazerDevice : IDisposable
 			// never stores one, so the rate stays as it was and its cache is still good.
 			dpi = null;
 			this.slot = null;
+			SlotRefused = false;
 			// Up to three tries: the mouse can answer "busy" for a moment right after it comes back (a reconnect, or
 			// a driver reset), and a single miss used to surface as "could not activate the slot" and leave a
 			// left-handed profile's click swap un-applied. A short wait between tries, off the input hot path.
@@ -725,6 +729,7 @@ internal sealed class RazerDevice : IDisposable
 					System.Threading.Thread.Sleep(25);
 				}
 			}
+			SlotRefused = s == StatusFailed || s == StatusNotSupported;
 			Cfg.Log($"{Name}: could not activate slot {slot} after 3 tries (last status {s})");
 			return false;
 		}

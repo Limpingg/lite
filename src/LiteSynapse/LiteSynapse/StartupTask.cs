@@ -9,7 +9,7 @@ namespace LiteSynapse;
 // "Start LiteSynapse with Windows", as a Task Scheduler task that runs at sign-in with administrator rights.
 //
 // LiteSynapse always runs as administrator (app.manifest): a game that runs as administrator only takes keys
-// from a program with at least its rights, so without it Windows dropped every key a macro or Snap Tap sent
+// from a program with at least its rights, so without it Windows dropped every key a macro sent
 // ("Windows took 0 of 8 key events"). A program that asks for administrator rights cannot start from the Run
 // key - Windows skips it at sign-in - so it starts from this task, which needs no UAC prompt.
 //
@@ -85,8 +85,7 @@ internal static class StartupTask
 				|| xml.IndexOf("conhost", StringComparison.OrdinalIgnoreCase) < 0);
 			return !stale;
 		}
-		catch (Exception ex) when (ex is COMException || ex is TargetInvocationException || ex is MissingMethodException
-			|| ex is UnauthorizedAccessException || ex is InvalidCastException || ex is ArgumentException)
+		catch (Exception ex)
 		{
 			Cfg.Log("start with Windows: Task Scheduler could not be read: " + (ex.InnerException ?? ex).Message);
 			return null;
@@ -216,7 +215,7 @@ internal static class StartupTask
 			"<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n" +
 			"  <RegistrationInfo>\n" +
 			"    <Author>LiteSynapse</Author>\n" +
-			"    <Description>Starts LiteSynapse at sign-in with administrator rights, so its macros and Snap Tap reach games that run as administrator. It checks LiteSynapse.exe's SHA-256 first and starts nothing if the file was changed.</Description>\n" +
+			"    <Description>Starts LiteSynapse at sign-in with administrator rights, so its macros reach games that run as administrator. It checks LiteSynapse.exe's SHA-256 first and starts nothing if the file was changed.</Description>\n" +
 			"  </RegistrationInfo>\n" +
 			"  <Triggers>\n" +
 			"    <LogonTrigger>\n" +

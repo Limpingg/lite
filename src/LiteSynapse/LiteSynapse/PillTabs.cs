@@ -27,6 +27,7 @@ internal class PillTabs : Control
 		base.BackColor = Theme.Bg;
 		base.TabStop = true;
 		SetStyle(ControlStyles.Selectable, value: true);
+		SetStyle(ControlStyles.StandardDoubleClick, value: false);
 	}
 
 	protected override bool IsInputKey(Keys keyData)

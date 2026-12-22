@@ -455,6 +455,13 @@ public class RazerEnableTests
 	}
 
 	[Fact]
+	public void TurnOnPutsTheOtherRazerTasksBackToo()
+	{
+		string script = RazerLeftovers.EnableScript(null, task: false, new[] { "\\Razer\\Updater" });
+		Assert.Contains("schtasks.exe /Change /TN 'Razer\\Updater' /ENABLE", script);
+	}
+
+	[Fact]
 	public void TurnOnWithNothingToDoSaysSo()
 	{
 		Assert.Equal("$failed = 0\nexit $failed\n", RazerLeftovers.EnableScript(null, task: false));
