@@ -106,11 +106,10 @@ internal sealed class SwitchList : Control
 		internal int PendH;
 	}
 
-	private const int Pad = 14;
+	private static int Pad => Theme.Px(14);
 
-	// The badge column on the left: at least this wide, and wider when the badge text needs it (a larger
-	// display scale makes the text wider but not this number).
-	private const int MinBadgeW = 168;
+	// The badge column on the left: at least this wide, and wider when the badge text needs it.
+	private static int MinBadgeW => Theme.Px(168);
 
 	private int badgeW = MinBadgeW;
 
@@ -118,11 +117,11 @@ internal sealed class SwitchList : Control
 	private int measuredWidth = -1;
 
 	// The switch and its ON/OFF label on the right.
-	private const int SwitchW = 40;
+	private static int SwitchW => Theme.Px(40);
 
-	private const int SwitchH = 22;
+	private static int SwitchH => Theme.Px(22);
 
-	private const int RightW = 96;
+	private static int RightW => Theme.Px(96);
 
 	private static readonly Color HurtColor = Color.FromArgb(240, 150, 60);
 
@@ -152,9 +151,9 @@ internal sealed class SwitchList : Control
 		SetStyle(ControlStyles.Selectable, value: true);
 		TabStop = true;
 		bar.Dock = DockStyle.Right;
-		bar.Width = 14;
-		bar.SmallChange = 24;
-		bar.LargeChange = 120;
+		bar.Width = Theme.Px(14);
+		bar.SmallChange = Theme.Px(24);
+		bar.LargeChange = Theme.Px(120);
 		bar.ValueChanged += (object _1, EventArgs _2) =>
 		{
 			// The rows moved under a pointer that did not: the highlight has to follow what is under it now.
@@ -291,14 +290,14 @@ internal sealed class SwitchList : Control
 	// (the bar appearing after the rows were measured) cut the last line off wrapped descriptions.
 	private int ListWidth => Math.Max(0, Width - bar.Width);
 
-	private int TextWidth => Math.Max(120, ListWidth - Pad * 2 - badgeW - 12);
+	private int TextWidth => Math.Max(Theme.Px(120), ListWidth - Pad * 2 - badgeW - Theme.Px(12));
 
 	// Row heights depend on how the text wraps, so they are measured here and kept: painting and scrolling
 	// never measure anything.
 	private void Relayout()
 	{
 		Font pillFont = Theme.P(8f, FontStyle.Bold);
-		badgeW = Math.Max(MinBadgeW, (int)Tx.Measure("PARTLY ON  ·  SAFE DEFAULT", pillFont).Width + 20);
+		badgeW = Math.Max(MinBadgeW, (int)Tx.Measure("PARTLY ON  ·  SAFE DEFAULT", pillFont).Width + Theme.Px(20));
 		int width = TextWidth;
 		measuredWidth = width;
 		Font title = Theme.P(10.5f);
@@ -340,8 +339,8 @@ internal sealed class SwitchList : Control
 			r.Y = y;
 			if (r.Header)
 			{
-				r.DescH = (r.Desc.Length > 0) ? Lines(r.Desc, small, width + badgeW + 12) : 0;
-				r.H = 40 + r.DescH;
+				r.DescH = (r.Desc.Length > 0) ? Lines(r.Desc, small, width + badgeW + Theme.Px(12)) : 0;
+				r.H = Theme.Px(40) + r.DescH;
 			}
 			else
 			{
@@ -364,7 +363,7 @@ internal sealed class SwitchList : Control
 		// LargeChange getter instead returned a value clamped by the old Maximum.
 		bar.Maximum = Math.Max(0, total - 1);
 		bar.LargeChange = Math.Max(1, view);
-		bar.SmallChange = 24;
+		bar.SmallChange = Theme.Px(24);
 		if (bar.Value > maxScroll)
 		{
 			bar.Value = maxScroll;
@@ -408,19 +407,19 @@ internal sealed class SwitchList : Control
 		r.TitleH = titleLine;
 		r.TitleW = Tx.Measure(r.Title, Theme.P(10.5f)).Width;
 		r.DescH = (r.Desc.Length > 0) ? Lines(r.Desc, small, width) : 0;
-		r.CostH = (r.Cost.Length > 0) ? Lines(r.Cost, small, width) + 2 : 0;
-		r.NoteH = (r.Note.Length > 0) ? Lines(r.Note, small, width) + 2 : 0;
+		r.CostH = (r.Cost.Length > 0) ? Lines(r.Cost, small, width) + Theme.Px(2) : 0;
+		r.NoteH = (r.Note.Length > 0) ? Lines(r.Note, small, width) + Theme.Px(2) : 0;
 		// Measured in the bold it is painted in.
-		r.PendH = r.Pending ? Lines(PendingText(r), Theme.P(9f, FontStyle.Bold), width) + 4 : 0;
+		r.PendH = r.Pending ? Lines(PendingText(r), Theme.P(9f, FontStyle.Bold), width) + Theme.Px(4) : 0;
 		Font pill = Theme.P(8f, FontStyle.Bold);
 		r.BadgeTextW = (r.State.Length > 0) ? Tx.Measure(BadgeText(r), pill).Width : 0f;
 		r.TagW = (r.Badge.Length > 0) ? Tx.Measure(r.Badge, pill).Width : 0f;
-		r.H = Math.Max(SwitchH + 20, 12 + r.TitleH + r.DescH + r.CostH + r.NoteH + r.PendH + 12);
+		r.H = Math.Max(SwitchH + Theme.Px(20), Theme.Px(12) + r.TitleH + r.DescH + r.CostH + r.NoteH + r.PendH + Theme.Px(12));
 	}
 
 	private static int Lines(string text, Font f, int width)
 	{
-		return TextRenderer.MeasureText(text, f, new Size(Math.Max(40, width), int.MaxValue),
+		return TextRenderer.MeasureText(text, f, new Size(Math.Max(Theme.Px(40), width), int.MaxValue),
 			TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height;
 	}
 
@@ -494,26 +493,26 @@ internal sealed class SwitchList : Control
 	{
 		Font head = Theme.P(9f, FontStyle.Bold);
 		Font small = Theme.P(9f);
-		int side = (r.Summary.Length > 0) ? 300 : 0;
-		Tx.Left(g, r.Title.ToUpperInvariant(), head, Theme.Green, new RectangleF(Pad, y + 14f, width - Pad * 2 - side, 18f));
+		int side = (r.Summary.Length > 0) ? Theme.Px(300) : 0;
+		Tx.Left(g, r.Title.ToUpperInvariant(), head, Theme.Green, new RectangleF(Pad, y + Theme.Px(14f), width - Pad * 2 - side, Theme.Px(18f)));
 		if (side > 0)
 		{
-			Tx.Right(g, r.Summary, small, Theme.Dim, new RectangleF(width - Pad - side, y + 14f, side, 18f));
+			Tx.Right(g, r.Summary, small, Theme.Dim, new RectangleF(width - Pad - side, y + Theme.Px(14f), side, Theme.Px(18f)));
 		}
 		if (r.Desc.Length > 0)
 		{
-			Tx.Wrap(g, r.Desc, small, Theme.Dim, new RectangleF(Pad, y + 34f, width - Pad * 2, r.DescH));
+			Tx.Wrap(g, r.Desc, small, Theme.Dim, new RectangleF(Pad, y + Theme.Px(34f), width - Pad * 2, r.DescH));
 		}
 		using Pen p = new Pen(Color.FromArgb(52, 52, 56));
-		g.DrawLine(p, Pad, y + r.H - 4, width - Pad, y + r.H - 4);
+		g.DrawLine(p, Pad, y + r.H - Theme.Px(4), width - Pad, y + r.H - Theme.Px(4));
 	}
 
 	private void PaintItem(Graphics g, Row r, int y, int width, bool isHover, bool isSelected)
 	{
-		RectangleF box = new RectangleF(4f, y + 2f, width - 8, r.H - 4);
+		RectangleF box = new RectangleF(Theme.Px(4f), y + Theme.Px(2f), width - Theme.Px(8f), r.H - Theme.Px(4f));
 		if (isHover || r.Pending)
 		{
-			using GraphicsPath hp = Theme.Round(box, 8f);
+			using GraphicsPath hp = Theme.Round(box, Theme.Px(8f));
 			if (isHover)
 			{
 				using SolidBrush hb = new SolidBrush(Color.FromArgb(38, 38, 42));
@@ -522,19 +521,19 @@ internal sealed class SwitchList : Control
 			if (r.Pending)
 			{
 				// Outlined in the colour of where it is going, so a change that costs something stands out.
-				using Pen pp = new Pen(VerdictColor(r.VerdictOf(r.Want.Value)), 1.2f);
+				using Pen pp = new Pen(VerdictColor(r.VerdictOf(r.Want.Value)), Theme.Px(1.2f));
 				g.DrawPath(pp, hp);
 			}
 		}
 		if (isSelected)
 		{
-			using GraphicsPath sel = Theme.Round(new RectangleF(5f, y + 10f, 3f, r.H - 20), 1.5f);
+			using GraphicsPath sel = Theme.Round(new RectangleF(Theme.Px(5f), y + Theme.Px(10f), Theme.Px(3f), r.H - Theme.Px(20f)), Theme.Px(1.5f));
 			using SolidBrush sb = new SolidBrush(Focused ? Theme.Green : Theme.Dim);
 			g.FillPath(sb, sel);
 			if (Focused)
 			{
 				// Inside the pending outline, which has to stay visible.
-				Theme.FocusRing(g, RectangleF.Inflate(box, -3f, -3f), 6f);
+				Theme.FocusRing(g, RectangleF.Inflate(box, -Theme.Px(3f), -Theme.Px(3f)), Theme.Px(6f));
 			}
 		}
 		Font title = Theme.P(10.5f);
@@ -543,21 +542,21 @@ internal sealed class SwitchList : Control
 		// The badge: ON/OFF and helping/hurting, in one place, in one colour.
 		if (r.State.Length > 0)
 		{
-			PaintBadge(g, BadgeText(r), r.BadgeTextW, VerdictColor(r.Verdict), pill, Pad, y + 12f, badgeW);
+			PaintBadge(g, BadgeText(r), r.BadgeTextW, VerdictColor(r.Verdict), pill, Pad, y + Theme.Px(12f), badgeW);
 		}
-		int tx = Pad + badgeW + 12;
+		int tx = Pad + badgeW + Theme.Px(12);
 		int textRight = width - Pad - (r.Can ? RightW : 0);
-		Tx.Left(g, r.Title, title, Theme.Text, new RectangleF(tx, y + 10f, Math.Max(40f, textRight - tx), r.TitleH + 2));
+		Tx.Left(g, r.Title, title, Theme.Text, new RectangleF(tx, y + Theme.Px(10f), Math.Max(Theme.Px(40f), textRight - tx), r.TitleH + Theme.Px(2f)));
 		if (r.Badge.Length > 0)
 		{
-			float bx = tx + Math.Min(r.TitleW + 10f, Math.Max(40f, textRight - tx - 140f));
-			PaintTag(g, r.Badge, r.TagW, RiskColor(r.Risk), pill, bx, y + 12f);
+			float bx = tx + Math.Min(r.TitleW + Theme.Px(10f), Math.Max(Theme.Px(40f), textRight - tx - Theme.Px(140f)));
+			PaintTag(g, r.Badge, r.TagW, RiskColor(r.Risk), pill, bx, y + Theme.Px(12f));
 		}
 		if (r.Can)
 		{
-			PaintSwitch(g, r, width - Pad - SwitchW, y + 10);
+			PaintSwitch(g, r, width - Pad - SwitchW, y + Theme.Px(10));
 		}
-		int ty = y + 10 + r.TitleH;
+		int ty = y + Theme.Px(10) + r.TitleH;
 		int descWidth = width - Pad - tx;
 		if (r.DescH > 0)
 		{
@@ -566,17 +565,17 @@ internal sealed class SwitchList : Control
 		}
 		if (r.CostH > 0)
 		{
-			Tx.Wrap(g, r.Cost, small, CostColor(r.Risk), new RectangleF(tx, ty + 2, descWidth, r.CostH));
+			Tx.Wrap(g, r.Cost, small, CostColor(r.Risk), new RectangleF(tx, ty + Theme.Px(2), descWidth, r.CostH));
 			ty += r.CostH;
 		}
 		if (r.NoteH > 0)
 		{
-			Tx.Wrap(g, r.Note, small, SafeColor, new RectangleF(tx, ty + 2, descWidth, r.NoteH));
+			Tx.Wrap(g, r.Note, small, SafeColor, new RectangleF(tx, ty + Theme.Px(2), descWidth, r.NoteH));
 			ty += r.NoteH;
 		}
 		if (r.PendH > 0)
 		{
-			Tx.Wrap(g, PendingText(r), Theme.P(9f, FontStyle.Bold), VerdictColor(r.VerdictOf(r.Want.Value)), new RectangleF(tx, ty + 4, descWidth, r.PendH));
+			Tx.Wrap(g, PendingText(r), Theme.P(9f, FontStyle.Bold), VerdictColor(r.VerdictOf(r.Want.Value)), new RectangleF(tx, ty + Theme.Px(4), descWidth, r.PendH));
 		}
 	}
 
@@ -588,8 +587,8 @@ internal sealed class SwitchList : Control
 		Font label = Theme.P(8.5f, FontStyle.Bold);
 		string text = side.HasValue ? (side.Value ? "ON" : "OFF") : "?";
 		Color tint = side.HasValue ? VerdictColor(r.VerdictOf(side.Value)) : UnknownColor;
-		Tx.Right(g, text, label, tint, new RectangleF(x - 52, y, 46f, SwitchH));
-		using GraphicsPath track = Theme.Round(new RectangleF(x + 1, y + 2, SwitchW - 3, SwitchH - 5), (SwitchH - 5) / 2f);
+		Tx.Right(g, text, label, tint, new RectangleF(x - Theme.Px(52f), y, Theme.Px(46f), SwitchH));
+		using GraphicsPath track = Theme.Round(new RectangleF(x + Theme.Px(1f), y + Theme.Px(2f), SwitchW - Theme.Px(3f), SwitchH - Theme.Px(5f)), (SwitchH - Theme.Px(5f)) / 2f);
 		bool on = side == true;
 		using (SolidBrush fill = new SolidBrush(on ? tint : Theme.Raised))
 		{
@@ -597,37 +596,37 @@ internal sealed class SwitchList : Control
 		}
 		if (!on)
 		{
-			using Pen edge = new Pen(side.HasValue ? tint : Color.FromArgb(110, 110, 116), 1f);
+			using Pen edge = new Pen(side.HasValue ? tint : Color.FromArgb(110, 110, 116), Theme.Px(1f));
 			g.DrawPath(edge, track);
 		}
-		float d = SwitchH - 11;
-		float kx = !side.HasValue ? (x + (SwitchW - d) / 2f) : (on ? (x + SwitchW - d - 6f) : (x + 5f));
+		float d = SwitchH - Theme.Px(11f);
+		float kx = !side.HasValue ? (x + (SwitchW - d) / 2f) : (on ? (x + SwitchW - d - Theme.Px(6f)) : (x + Theme.Px(5f)));
 		using SolidBrush knob = new SolidBrush(on ? Color.Black : Color.FromArgb(200, 200, 205));
-		g.FillEllipse(knob, kx, y + 5f, d, d);
+		g.FillEllipse(knob, kx, y + Theme.Px(5f), d, d);
 	}
 
 	private static void PaintBadge(Graphics g, string text, float textW, Color colour, Font f, float x, float y, float maxWidth)
 	{
-		float w = Math.Min(maxWidth, textW + 18f);
-		using (GraphicsPath path = Theme.Round(new RectangleF(x, y, w, 18f), 9f))
+		float w = Math.Min(maxWidth, textW + Theme.Px(18f));
+		using (GraphicsPath path = Theme.Round(new RectangleF(x, y, w, Theme.Px(18f)), Theme.Px(9f)))
 		{
 			using SolidBrush b = new SolidBrush(Color.FromArgb(46, colour.R, colour.G, colour.B));
 			g.FillPath(b, path);
 			using Pen p = new Pen(colour, 1f);
 			g.DrawPath(p, path);
 		}
-		Tx.Center(g, text, f, colour, new RectangleF(x, y, w, 18f));
+		Tx.Center(g, text, f, colour, new RectangleF(x, y, w, Theme.Px(18f)));
 	}
 
 	private static void PaintTag(Graphics g, string text, float textW, Color colour, Font f, float x, float y)
 	{
-		float w = textW + 12f;
-		using (GraphicsPath path = Theme.Round(new RectangleF(x, y + 1, w, 16f), 8f))
+		float w = textW + Theme.Px(12f);
+		using (GraphicsPath path = Theme.Round(new RectangleF(x, y + Theme.Px(1f), w, Theme.Px(16f)), Theme.Px(8f)))
 		{
 			using Pen p = new Pen(Color.FromArgb(150, colour.R, colour.G, colour.B), 1f);
 			g.DrawPath(p, path);
 		}
-		Tx.Center(g, text, f, colour, new RectangleF(x, y + 1, w, 16f));
+		Tx.Center(g, text, f, colour, new RectangleF(x, y + Theme.Px(1f), w, Theme.Px(16f)));
 	}
 
 	private static Color RiskColor(string risk)
@@ -693,7 +692,7 @@ internal sealed class SwitchList : Control
 	// so picking a start-up program to scan does not also queue turning it off.
 	private bool OnSwitch(int x)
 	{
-		return x >= ListWidth - Pad - RightW - 8 || (x >= Pad && x < Pad + badgeW);
+		return x >= ListWidth - Pad - RightW - Theme.Px(8) || (x >= Pad && x < Pad + badgeW);
 	}
 
 	protected override void OnMouseEnter(EventArgs e)
@@ -858,7 +857,7 @@ internal sealed class SwitchList : Control
 		}
 		// Scaled rather than divided: a touchpad or a free-spinning wheel sends deltas under 120, which
 		// integer division turned into no scroll at all.
-		int step = -e.Delta * 60 / 120;
+		int step = -e.Delta * Theme.Px(60) / 120;
 		// The same reachable maximum the scrollbar itself enforces, worked out from the content rather than
 		// from the clamped LargeChange getter.
 		int maxScroll = Math.Max(0, total - Math.Max(1, Height));

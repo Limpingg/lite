@@ -29,8 +29,8 @@ internal static class Theme
 	// Quiet fill for a control under the pointer.
 	public static readonly Color Hover = Color.FromArgb(50, 50, 55);
 
-	// Corner radius of a card.
-	public const float Radius = 10f;
+	// Corner radius of a card, in real pixels.
+	public static float Radius => Px(10f);
 
 	public static readonly Color Text = Color.FromArgb(240, 240, 240);
 
@@ -134,7 +134,7 @@ internal static class Theme
 	// pen exists only during the call, i.e. only on a focused repaint.
 	public static void FocusRing(Graphics g, GraphicsPath path)
 	{
-		using Pen rp = new Pen(Green, 1.4f);
+		using Pen rp = new Pen(Green, Px(1.4f));
 		g.DrawPath(rp, path);
 	}
 
@@ -154,7 +154,7 @@ internal static class Theme
 		//IL_0062: Expected Obj, but got Unknown
 		if (dots == null)
 		{
-			Bitmap bmp = new Bitmap(24, 24);
+			Bitmap bmp = new Bitmap(Px(24), Px(24));
 			Graphics gg = Graphics.FromImage((Image)(object)bmp);
 			try
 			{
@@ -162,7 +162,7 @@ internal static class Theme
 				SolidBrush b = new SolidBrush(Color.FromArgb(58, 58, 58));
 				try
 				{
-					gg.FillRectangle((Brush)(object)b, 11, 11, 2, 2);
+					gg.FillRectangle((Brush)(object)b, Px(11), Px(11), Px(2), Px(2));
 				}
 				finally
 				{
@@ -191,12 +191,12 @@ internal static class Theme
 		g.DefaultCellStyle.SelectionBackColor = GreenDark;
 		g.DefaultCellStyle.SelectionForeColor = Color.White;
 		g.DefaultCellStyle.Font = F(10f, (FontStyle)0);
-		g.RowTemplate.Height = 32;
+		g.RowTemplate.Height = Px(32);
 		g.ColumnHeadersDefaultCellStyle.BackColor = Top;
 		g.ColumnHeadersDefaultCellStyle.ForeColor = Dim;
 		g.ColumnHeadersDefaultCellStyle.Font = F(9f, (FontStyle)1);
 		g.ColumnHeadersDefaultCellStyle.SelectionBackColor = Top;
-		g.ColumnHeadersHeight = 34;
+		g.ColumnHeadersHeight = Px(34);
 		g.ColumnHeadersBorderStyle = (DataGridViewHeaderBorderStyle)4;
 	}
 }

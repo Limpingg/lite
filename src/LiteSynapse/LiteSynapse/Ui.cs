@@ -79,10 +79,10 @@ internal static class Ui
 		}
 	}
 
-	// As wide as its caption needs: text grows with Windows' display scaling, fixed pixel sizes do not.
-	public static T Fit<T>(T button, int padding = 40) where T : Control
+	// As wide as its caption needs. padding is in real pixels.
+	public static T Fit<T>(T button, int? padding = null) where T : Control
 	{
-		button.Width = (int)Math.Ceiling(Tx.Measure(button.Text, button.Font).Width) + padding;
+		button.Width = (int)Math.Ceiling(Tx.Measure(button.Text, button.Font).Width) + (padding ?? Theme.Px(40));
 		return button;
 	}
 
@@ -114,7 +114,7 @@ internal static class Ui
 		using Form dlg = new Form
 		{
 			Text = title,
-			ClientSize = new Size(370, 150),
+			ClientSize = Theme.Px(new Size(370, 150)),
 			StartPosition = FormStartPosition.CenterParent,
 			BackColor = Theme.Bg,
 			ForeColor = Theme.Text,
@@ -125,18 +125,18 @@ internal static class Ui
 			KeyPreview = true
 		};
 		Dialog(dlg);
-		Label caption = new Label { Text = label, AutoSize = true, Location = new Point(20, 18), ForeColor = Theme.Text, Font = Theme.F(10f) };
+		Label caption = new Label { Text = label, AutoSize = true, Location = new Point(Theme.Px(20), Theme.Px(18)), ForeColor = Theme.Text, Font = Theme.F(10f) };
 		TextBox box = new TextBox
 		{
 			Text = initial,
-			Location = new Point(20, 46),
-			Width = 330,
+			Location = new Point(Theme.Px(20), Theme.Px(46)),
+			Width = Theme.Px(330),
 			BackColor = Color.FromArgb(18, 18, 18),
 			ForeColor = Theme.Text,
 			BorderStyle = BorderStyle.FixedSingle,
 			Font = Theme.F(11f)
 		};
-		PillButton ok = Fit(new PillButton { Text = "OK", Primary = true }, 60);
+		PillButton ok = Fit(new PillButton { Text = "OK", Primary = true }, Theme.Px(60));
 		PillButton cancel = Fit(new PillButton { Text = "CANCEL" });
 		ok.Click += (object _, EventArgs _) => dlg.DialogResult = DialogResult.OK;
 		cancel.Click += (object _, EventArgs _) => dlg.DialogResult = DialogResult.Cancel;
@@ -154,7 +154,7 @@ internal static class Ui
 			}
 		};
 		dlg.Controls.AddRange(new Control[4] { caption, box, ok, cancel });
-		Line(350 - ok.Width - cancel.Width - 8, 98, 8, ok, cancel);
+		Line(Theme.Px(350) - ok.Width - cancel.Width - Theme.Px(8), Theme.Px(98), Theme.Px(8), ok, cancel);
 		dlg.Shown += (object _, EventArgs _) =>
 		{
 			box.Focus();

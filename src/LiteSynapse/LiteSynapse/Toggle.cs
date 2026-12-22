@@ -30,7 +30,7 @@ internal class Toggle : PressControl
 
 	public Toggle()
 	{
-		base.Size = new Size(40, 22);
+		base.Size = Theme.Px(new Size(40, 22));
 		base.BackColor = Theme.Bg;
 	}
 
@@ -40,7 +40,7 @@ internal class Toggle : PressControl
 		Theme.Quality(g);
 		g.Clear(Behind);
 		// Windows 11 style: off is an outlined track with a grey knob, on is the accent with a dark knob.
-		using GraphicsPath path = Theme.Round(new RectangleF(1f, 2f, base.Width - 3, base.Height - 5), (float)(base.Height - 5) / 2f);
+		using GraphicsPath path = Theme.Round(new RectangleF(Theme.Px(1f), Theme.Px(2f), base.Width - Theme.Px(3f), base.Height - Theme.Px(5f)), (base.Height - Theme.Px(5f)) / 2f);
 		// A switch that cannot be used must not look like one that can: muted, whatever its position.
 		Color onColor = base.Enabled ? Theme.Green : Theme.GreenDark;
 		using (SolidBrush fill = new SolidBrush(on ? onColor : Theme.Raised))
@@ -49,18 +49,18 @@ internal class Toggle : PressControl
 		}
 		if (!on)
 		{
-			using Pen edge = new Pen(Color.FromArgb(110, 110, 116), 1f);
+			using Pen edge = new Pen(Color.FromArgb(110, 110, 116), Theme.Px(1f));
 			g.DrawPath(edge, path);
 		}
-		float d = base.Height - 11;
-		float x = on ? ((float)base.Width - d - 6f) : 5f;
+		float d = base.Height - Theme.Px(11f);
+		float x = on ? (base.Width - d - Theme.Px(6f)) : Theme.Px(5f);
 		using SolidBrush knob = new SolidBrush(on ? Color.Black : (base.Enabled ? Color.FromArgb(200, 200, 205) : Color.FromArgb(110, 110, 116)));
-		g.FillEllipse(knob, x, 5f, d, d);
+		g.FillEllipse(knob, x, Theme.Px(5f), d, d);
 		// Keyboard focus ring: a faint accent outline around the whole switch, only when it has focus.
 		if (base.Focused && base.Enabled)
 		{
-			using GraphicsPath ring = Theme.Round(new RectangleF(0.5f, 1f, base.Width - 2, base.Height - 3), (float)(base.Height - 3) / 2f);
-			using Pen rp = new Pen(Theme.Green, 1.4f);
+			using GraphicsPath ring = Theme.Round(new RectangleF(Theme.Px(0.5f), Theme.Px(1f), base.Width - Theme.Px(2f), base.Height - Theme.Px(3f)), (base.Height - Theme.Px(3f)) / 2f);
+			using Pen rp = new Pen(Theme.Green, Theme.Px(1.4f));
 			g.DrawPath(rp, ring);
 		}
 	}

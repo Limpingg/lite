@@ -38,7 +38,7 @@ internal class IconBtn : PressControl
 
 	public IconBtn()
 	{
-		base.Size = new Size(34, 34);
+		base.Size = Theme.Px(new Size(34, 34));
 		base.BackColor = Color.FromArgb(24, 24, 24);
 	}
 
@@ -52,7 +52,7 @@ internal class IconBtn : PressControl
 			SolidBrush b = new SolidBrush(Color.FromArgb(48, 48, 48));
 			try
 			{
-				g.FillEllipse((Brush)(object)b, 1, 1, base.Width - 3, base.Height - 3);
+				g.FillEllipse((Brush)(object)b, Theme.Px(1f), Theme.Px(1f), base.Width - Theme.Px(3f), base.Height - Theme.Px(3f));
 			}
 			finally
 			{
@@ -63,12 +63,12 @@ internal class IconBtn : PressControl
 		// rounded rect, to match the round button; IconBtn does not import Drawing2D, so draw it directly.
 		if (base.Focused && base.Enabled)
 		{
-			using Pen rp = new Pen(Theme.Green, 1.4f);
-			g.DrawEllipse(rp, 1, 1, base.Width - 3, base.Height - 3);
+			using Pen rp = new Pen(Theme.Green, Theme.Px(1.4f));
+			g.DrawEllipse(rp, Theme.Px(1f), Theme.Px(1f), base.Width - Theme.Px(3f), base.Height - Theme.Px(3f));
 		}
 		if (Sd)
 		{
-			Icons.SdCard(g, (float)base.Width / 2f - 8f, (float)base.Height / 2f - 9f, 1f, hover ? Color.White : Color.FromArgb(215, 215, 215), SdDot);
+			Icons.SdCard(g, (float)base.Width / 2f - Theme.Px(8f), (float)base.Height / 2f - Theme.Px(9f), Theme.Scale, hover ? Color.White : Color.FromArgb(215, 215, 215), SdDot);
 			return;
 		}
 		Tx.Center(g, Glyph, Theme.P("Segoe UI Symbol", 11f), (hover) ? Theme.Green : Color.FromArgb(190, 190, 190), new RectangleF(0f, 0f, base.Width, base.Height));

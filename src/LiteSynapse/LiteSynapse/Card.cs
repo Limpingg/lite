@@ -102,10 +102,10 @@ internal class Card : Panel
 				g.DrawPath(edge, path);
 			}
 		}
-		Tx.Left(g, Title.ToUpperInvariant(), Theme.P(11f, (FontStyle)0), Theme.Green, new RectangleF(40f, 34f, base.Width - 90, 24f));
+		Tx.Left(g, Title.ToUpperInvariant(), Theme.P(11f, (FontStyle)0), Theme.Green, new RectangleF(Theme.Px(40f), Theme.Px(34f), base.Width - Theme.Px(90f), Theme.Px(24f)));
 		if (base.Focused && base.Enabled && base.Cursor == Cursors.Hand)
 		{
-			Theme.FocusRing(g, new RectangleF(0.5f, 0.5f, base.Width - 1.5f, base.Height - 1.5f), Theme.Radius);
+			Theme.FocusRing(g, new RectangleF(Theme.Px(0.5f), Theme.Px(0.5f), base.Width - Theme.Px(1.5f), base.Height - Theme.Px(1.5f)), Theme.Radius);
 		}
 	}
 

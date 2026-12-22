@@ -179,11 +179,11 @@ internal class TopTabs : Control
 		try
 		{
 			float[] text = textWidths;
-			const float glyph = 46f;
-			const float padding = 18f;
-			const float minPadding = 4f;
+			float glyph = Theme.Px(46f);
+			float padding = Theme.Px(18f);
+			float minPadding = Theme.Px(4f);
 			float[] w = text.Select((float t) => glyph + t + padding).ToArray();
-			float available = base.Width - 8f - 4f * Math.Max(0, Items.Length - 1);
+			float available = base.Width - Theme.Px(8f) - Theme.Px(4f) * Math.Max(0, Items.Length - 1);
 			float total = w.Sum();
 			if (available <= 0f || total <= available)
 			{
@@ -205,11 +205,11 @@ internal class TopTabs : Control
 	private float[] Lefts(float[] w)
 	{
 		float[] x = new float[Items.Length];
-		float cur = 4f;
+		float cur = Theme.Px(4f);
 		foreach (int i in Order)
 		{
 			x[i] = cur;
-			cur += w[i] + 4f;
+			cur += w[i] + Theme.Px(4f);
 		}
 		return x;
 	}
@@ -231,44 +231,44 @@ internal class TopTabs : Control
 				foreach (int i in Order)
 				{
 					float x = xs[i];
-					RectangleF r = new RectangleF(x, 3f, w[i], base.Height - 4);
+					RectangleF r = new RectangleF(x, Theme.Px(3f), w[i], base.Height - Theme.Px(4f));
 					bool lifted = dragging && i == downIdx;
 					bool sel = i == Selected;
 					// The selected tab is a soft raised surface with a short accent bar along its bottom, the way
 					// Windows 11 marks the current page; the tab under the pointer gets the surface alone.
 					if (sel || lifted || i == hover)
 					{
-						using GraphicsPath p = Theme.Round(r, 6f);
+						using GraphicsPath p = Theme.Round(r, Theme.Px(6f));
 						using SolidBrush fb = new SolidBrush(lifted ? Color.FromArgb(40, 40, 40) : (sel ? Theme.Deep : Theme.Hover));
 						g.FillPath(fb, p);
 					}
 					if (sel && !lifted)
 					{
-						float bw = Math.Min(28f, w[i] - 16f);
-						using GraphicsPath bar = Theme.Round(new RectangleF(x + (w[i] - bw) / 2f, base.Height - 5f, bw, 3f), 1.5f);
+						float bw = Math.Min(Theme.Px(28f), w[i] - Theme.Px(16f));
+						using GraphicsPath bar = Theme.Round(new RectangleF(x + (w[i] - bw) / 2f, base.Height - Theme.Px(5f), bw, Theme.Px(3f)), Theme.Px(1.5f));
 						using SolidBrush gb2 = new SolidBrush(Theme.Green);
 						g.FillPath(gb2, bar);
 					}
-					float cx = x + 24f;
-					float cy = (float)base.Height / 2f + 1f;
+					float cx = x + Theme.Px(24f);
+					float cy = (float)base.Height / 2f + Theme.Px(1f);
 					SolidBrush gb = new SolidBrush(Theme.Green);
 					try
 					{
-						g.FillEllipse((Brush)(object)gb, cx - 11f, cy - 11f, 22f, 22f);
+						g.FillEllipse((Brush)(object)gb, cx - Theme.Px(11f), cy - Theme.Px(11f), Theme.Px(22f), Theme.Px(22f));
 					}
 					finally
 					{
 						((IDisposable)gb)?.Dispose();
 					}
-					Tx.Center(g, Items[i].glyph, gf, Color.Black, new RectangleF(cx - 11f, cy - 11f, 22f, 22f));
-					Tx.Left(g, Items[i].text.ToUpperInvariant(), f, (i == Selected || i == hover) ? Color.White : Color.FromArgb(205, 205, 205), new RectangleF(x + 42f, 0f, w[i] - 44f, base.Height));
+					Tx.Center(g, Items[i].glyph, gf, Color.Black, new RectangleF(cx - Theme.Px(11f), cy - Theme.Px(11f), Theme.Px(22f), Theme.Px(22f)));
+					Tx.Left(g, Items[i].text.ToUpperInvariant(), f, (i == Selected || i == hover) ? Color.White : Color.FromArgb(205, 205, 205), new RectangleF(x + Theme.Px(42f), 0f, w[i] - Theme.Px(44f), base.Height));
 				}
 				if (base.Focused && base.Enabled)
 				{
 					int fi = (focusIdx >= 0) ? focusIdx : Selected;
 					if (fi >= 0 && fi < Items.Length)
 					{
-						Theme.FocusRing(g, new RectangleF(xs[fi], 3f, w[fi], base.Height - 4), 6f);
+						Theme.FocusRing(g, new RectangleF(xs[fi], Theme.Px(3f), w[fi], base.Height - Theme.Px(4f)), Theme.Px(6f));
 					}
 				}
 			}
@@ -319,7 +319,7 @@ internal class TopTabs : Control
 	{
 		if (downIdx >= 0 && (e.Button & MouseButtons.Left) != 0)
 		{
-			if (!dragging && Math.Abs(e.X - downX) > 8)
+			if (!dragging && Math.Abs(e.X - downX) > Theme.Px(8))
 			{
 				dragging = true;
 				base.Cursor = Cursors.SizeAll;
@@ -340,7 +340,7 @@ internal class TopTabs : Control
 						break;
 					}
 				}
-				if (e.X < 4)
+				if (e.X < Theme.Px(4))
 				{
 					target = 0;
 				}

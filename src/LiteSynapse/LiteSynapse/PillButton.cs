@@ -11,7 +11,7 @@ internal class PillButton : PressControl
 
 	public PillButton()
 	{
-		base.Height = 34;
+		base.Height = Theme.Px(34);
 		base.Font = Theme.F(9.5f, (FontStyle)1);
 		base.BackColor = Theme.Bg;
 	}
@@ -38,7 +38,7 @@ internal class PillButton : PressControl
 		Tx.Center(g, base.Text, base.Font, c, new RectangleF(0f, 0f, base.Width, base.Height));
 		if (base.Focused && base.Enabled)
 		{
-			Theme.FocusRing(g, new RectangleF(0.5f, 0.5f, base.Width - 2, base.Height - 2), (float)(base.Height - 2) / 2f);
+			Theme.FocusRing(g, new RectangleF(Theme.Px(0.5f), Theme.Px(0.5f), base.Width - Theme.Px(2f), base.Height - Theme.Px(2f)), (base.Height - Theme.Px(2f)) / 2f);
 		}
 	}
 

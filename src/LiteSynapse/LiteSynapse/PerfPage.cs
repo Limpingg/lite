@@ -239,7 +239,7 @@ internal sealed class PerfPage
 		Panel head = new Panel
 		{
 			Dock = DockStyle.Top,
-			Height = 150,
+			Height = Theme.Px(150),
 			BackColor = Theme.Bg,
 			Padding = new Padding(0)
 		};
@@ -250,7 +250,7 @@ internal sealed class PerfPage
 			ForeColor = Theme.Text,
 			BackColor = Color.Transparent,
 			Font = Theme.F(13f, FontStyle.Bold),
-			Location = new Point(18, 12)
+			Location = new Point(Theme.Px(18), Theme.Px(12))
 		});
 		// How many rows are hurting and helping, next to the title: the page's answer at a glance.
 		Label count = new Label
@@ -260,7 +260,7 @@ internal sealed class PerfPage
 			ForeColor = Theme.Dim,
 			BackColor = Color.Transparent,
 			Font = Theme.F(10f, FontStyle.Bold),
-			Location = new Point(18, 40)
+			Location = new Point(Theme.Px(18), Theme.Px(40))
 		};
 		head.Controls.Add(count);
 		totals[index] = count;
@@ -271,7 +271,7 @@ internal sealed class PerfPage
 			ForeColor = Theme.Dim,
 			BackColor = Color.Transparent,
 			Font = Theme.F(9f),
-			Location = new Point(18, 64)
+			Location = new Point(Theme.Px(18), Theme.Px(64))
 		};
 		head.Controls.Add(text);
 		List<PillButton> row = new List<PillButton>();
@@ -284,7 +284,7 @@ internal sealed class PerfPage
 			b.Text = a.None;
 			// Wide enough for the caption with a three-digit count in it, so it never clips.
 			string widest = a.Some.Contains("{0}") ? string.Format(a.Some, 999) : a.Some;
-			b.Width = (int)Math.Max(Tx.Measure(widest, b.Font).Width, Tx.Measure(a.None, b.Font).Width) + 40;
+			b.Width = (int)Math.Max(Tx.Measure(widest, b.Font).Width, Tx.Measure(a.None, b.Font).Width) + Theme.Px(40);
 			Action handler = a.Click;
 			int onPage = index;
 			b.Click += (object _1, EventArgs _2) => Guarded(onPage, handler);
@@ -318,31 +318,32 @@ internal sealed class PerfPage
 			laying = true;
 			try
 			{
-				int room = Math.Max(300, head.Width - 36);
+				int left = Theme.Px(18);
+				int room = Math.Max(Theme.Px(300), head.Width - 2 * left);
 				// Measured here rather than left to AutoSize, whose new height is not known until a layout pass
 				// that may not have run yet.
 				int textH = TextRenderer.MeasureText(text.Text, text.Font, new Size(room, int.MaxValue),
 					TextFormatFlags.WordBreak).Height;
-				text.SetBounds(18, 64, room, textH + 4);
-				int x = 18;
-				int y = text.Bottom + 10;
+				text.SetBounds(left, Theme.Px(64), room, textH + Theme.Px(4));
+				int x = left;
+				int y = text.Bottom + Theme.Px(10);
 				foreach (PillButton b in row.Where((PillButton p) => !hidden.Contains(p)))
 				{
-					if (x > 18 && x + b.Width > 18 + room)
+					if (x > left && x + b.Width > left + room)
 					{
-						x = 18;
-						y += b.Height + 8;
+						x = left;
+						y += b.Height + Theme.Px(8);
 					}
 					b.Location = new Point(x, y);
-					x += b.Width + 10;
+					x += b.Width + Theme.Px(10);
 				}
 				int bottom = (row.Count > 0) ? (y + row[0].Height) : y;
 				// The result line wraps: "Not changed: ..." and "Restart the PC" are exactly the parts that
 				// say whether a change went through, and a one-line ellipsis cut them off.
-				int noteH = (note.Text.Length == 0) ? 22 : Math.Min(4 * (note.Font.Height + 2),
-					TextRenderer.MeasureText(note.Text, note.Font, new Size(room, int.MaxValue), TextFormatFlags.WordBreak).Height + 4);
-				note.SetBounds(18, bottom + 6, room, Math.Max(22, noteH));
-				head.Height = note.Bottom + 8;
+				int noteH = (note.Text.Length == 0) ? Theme.Px(22) : Math.Min(4 * (note.Font.Height + Theme.Px(2)),
+					TextRenderer.MeasureText(note.Text, note.Font, new Size(room, int.MaxValue), TextFormatFlags.WordBreak).Height + Theme.Px(4));
+				note.SetBounds(left, bottom + Theme.Px(6), room, Math.Max(Theme.Px(22), noteH));
+				head.Height = note.Bottom + Theme.Px(8);
 			}
 			finally
 			{
