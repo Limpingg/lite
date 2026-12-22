@@ -174,12 +174,6 @@ internal class DarkCombo : Control
 
 	protected override void OnPaint(PaintEventArgs e)
 	{
-		//IL_0052: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0059: Expected Obj, but got Unknown
-		//IL_008a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0091: Expected Obj, but got Unknown
-		//IL_01d8: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01df: Expected Obj, but got Unknown
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
 		g.Clear(base.BackColor);
@@ -227,25 +221,6 @@ internal class DarkCombo : Control
 
 	private ListBox BuildList(int rows, Action<int> pick)
 	{
-		//IL_0015: Unknown result type (might be due to invalid IL or missing references)
-		//IL_001a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0021: Unknown result type (might be due to invalid IL or missing references)
-		//IL_002c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0037: Unknown result type (might be due to invalid IL or missing references)
-		//IL_003e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0046: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0057: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0063: Unknown result type (might be due to invalid IL or missing references)
-		//IL_006f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_007b: Expected Obj, but got Unknown
-		//IL_00fb: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0105: Expected Obj, but got Unknown
-		//IL_0112: Unknown result type (might be due to invalid IL or missing references)
-		//IL_011c: Expected Obj, but got Unknown
-		//IL_0129: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0133: Expected Obj, but got Unknown
-		//IL_0140: Unknown result type (might be due to invalid IL or missing references)
-		//IL_014a: Expected Obj, but got Unknown
 		ListBox list = new ListBox
 		{
 			BorderStyle = (BorderStyle)0,
@@ -266,11 +241,6 @@ internal class DarkCombo : Control
 		int hot = -1;
 		list.DrawItem += (object? s, DrawItemEventArgs d) =>
 		{
-			//IL_0014: Unknown result type (might be due to invalid IL or missing references)
-			//IL_001a: Unknown result type (might be due to invalid IL or missing references)
-			//IL_001c: Invalid comparison between Unknown and I4
-			//IL_0042: Unknown result type (might be due to invalid IL or missing references)
-			//IL_0048: Expected Obj, but got Unknown
 			if (d.Index < 0)
 			{
 				return;
@@ -316,24 +286,6 @@ internal class DarkCombo : Control
 
 	public void ShowPopup()
 	{
-		//IL_005a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_005f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0066: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0067: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0071: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0072: Unknown result type (might be due to invalid IL or missing references)
-		//IL_007c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0088: Expected Obj, but got Unknown
-		//IL_0089: Unknown result type (might be due to invalid IL or missing references)
-		//IL_008e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_008f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0099: Unknown result type (might be due to invalid IL or missing references)
-		//IL_009a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00a4: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00ab: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00b8: Expected Obj, but got Unknown
-		//IL_00cd: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00d7: Expected Obj, but got Unknown
 		if (Items.Count == 0 || !base.Enabled || open)
 		{
 			return;
@@ -390,15 +342,6 @@ internal class DarkCombo : Control
 
 	private void ShowInline()
 	{
-		//IL_00a3: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00ad: Expected Obj, but got Unknown
-		//IL_00ae: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00b3: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00c4: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00c6: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00d0: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00ee: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00fa: Expected Obj, but got Unknown
 		Form form = base.FindForm();
 		Point at = ((Control)form).PointToClient(base.Parent.PointToScreen(new Point(base.Left, base.Bottom)));
 		int rows = Math.Max(1, Math.Min(Math.Min(Items.Count, 9), (form.ClientSize.Height - at.Y - 8) / 25));
@@ -410,10 +353,6 @@ internal class DarkCombo : Control
 		((Control)list).Dock = (DockStyle)5;
 		((Control)list).KeyDown += (object? s, KeyEventArgs k) =>
 		{
-			//IL_0001: Unknown result type (might be due to invalid IL or missing references)
-			//IL_0008: Invalid comparison between Unknown and I4
-			//IL_001f: Unknown result type (might be due to invalid IL or missing references)
-			//IL_0026: Invalid comparison between Unknown and I4
 			if ((int)k.KeyCode == 27)
 			{
 				CloseInline(onSelf: false);

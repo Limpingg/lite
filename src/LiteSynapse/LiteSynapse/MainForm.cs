@@ -7,7 +7,6 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -17,193 +16,6 @@ namespace LiteSynapse;
 
 internal class MainForm : Form
 {
-	[Serializable]
-	[CompilerGenerated]
-	private sealed class _003C_003Ec
-	{
-		public static readonly _003C_003Ec _003C_003E9 = new _003C_003Ec();
-
-		public static Func<MacroStep, string> _003C_003E9__73_3;
-
-		public static PaintEventHandler _003C_003E9__74_0;
-
-		public static Func<KbProfile, string> _003C_003E9__76_1;
-
-		public static Func<GameRule, string> _003C_003E9__77_0;
-
-		public static EventHandler _003C_003E9__78_4;
-
-		public static PaintEventHandler _003C_003E9__79_5;
-
-		public static PaintEventHandler _003C_003E9__79_6;
-
-		public static LinkLabelLinkClickedEventHandler _003C_003E9__79_7;
-
-		public static PaintEventHandler _003C_003E9__80_0;
-
-		public static Func<MouseProfile, string> _003C_003E9__86_0;
-
-		public static Func<MouseProfile, string> _003C_003E9__109_0;
-
-		public static Func<KbProfile, string> _003C_003E9__109_1;
-
-		public static Func<Macro, string> _003C_003E9__109_2;
-
-		public static Func<Process, bool> _003C_003E9__112_0;
-
-		public static Func<Process, string> _003C_003E9__112_1;
-
-		public static Func<string, string> _003C_003E9__112_2;
-
-		internal string _003CBuildMacro_003Eb__73_3(MacroStep s)
-		{
-			if (s.Vk != 0)
-			{
-				return (s.Down ? "press  " : "release") + "  " + VkName(s.Vk, s.Ext);
-			}
-			return $"wait {s.DelayMs} ms";
-		}
-
-		internal void _003CBuildGames_003Eb__74_0(object? _, PaintEventArgs pe)
-		{
-			//IL_001c: Unknown result type (might be due to invalid IL or missing references)
-			//IL_0022: Expected Obj, but got Unknown
-			pe.Graphics.SmoothingMode = (SmoothingMode)4;
-			Pen p = new Pen(Color.FromArgb(80, 80, 80), 1.6f);
-			try
-			{
-				pe.Graphics.DrawEllipse(p, 11, 10, 11, 11);
-				pe.Graphics.DrawLine(p, 20, 20, 26, 26);
-			}
-			finally
-			{
-				((IDisposable)p)?.Dispose();
-			}
-		}
-
-		internal string _003CGameRow_003Eb__76_1(KbProfile p)
-		{
-			return p.Name;
-		}
-
-		internal string _003CAddGame_003Eb__77_0(GameRule x)
-		{
-			return x.Profile;
-		}
-
-		internal void _003CBuildSettings_003Eb__78_4(object? _1, EventArgs _2)
-		{
-			Process.Start(ExplorerPath, Cfg.Dir)?.Dispose();
-		}
-
-		internal void _003CBuildNaga_003Eb__79_5(object? _, PaintEventArgs pe)
-		{
-			//IL_0011: Unknown result type (might be due to invalid IL or missing references)
-			//IL_0017: Expected Obj, but got Unknown
-			pe.Graphics.SmoothingMode = (SmoothingMode)4;
-			SolidBrush b = new SolidBrush(Theme.Green);
-			try
-			{
-				pe.Graphics.FillEllipse((Brush)(object)b, 0, 0, 29, 29);
-				// One font per paint and never disposed was a GDI handle leaked on every repaint of this badge.
-				Tx.Center(pe.Graphics, "1", Theme.P(10f, (FontStyle)1), Color.Black, new RectangleF(0f, 0f, 30f, 30f));
-			}
-			finally
-			{
-				((IDisposable)b)?.Dispose();
-			}
-		}
-
-		internal void _003CBuildNaga_003Eb__79_6(object? _, PaintEventArgs pe)
-		{
-			//IL_0014: Unknown result type (might be due to invalid IL or missing references)
-			//IL_001a: Expected Obj, but got Unknown
-			SolidBrush b = new SolidBrush(Color.FromArgb(190, 190, 190));
-			try
-			{
-				pe.Graphics.FillRectangle((Brush)(object)b, 0, 0, 17, 17);
-				pe.Graphics.FillRectangle((Brush)(object)b, 19, 0, 17, 17);
-				pe.Graphics.FillRectangle((Brush)(object)b, 0, 19, 17, 17);
-				pe.Graphics.FillRectangle((Brush)(object)b, 19, 19, 17, 17);
-			}
-			finally
-			{
-				((IDisposable)b)?.Dispose();
-			}
-		}
-
-		internal void _003CBuildNaga_003Eb__79_7(object? _1, LinkLabelLinkClickedEventArgs _2)
-		{
-			try
-			{
-				Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "control.exe"), "main.cpl")
-				{
-					UseShellExecute = true
-				})?.Dispose();
-			}
-			catch
-			{
-			}
-		}
-
-		internal void _003CBuildLighting_003Eb__80_0(object? _, PaintEventArgs pe)
-		{
-			//IL_000b: Unknown result type (might be due to invalid IL or missing references)
-			//IL_0011: Expected Obj, but got Unknown
-			Pen p = new Pen(Color.FromArgb(90, 90, 90));
-			try
-			{
-				pe.Graphics.DrawRectangle(p, 0, 0, 16, 16);
-			}
-			finally
-			{
-				((IDisposable)p)?.Dispose();
-			}
-		}
-
-		internal string _003CToggleMemory_003Eb__86_0(MouseProfile p)
-		{
-			return p.Name;
-		}
-
-		internal string _003CLoadAll_003Eb__109_0(MouseProfile p)
-		{
-			return p.Name;
-		}
-
-		internal string _003CLoadAll_003Eb__109_1(KbProfile p)
-		{
-			return p.Name;
-		}
-
-		internal string _003CLoadAll_003Eb__109_2(Macro m)
-		{
-			return m.Name;
-		}
-
-		internal bool _003CPickRunning_003Eb__112_0(Process p)
-		{
-			try
-			{
-				return p.MainWindowHandle != IntPtr.Zero && !string.IsNullOrEmpty(p.MainWindowTitle);
-			}
-			catch
-			{
-				return false;
-			}
-		}
-
-		internal string _003CPickRunning_003Eb__112_1(Process p)
-		{
-			return p.ProcessName + ".exe";
-		}
-
-		internal string _003CPickRunning_003Eb__112_2(string x)
-		{
-			return x;
-		}
-	}
-
 	private readonly Service app;
 
 	private readonly TopTabs top;
@@ -381,10 +193,6 @@ internal class MainForm : Form
 
 	private static Panel Page()
 	{
-		//IL_0000: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0005: Unknown result type (might be due to invalid IL or missing references)
-		//IL_000c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0018: Expected Obj, but got Unknown
 		return new Panel
 		{
 			Dock = (DockStyle)5,
@@ -394,146 +202,6 @@ internal class MainForm : Form
 
 	public MainForm(Service app)
 	{
-		//IL_001b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0020: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0027: Unknown result type (might be due to invalid IL or missing references)
-		//IL_002f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0049: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0054: Unknown result type (might be due to invalid IL or missing references)
-		//IL_006a: Expected Obj, but got Unknown
-		//IL_006b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0070: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0077: Unknown result type (might be due to invalid IL or missing references)
-		//IL_007f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_008f: Expected Obj, but got Unknown
-		//IL_0090: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0095: Unknown result type (might be due to invalid IL or missing references)
-		//IL_009c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00a4: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00b4: Expected Obj, but got Unknown
-		//IL_00da: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00df: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00ea: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00f2: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00fa: Unknown result type (might be due to invalid IL or missing references)
-		//IL_010c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0114: Unknown result type (might be due to invalid IL or missing references)
-		//IL_011f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_012a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0135: Unknown result type (might be due to invalid IL or missing references)
-		//IL_014b: Expected Obj, but got Unknown
-		//IL_0168: Unknown result type (might be due to invalid IL or missing references)
-		//IL_016d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0174: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0184: Expected Obj, but got Unknown
-		//IL_0190: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0195: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01aa: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01bb: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01c7: Expected Obj, but got Unknown
-		//IL_021d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0222: Unknown result type (might be due to invalid IL or missing references)
-		//IL_022d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0238: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0249: Unknown result type (might be due to invalid IL or missing references)
-		//IL_025b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0272: Expected Obj, but got Unknown
-		//IL_02aa: Unknown result type (might be due to invalid IL or missing references)
-		//IL_02af: Unknown result type (might be due to invalid IL or missing references)
-		//IL_02b6: Unknown result type (might be due to invalid IL or missing references)
-		//IL_02c6: Expected Obj, but got Unknown
-		//IL_0363: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0368: Unknown result type (might be due to invalid IL or missing references)
-		//IL_036f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0386: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0391: Unknown result type (might be due to invalid IL or missing references)
-		//IL_03a2: Unknown result type (might be due to invalid IL or missing references)
-		//IL_03b2: Expected Obj, but got Unknown
-		//IL_03b3: Unknown result type (might be due to invalid IL or missing references)
-		//IL_03b8: Unknown result type (might be due to invalid IL or missing references)
-		//IL_03bf: Unknown result type (might be due to invalid IL or missing references)
-		//IL_03ca: Unknown result type (might be due to invalid IL or missing references)
-		//IL_03d5: Unknown result type (might be due to invalid IL or missing references)
-		//IL_03eb: Expected Obj, but got Unknown
-		//IL_048c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0491: Unknown result type (might be due to invalid IL or missing references)
-		//IL_049d: Expected Obj, but got Unknown
-		//IL_0559: Unknown result type (might be due to invalid IL or missing references)
-		//IL_055e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0565: Unknown result type (might be due to invalid IL or missing references)
-		//IL_056c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0573: Unknown result type (might be due to invalid IL or missing references)
-		//IL_057a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0585: Unknown result type (might be due to invalid IL or missing references)
-		//IL_058a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0599: Expected Obj, but got Unknown
-		//IL_059a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_059f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_05a6: Unknown result type (might be due to invalid IL or missing references)
-		//IL_05b7: Unknown result type (might be due to invalid IL or missing references)
-		//IL_05c2: Unknown result type (might be due to invalid IL or missing references)
-		//IL_05d8: Expected Obj, but got Unknown
-		//IL_05d9: Unknown result type (might be due to invalid IL or missing references)
-		//IL_05de: Unknown result type (might be due to invalid IL or missing references)
-		//IL_05e5: Unknown result type (might be due to invalid IL or missing references)
-		//IL_05f0: Unknown result type (might be due to invalid IL or missing references)
-		//IL_05fb: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0606: Unknown result type (might be due to invalid IL or missing references)
-		//IL_060d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_061e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_062a: Expected Obj, but got Unknown
-		//IL_062b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0630: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0637: Unknown result type (might be due to invalid IL or missing references)
-		//IL_063e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0645: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0650: Unknown result type (might be due to invalid IL or missing references)
-		//IL_065b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0662: Unknown result type (might be due to invalid IL or missing references)
-		//IL_066d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0677: Expected Obj, but got Unknown
-		//IL_067c: Expected Obj, but got Unknown
-		//IL_067d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0682: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0689: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0690: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0697: Unknown result type (might be due to invalid IL or missing references)
-		//IL_06a2: Unknown result type (might be due to invalid IL or missing references)
-		//IL_06bc: Unknown result type (might be due to invalid IL or missing references)
-		//IL_06c3: Unknown result type (might be due to invalid IL or missing references)
-		//IL_06ce: Unknown result type (might be due to invalid IL or missing references)
-		//IL_06d8: Expected Obj, but got Unknown
-		//IL_06d8: Unknown result type (might be due to invalid IL or missing references)
-		//IL_06e4: Expected Obj, but got Unknown
-		//IL_0727: Unknown result type (might be due to invalid IL or missing references)
-		//IL_072c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0733: Unknown result type (might be due to invalid IL or missing references)
-		//IL_073e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0749: Unknown result type (might be due to invalid IL or missing references)
-		//IL_075f: Expected Obj, but got Unknown
-		//IL_0760: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0765: Unknown result type (might be due to invalid IL or missing references)
-		//IL_076c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0777: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0782: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0798: Expected Obj, but got Unknown
-		//IL_0935: Unknown result type (might be due to invalid IL or missing references)
-		//IL_093a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0945: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0950: Unknown result type (might be due to invalid IL or missing references)
-		//IL_095b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0966: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0970: Expected Obj, but got Unknown
-		//IL_0970: Unknown result type (might be due to invalid IL or missing references)
-		//IL_097f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0987: Expected Obj, but got Unknown
-		//IL_0a14: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0a19: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0a20: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0a27: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0a3d: Expected Obj, but got Unknown
-		//IL_0b8e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0b98: Expected Obj, but got Unknown
 		TopTabs topTabs = new TopTabs();
 		((Control)topTabs).Dock = (DockStyle)1;
 		((Control)topTabs).Height = 40;
@@ -1151,13 +819,6 @@ internal class MainForm : Form
 
 	private static Label Lbl(string t, Color? c = null, float size = 10f, bool bold = false)
 	{
-		//IL_0000: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0005: Unknown result type (might be due to invalid IL or missing references)
-		//IL_000c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0013: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0032: Unknown result type (might be due to invalid IL or missing references)
-		//IL_003d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0051: Expected Obj, but got Unknown
 		return new Label
 		{
 			Text = t,
@@ -1170,7 +831,6 @@ internal class MainForm : Form
 
 	private void BuildHome()
 	{
-		//IL_0015: Unknown result type (might be due to invalid IL or missing references)
 		((Control)pHome).Padding = new Padding(24);
 		Card card = new Card
 		{
@@ -1239,20 +899,6 @@ internal class MainForm : Form
 
 	private void BuildGames()
 	{
-		//IL_001b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0025: Unknown result type (might be due to invalid IL or missing references)
-		//IL_002a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0031: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0039: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0045: Expected Obj, but got Unknown
-		//IL_0045: Unknown result type (might be due to invalid IL or missing references)
-		//IL_004a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0058: Unknown result type (might be due to invalid IL or missing references)
-		//IL_006a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_007c: Expected Obj, but got Unknown
-		//IL_0091: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0096: Unknown result type (might be due to invalid IL or missing references)
-		//IL_009c: Expected Obj, but got Unknown
 		((Control)pGames).Padding = new Padding(28, 12, 20, 12);
 		Panel bar2 = new Panel
 		{
@@ -1266,29 +912,13 @@ internal class MainForm : Form
 			Size = new Size(320, 36),
 			BackColor = Color.FromArgb(45, 45, 45)
 		};
-		PaintEventHandler val = _003C_003Ec._003C_003E9__74_0;
-		if (val == null)
+		((Control)searchBox).Paint += (object _, PaintEventArgs pe) =>
 		{
-			PaintEventHandler val2 = (object? _, PaintEventArgs pe) =>
-			{
-				//IL_001c: Unknown result type (might be due to invalid IL or missing references)
-				//IL_0022: Expected Obj, but got Unknown
-				pe.Graphics.SmoothingMode = (SmoothingMode)4;
-				Pen val3 = new Pen(Color.FromArgb(80, 80, 80), 1.6f);
-				try
-				{
-					pe.Graphics.DrawEllipse(val3, 11, 10, 11, 11);
-					pe.Graphics.DrawLine(val3, 20, 20, 26, 26);
-				}
-				finally
-				{
-					((IDisposable)val3)?.Dispose();
-				}
-			};
-			_003C_003Ec._003C_003E9__74_0 = val2;
-			val = val2;
-		}
-		((Control)searchBox).Paint += val;
+			pe.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+			using Pen pen = new Pen(Color.FromArgb(80, 80, 80), 1.6f);
+			pe.Graphics.DrawEllipse(pen, 11, 10, 11, 11);
+			pe.Graphics.DrawLine(pen, 20, 20, 26, 26);
+		};
 		((Control)txtSearch).Location = new Point(40, 8);
 		((Control)txtSearch).Width = 270;
 		txtSearch.PlaceholderText = "Search games";
@@ -1321,7 +951,6 @@ internal class MainForm : Form
 		DarkScroll.Apply((Control)(object)txtLog);
 		((Control)pGames).Resize += (object? _, EventArgs _) =>
 		{
-			//IL_001e: Unknown result type (might be due to invalid IL or missing references)
 			foreach (Control item in (ArrangedElementCollection)((Control)gamesList).Controls)
 			{
 				item.Width = RowWidth();
@@ -1336,15 +965,6 @@ internal class MainForm : Form
 
 	private Control GameRow(GameRule g)
 	{
-		//IL_0015: Unknown result type (might be due to invalid IL or missing references)
-		//IL_001a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0022: Unknown result type (might be due to invalid IL or missing references)
-		//IL_002e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_003f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0044: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0053: Expected Obj, but got Unknown
-		//IL_00af: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00b9: Expected Obj, but got Unknown
 		Panel row = new Panel
 		{
 			Height = 74,
@@ -1356,12 +976,6 @@ internal class MainForm : Form
 		string exes = ((g.Exes.Count > 0) ? string.Join("   •   ", g.Exes) : "No program set - click the pencil to add one");
 		((Control)row).Paint += (object? _, PaintEventArgs pe) =>
 		{
-			//IL_004e: Unknown result type (might be due to invalid IL or missing references)
-			//IL_0054: Expected Obj, but got Unknown
-			//IL_0067: Unknown result type (might be due to invalid IL or missing references)
-			//IL_006d: Expected Obj, but got Unknown
-			//IL_007f: Unknown result type (might be due to invalid IL or missing references)
-			//IL_0086: Expected Obj, but got Unknown
 			Graphics graphics = pe.Graphics;
 			Theme.Quality(graphics);
 			GraphicsPath val = Theme.Round(new RectangleF(0.5f, 0.5f, ((Control)row).Width - 2, ((Control)row).Height - 2), 6f);
@@ -1512,8 +1126,6 @@ internal class MainForm : Form
 		};
 		((Control)del).Click += (object? _, EventArgs _) =>
 		{
-			//IL_0021: Unknown result type (might be due to invalid IL or missing references)
-			//IL_0027: Invalid comparison between Unknown and I4
 			if ((int)MessageBox.Show((IWin32Window)(object)this, "Stop auto-switching to \"" + name + "\"?", "LiteSynapse", (MessageBoxButtons)1) == 1)
 			{
 				app.Edit(() => app.Games.Remove(g));
@@ -1535,9 +1147,6 @@ internal class MainForm : Form
 
 	private void AddGame(Control anchor)
 	{
-		//IL_00fb: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0100: Unknown result type (might be due to invalid IL or missing references)
-		//IL_010c: Expected Obj, but got Unknown
 		HashSet<string> used = app.Games.Select((GameRule x) => x.Profile).ToHashSet();
 		ContextMenuStrip menu = Ui.Menu();
 		foreach (MouseProfile p in app.Store.Mouse.Where((MouseProfile mouseProfile) => !used.Contains(mouseProfile.Name)))
@@ -1570,13 +1179,6 @@ internal class MainForm : Form
 
 	private void BuildSettings()
 	{
-		//IL_0015: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00ce: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00d3: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00da: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00e2: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00ee: Expected Obj, but got Unknown
-		//IL_01b4: Unknown result type (might be due to invalid IL or missing references)
 		((Control)pSettings).Padding = new Padding(24);
 		Card card = new Card
 		{
@@ -1752,51 +1354,6 @@ internal class MainForm : Form
 
 	private void BuildNaga()
 	{
-		//IL_000e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0013: Unknown result type (might be due to invalid IL or missing references)
-		//IL_001a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0025: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0035: Expected Obj, but got Unknown
-		//IL_0143: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0294: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0299: Unknown result type (might be due to invalid IL or missing references)
-		//IL_02a4: Unknown result type (might be due to invalid IL or missing references)
-		//IL_02b3: Unknown result type (might be due to invalid IL or missing references)
-		//IL_02c5: Unknown result type (might be due to invalid IL or missing references)
-		//IL_02cd: Unknown result type (might be due to invalid IL or missing references)
-		//IL_02d8: Unknown result type (might be due to invalid IL or missing references)
-		//IL_02e3: Unknown result type (might be due to invalid IL or missing references)
-		//IL_02f6: Expected Obj, but got Unknown
-		//IL_030c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0311: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0317: Expected Obj, but got Unknown
-		//IL_04de: Unknown result type (might be due to invalid IL or missing references)
-		//IL_04e3: Unknown result type (might be due to invalid IL or missing references)
-		//IL_04f2: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0501: Unknown result type (might be due to invalid IL or missing references)
-		//IL_050e: Expected Obj, but got Unknown
-		//IL_0534: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0539: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0544: Unknown result type (might be due to invalid IL or missing references)
-		//IL_054b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_055a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0565: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0570: Unknown result type (might be due to invalid IL or missing references)
-		//IL_057b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0586: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0599: Expected Obj, but got Unknown
-		//IL_0524: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0529: Unknown result type (might be due to invalid IL or missing references)
-		//IL_052f: Expected Obj, but got Unknown
-		//IL_0652: Unknown result type (might be due to invalid IL or missing references)
-		//IL_065c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0661: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0668: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0670: Unknown result type (might be due to invalid IL or missing references)
-		//IL_067d: Expected Obj, but got Unknown
-		//IL_05af: Unknown result type (might be due to invalid IL or missing references)
-		//IL_05b4: Unknown result type (might be due to invalid IL or missing references)
-		//IL_05ba: Expected Obj, but got Unknown
 		Panel bottom = new Panel
 		{
 			Dock = (DockStyle)2,
@@ -1861,30 +1418,13 @@ internal class MainForm : Form
 			BackColor = Theme.Card,
 			Font = Theme.F(10f, (FontStyle)1)
 		};
-		PaintEventHandler val = _003C_003Ec._003C_003E9__79_5;
-		if (val == null)
+		((Control)badge).Paint += (object _, PaintEventArgs pe) =>
 		{
-			PaintEventHandler val2 = (object? _, PaintEventArgs pe) =>
-			{
-				//IL_0011: Unknown result type (might be due to invalid IL or missing references)
-				//IL_0017: Expected Obj, but got Unknown
-				pe.Graphics.SmoothingMode = (SmoothingMode)4;
-				SolidBrush val7 = new SolidBrush(Theme.Green);
-				try
-				{
-					pe.Graphics.FillEllipse((Brush)(object)val7, 0, 0, 29, 29);
-					// One font per paint and never disposed was a GDI handle leaked on every repaint of this badge.
-				Tx.Center(pe.Graphics, "1", Theme.P(10f, (FontStyle)1), Color.Black, new RectangleF(0f, 0f, 30f, 30f));
-				}
-				finally
-				{
-					((IDisposable)val7)?.Dispose();
-				}
-			};
-			_003C_003Ec._003C_003E9__79_5 = val2;
-			val = val2;
-		}
-		((Control)badge).Paint += val;
+			pe.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+			using SolidBrush green = new SolidBrush(Theme.Green);
+			pe.Graphics.FillEllipse(green, 0, 0, 29, 29);
+			Tx.Center(pe.Graphics, "1", Theme.P(10f, FontStyle.Bold), Color.Black, new RectangleF(0f, 0f, 30f, 30f));
+		};
 		((Control)badge).Text = "";
 		((Control)lblDpi).Location = new Point(80, 156);
 		((Control)dpi).Location = new Point(150, 150);
@@ -1932,30 +1472,14 @@ internal class MainForm : Form
 			Size = new Size(36, 36),
 			BackColor = Theme.Card
 		};
-		PaintEventHandler val3 = _003C_003Ec._003C_003E9__79_6;
-		if (val3 == null)
+		((Control)win).Paint += (object _, PaintEventArgs pe) =>
 		{
-			PaintEventHandler val4 = (object? _, PaintEventArgs pe) =>
-			{
-				//IL_0014: Unknown result type (might be due to invalid IL or missing references)
-				//IL_001a: Expected Obj, but got Unknown
-				SolidBrush val7 = new SolidBrush(Color.FromArgb(190, 190, 190));
-				try
-				{
-					pe.Graphics.FillRectangle((Brush)(object)val7, 0, 0, 17, 17);
-					pe.Graphics.FillRectangle((Brush)(object)val7, 19, 0, 17, 17);
-					pe.Graphics.FillRectangle((Brush)(object)val7, 0, 19, 17, 17);
-					pe.Graphics.FillRectangle((Brush)(object)val7, 19, 19, 17, 17);
-				}
-				finally
-				{
-					((IDisposable)val7)?.Dispose();
-				}
-			};
-			_003C_003Ec._003C_003E9__79_6 = val4;
-			val3 = val4;
-		}
-		((Control)win).Paint += val3;
+			using SolidBrush grey = new SolidBrush(Color.FromArgb(190, 190, 190));
+			pe.Graphics.FillRectangle(grey, 0, 0, 17, 17);
+			pe.Graphics.FillRectangle(grey, 19, 0, 17, 17);
+			pe.Graphics.FillRectangle(grey, 0, 19, 17, 17);
+			pe.Graphics.FillRectangle(grey, 19, 19, 17, 17);
+		};
 		LinkLabel link = new LinkLabel
 		{
 			Text = "Open Windows Mouse Properties",
@@ -1967,26 +1491,19 @@ internal class MainForm : Form
 			BackColor = Theme.Card,
 			Font = Theme.F(10.5f, (FontStyle)0)
 		};
-		LinkLabelLinkClickedEventHandler val5 = _003C_003Ec._003C_003E9__79_7;
-		if (val5 == null)
+		link.LinkClicked += (object _, LinkLabelLinkClickedEventArgs _) =>
 		{
-			LinkLabelLinkClickedEventHandler val6 = (object? _1, LinkLabelLinkClickedEventArgs _2) =>
+			try
 			{
-				try
+				Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "control.exe"), "main.cpl")
 				{
-					Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "control.exe"), "main.cpl")
-					{
-						UseShellExecute = true
-					})?.Dispose();
-				}
-				catch
-				{
-				}
-			};
-			_003C_003Ec._003C_003E9__79_7 = val6;
-			val5 = val6;
-		}
-		link.LinkClicked += val5;
+					UseShellExecute = true
+				})?.Dispose();
+			}
+			catch
+			{
+			}
+		};
 		((Control)props).Controls.AddRange(new Control[2]
 		{
 			(Control)win,
@@ -2219,15 +1736,6 @@ internal class MainForm : Form
 
 	private void BuildLighting(Panel page, Toggle on, GreenSlider slider, string note)
 	{
-		//IL_0003: Unknown result type (might be due to invalid IL or missing references)
-		//IL_014e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0153: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0162: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0171: Unknown result type (might be due to invalid IL or missing references)
-		//IL_017e: Expected Obj, but got Unknown
-		//IL_0194: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0199: Unknown result type (might be due to invalid IL or missing references)
-		//IL_019f: Expected Obj, but got Unknown
 		((Control)page).Padding = new Padding(20);
 		Card card = new Card
 		{
@@ -2262,8 +1770,6 @@ internal class MainForm : Form
 
 	private void BuildKeyboard()
 	{
-		//IL_0008: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01ec: Unknown result type (might be due to invalid IL or missing references)
 		((Control)pKbCustom).Padding = new Padding(20);
 		Card card = new Card
 		{
@@ -2365,19 +1871,9 @@ internal class MainForm : Form
 
 	private void BuildMemory()
 	{
-		//IL_001d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0027: Expected Obj, but got Unknown
-		//IL_0034: Unknown result type (might be due to invalid IL or missing references)
-		//IL_003e: Expected Obj, but got Unknown
 		memSlots = SafeOnboardNames();
 		((Control)memPanel).Paint +=(object? _, PaintEventArgs pe) =>
 		{
-			//IL_0018: Unknown result type (might be due to invalid IL or missing references)
-			//IL_001e: Expected Obj, but got Unknown
-			//IL_0058: Unknown result type (might be due to invalid IL or missing references)
-			//IL_005e: Expected Obj, but got Unknown
-			//IL_00d5: Unknown result type (might be due to invalid IL or missing references)
-			//IL_00dc: Expected Obj, but got Unknown
 			Graphics graphics = pe.Graphics;
 			Theme.Quality(graphics);
 			Pen val = new Pen(Color.FromArgb(90, 90, 90));
@@ -2490,8 +1986,6 @@ internal class MainForm : Form
 
 	private void MemoryPick(int slot)
 	{
-		//IL_011b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0121: Invalid comparison between Unknown and I4
 		DarkCombo c = memCombos[slot];
 		if (memBusy)
 		{
@@ -2585,28 +2079,6 @@ internal class MainForm : Form
 		}
 	}
 
-	private static string VkName(int vk, bool ext)
-	{
-		//IL_004e: Unknown result type (might be due to invalid IL or missing references)
-		switch (vk)
-		{
-		case 13:
-			if (ext)
-			{
-				return "Numpad Enter";
-			}
-			return "Enter";
-		case 106:
-			return "Numpad *";
-		case 107:
-			return "Numpad +";
-		case 109:
-			return "Numpad -";
-		default:
-			return ((object)(Keys)vk/*cast due to constrained. prefix*/).ToString();
-		}
-	}
-
 	private void SaveProfiles()
 	{
 		try
@@ -2687,28 +2159,6 @@ internal class MainForm : Form
 
 	private void ShowMoreMenu()
 	{
-		//IL_0074: Unknown result type (might be due to invalid IL or missing references)
-		//IL_007e: Expected Obj, but got Unknown
-		//IL_0084: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0089: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0090: Unknown result type (might be due to invalid IL or missing references)
-		//IL_009c: Expected Obj, but got Unknown
-		//IL_0187: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0191: Expected Obj, but got Unknown
-		//IL_016f: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0174: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0180: Expected Obj, but got Unknown
-		//IL_012d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0132: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0142: Expected Obj, but got Unknown
-		//IL_01cd: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01d2: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01c1: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01de: Expected Obj, but got Unknown
-		//IL_01e5: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01ef: Expected Obj, but got Unknown
-		//IL_0250: Unknown result type (might be due to invalid IL or missing references)
-		//IL_025a: Expected Obj, but got Unknown
 		string cur = (string)cbProfile.SelectedItem;
 		ContextMenuStrip menu = Ui.Menu();
 		// Disposed once closed (after its item's click has run): a new menu per click used to stay behind.
@@ -2860,13 +2310,6 @@ internal class MainForm : Form
 
 	private void ImportProfiles()
 	{
-		//IL_0000: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0005: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0010: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0018: Expected Obj, but got Unknown
-		//IL_005b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_001a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0020: Invalid comparison between Unknown and I4
 		OpenFileDialog dlg = new OpenFileDialog
 		{
 			Filter = "Synapse exports (*.synapse4;*.xml)|*.synapse4;*.xml",
@@ -2966,12 +2409,6 @@ internal class MainForm : Form
 
 	private void ExportProfile(string cur)
 	{
-		//IL_000d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0012: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0028: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0034: Expected Obj, but got Unknown
-		//IL_0036: Unknown result type (might be due to invalid IL or missing references)
-		//IL_003c: Invalid comparison between Unknown and I4
 		SaveFileDialog dlg = new SaveFileDialog
 		{
 			FileName = cur + ".json",
@@ -2996,8 +2433,6 @@ internal class MainForm : Form
 
 	private void ResetProfile(string cur)
 	{
-		//IL_0029: Unknown result type (might be due to invalid IL or missing references)
-		//IL_002f: Invalid comparison between Unknown and I4
 		if ((int)MessageBox.Show((IWin32Window)(object)this, "Reset \"" + cur + "\"? Button changes and macro keys in this profile will be cleared.", "LiteSynapse", (MessageBoxButtons)1) != 1)
 		{
 			return;
@@ -3022,9 +2457,6 @@ internal class MainForm : Form
 
 	private void DeleteProfile(string cur)
 	{
-		//IL_005e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0064: Invalid comparison between Unknown and I4
-		//IL_003b: Unknown result type (might be due to invalid IL or missing references)
 		if (cur == StartingProfile)
 		{
 			MessageBox.Show((IWin32Window)(object)this, "\"" + cur + "\" is the starting profile (used when LiteSynapse starts and when no game is running). Choose another starting profile first, then delete this one.", "LiteSynapse");
@@ -3279,23 +2711,6 @@ internal class MainForm : Form
 
 	private string PickRunning()
 	{
-		//IL_0088: Unknown result type (might be due to invalid IL or missing references)
-		//IL_008d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0098: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00a3: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00ae: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00b5: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00c0: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00d0: Expected Obj, but got Unknown
-		//IL_00d0: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00d5: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00dc: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00e7: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00f2: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00f9: Unknown result type (might be due to invalid IL or missing references)
-		//IL_010b: Expected Obj, but got Unknown
-		//IL_017d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0183: Invalid comparison between Unknown and I4
 		// Every process object is disposed once its name is read.
 		List<string> names = new List<string>();
 		foreach (Process p in Process.GetProcesses())

@@ -11,18 +11,6 @@ internal class MouseSideView : MouseView
 
 	protected override void OnPaint(PaintEventArgs e)
 	{
-		//IL_0063: Unknown result type (might be due to invalid IL or missing references)
-		//IL_006a: Expected Obj, but got Unknown
-		//IL_01b0: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01b7: Expected Obj, but got Unknown
-		//IL_01d1: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01d8: Expected Obj, but got Unknown
-		//IL_020d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0214: Expected Obj, but got Unknown
-		//IL_02f4: Unknown result type (might be due to invalid IL or missing references)
-		//IL_02fb: Expected Obj, but got Unknown
-		//IL_03f2: Unknown result type (might be due to invalid IL or missing references)
-		//IL_03f9: Expected Obj, but got Unknown
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
 		Theme.DotGrid(g, base.ClientRectangle);

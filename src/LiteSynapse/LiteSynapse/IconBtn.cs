@@ -47,10 +47,6 @@ internal class IconBtn : PressControl
 
 	protected override void OnPaint(PaintEventArgs e)
 	{
-		//IL_002c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0032: Expected Obj, but got Unknown
-		//IL_00c4: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00ca: Expected Obj, but got Unknown
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
 		g.Clear(Behind);

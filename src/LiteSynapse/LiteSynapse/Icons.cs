@@ -7,16 +7,6 @@ internal static class Icons
 {
 	public static void SdCard(Graphics g, float x, float y, float scale, Color body, Color? dot = null)
 	{
-		//IL_0073: Unknown result type (might be due to invalid IL or missing references)
-		//IL_007a: Expected Obj, but got Unknown
-		//IL_00ad: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00b4: Expected Obj, but got Unknown
-		//IL_0110: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0117: Expected Obj, but got Unknown
-		//IL_0176: Unknown result type (might be due to invalid IL or missing references)
-		//IL_017d: Expected Obj, but got Unknown
-		//IL_01ad: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01b4: Expected Obj, but got Unknown
 		float w = 16f * scale;
 		float h = 21f * scale;
 		float c = 5f * scale;

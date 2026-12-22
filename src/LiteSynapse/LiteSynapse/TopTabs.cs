@@ -216,12 +216,6 @@ internal class TopTabs : Control
 
 	protected override void OnPaint(PaintEventArgs e)
 	{
-		//IL_0143: Unknown result type (might be due to invalid IL or missing references)
-		//IL_014a: Expected Obj, but got Unknown
-		//IL_00cd: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00d4: Expected Obj, but got Unknown
-		//IL_00e8: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00ef: Expected Obj, but got Unknown
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
 		g.Clear(base.BackColor);
@@ -304,8 +298,6 @@ internal class TopTabs : Control
 
 	protected override void OnMouseDown(MouseEventArgs e)
 	{
-		//IL_0001: Unknown result type (might be due to invalid IL or missing references)
-		//IL_000b: Invalid comparison between Unknown and I4
 		if ((int)e.Button == 1048576)
 		{
 			downIdx = Hit(e.Location);
@@ -325,8 +317,6 @@ internal class TopTabs : Control
 
 	protected override void OnMouseMove(MouseEventArgs e)
 	{
-		//IL_000d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0017: Unknown result type (might be due to invalid IL or missing references)
 		if (downIdx >= 0 && (e.Button & MouseButtons.Left) != 0)
 		{
 			if (!dragging && Math.Abs(e.X - downX) > 8)

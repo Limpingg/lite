@@ -44,42 +44,6 @@ internal class MouseTopView : MouseView
 
 	protected override void OnPaint(PaintEventArgs e)
 	{
-		//IL_016e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0175: Expected Obj, but got Unknown
-		//IL_018c: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0193: Expected Obj, but got Unknown
-		//IL_0211: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0218: Expected Obj, but got Unknown
-		//IL_0232: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0239: Expected Obj, but got Unknown
-		//IL_0243: Unknown result type (might be due to invalid IL or missing references)
-		//IL_024a: Expected Obj, but got Unknown
-		//IL_031e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0325: Expected Obj, but got Unknown
-		//IL_03d3: Unknown result type (might be due to invalid IL or missing references)
-		//IL_03d9: Expected Obj, but got Unknown
-		//IL_045e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0465: Expected Obj, but got Unknown
-		//IL_04cb: Unknown result type (might be due to invalid IL or missing references)
-		//IL_04d2: Expected Obj, but got Unknown
-		//IL_0592: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0599: Expected Obj, but got Unknown
-		//IL_05bc: Unknown result type (might be due to invalid IL or missing references)
-		//IL_05c3: Expected Obj, but got Unknown
-		//IL_06ff: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0706: Expected Obj, but got Unknown
-		//IL_0695: Unknown result type (might be due to invalid IL or missing references)
-		//IL_069c: Expected Obj, but got Unknown
-		//IL_06b0: Unknown result type (might be due to invalid IL or missing references)
-		//IL_06b7: Expected Obj, but got Unknown
-		//IL_0909: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0910: Expected Obj, but got Unknown
-		//IL_09c0: Unknown result type (might be due to invalid IL or missing references)
-		//IL_09c7: Expected Obj, but got Unknown
-		//IL_0a10: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0a17: Expected Obj, but got Unknown
-		//IL_0a47: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0a4e: Expected Obj, but got Unknown
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
 		Theme.DotGrid(g, base.ClientRectangle);

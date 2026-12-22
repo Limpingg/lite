@@ -46,10 +46,6 @@ internal class KeyCapture : Control
 
 	protected override bool ProcessCmdKey(ref Message m, Keys keyData)
 	{
-		//IL_0011: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0017: Unknown result type (might be due to invalid IL or missing references)
-		//IL_001d: Expected I4, but got Unknown
-		//IL_000a: Unknown result type (might be due to invalid IL or missing references)
 		if (!base.Focused)
 		{
 			return base.ProcessCmdKey(ref m, keyData);
@@ -104,8 +100,6 @@ internal class KeyCapture : Control
 
 	protected override void OnPaint(PaintEventArgs e)
 	{
-		//IL_0032: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0038: Expected Obj, but got Unknown
 		Graphics g = e.Graphics;
 		g.Clear(Color.FromArgb(18, 18, 18));
 		Pen p = new Pen(base.Focused ? Theme.Green : Color.FromArgb(110, 110, 110));

@@ -89,13 +89,6 @@ internal static class Ui
 
 	public static ContextMenuStrip Menu()
 	{
-		//IL_0000: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0005: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0010: Unknown result type (might be due to invalid IL or missing references)
-		//IL_001b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0026: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0037: Unknown result type (might be due to invalid IL or missing references)
-		//IL_003f: Expected Obj, but got Unknown
 		return new ContextMenuStrip
 		{
 			Renderer = (ToolStripRenderer)(object)new DarkRenderer(),
@@ -108,36 +101,6 @@ internal static class Ui
 
 	public static string Prompt(IWin32Window owner, string title, string label, string initial)
 	{
-		//IL_000e: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0013: Unknown result type (might be due to invalid IL or missing references)
-		//IL_001a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0025: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0030: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0037: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0042: Unknown result type (might be due to invalid IL or missing references)
-		//IL_004d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0054: Unknown result type (might be due to invalid IL or missing references)
-		//IL_005b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0062: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0078: Expected Obj, but got Unknown
-		//IL_0078: Unknown result type (might be due to invalid IL or missing references)
-		//IL_007d: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0084: Unknown result type (might be due to invalid IL or missing references)
-		//IL_008b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_009a: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00a6: Expected Obj, but got Unknown
-		//IL_00a7: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00ac: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00b3: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00c2: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00cd: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00de: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00e9: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00f0: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0106: Expected Obj, but got Unknown
-		//IL_01a0: Unknown result type (might be due to invalid IL or missing references)
-		//IL_01aa: Expected Obj, but got Unknown
-		//IL_01f3: Unknown result type (might be due to invalid IL or missing references)
 		string result = null;
 		Form dlg = new Form
 		{
@@ -195,8 +158,6 @@ internal static class Ui
 			dlg.AcceptButton = null;
 			((Control)tb).KeyDown += (object? _, KeyEventArgs k) =>
 			{
-				//IL_0001: Unknown result type (might be due to invalid IL or missing references)
-				//IL_0008: Invalid comparison between Unknown and I4
 				if ((int)k.KeyCode == 13)
 				{
 					result = ((Control)tb).Text.Trim();

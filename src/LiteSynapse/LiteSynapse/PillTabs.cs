@@ -121,8 +121,6 @@ internal class PillTabs : Control
 
 	protected override void OnPaint(PaintEventArgs e)
 	{
-		//IL_007b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0082: Expected Obj, but got Unknown
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
 		g.Clear(base.BackColor);
