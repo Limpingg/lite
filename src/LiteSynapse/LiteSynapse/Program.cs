@@ -148,6 +148,16 @@ internal static class Program
 			Theme.SetScale(Native.SystemDpi());
 			return UiTests.Run((args.Length >= 2) ? args[1] : null);
 		}
+#if UISTRESS
+		if (args.Length >= 2 && args[0] == "uibench")
+		{
+			return UiStress.Bench(int.Parse(args[1]));
+		}
+		if (args.Length >= 4 && args[0] == "uistress")
+		{
+			return UiStress.Run(int.Parse(args[1]), int.Parse(args[2]), int.Parse(args[3]));
+		}
+#endif
 		if (args.Length >= 1 && args[0] == "test")
 		{
 			AttachConsole(-1);

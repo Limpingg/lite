@@ -99,7 +99,7 @@ internal static class Ui
 
 	public static ContextMenuStrip Menu()
 	{
-		return new ContextMenuStrip
+		ContextMenuStrip menu = new ContextMenuStrip
 		{
 			Renderer = (ToolStripRenderer)(object)new DarkRenderer(),
 			BackColor = Color.Black,
@@ -107,6 +107,10 @@ internal static class Ui
 			Font = Theme.P(10f, (FontStyle)0),
 			ShowImageMargin = false
 		};
+#if UISTRESS
+		UiStress.Watch(menu);
+#endif
+		return menu;
 	}
 
 	public static string Prompt(IWin32Window owner, string title, string label, string initial, bool allowEmpty = false)

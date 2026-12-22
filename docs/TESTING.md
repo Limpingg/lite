@@ -1,5 +1,16 @@
 # Testing LiteSynapse
 
+## Build 41 (1.2.30): 100 random sessions, faster pages
+
+- `tests/UiStress` drives the real window through random sessions under Wine; `RandomizedTests` does the same for the
+  onboard slots, the anti-cheat block and the profile lists (100 seeds each).
+- Linked games: a row gets its buttons when it comes near the screen, not all of them when the page opens.
+- The calibration table is only filled when it is shown; it used to be on every page change and game switch.
+- Opening a page from the tray while a question is open ("Delete this profile?") no longer changes the page behind it: the
+  answer could be used on the other device's profile.
+
+Check on the real PC: LINKED GAMES scrolls smoothly, and every row has its buttons.
+
 ## Build 40 (1.2.29): the interface follows Windows display scaling
 
 - At 125 % and 150 % the text grew but the spacing, buttons and pictures did not, so pages looked cramped. Everything goes

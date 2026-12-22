@@ -63,4 +63,11 @@
     <None Update="tools\fix-razer-input.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="tools\fix-razer-input.ps1" LogicalName="fix-razer-input.ps1" />
   </ItemGroup>
+  <!-- The random UI test (tests/UiStress/README.md): only with -p:UiStress=true, never in a release. -->
+  <PropertyGroup Condition="'$(UiStress)' == 'true'">
+    <DefineConstants>$(DefineConstants);UISTRESS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UiStress)' == 'true'">
+    <Compile Include="..\..\tests\UiStress\*.cs" />
+  </ItemGroup>
 </Project>

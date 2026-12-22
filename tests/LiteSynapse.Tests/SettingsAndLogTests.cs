@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Xunit;
 
@@ -141,7 +142,12 @@ public class SettingsAndLogTests
 		string marker = "test marker " + Guid.NewGuid().ToString("N");
 		Cfg.Log(marker);
 		Assert.True(Cfg.FlushLog(5000));
-		Assert.Contains(marker, Cfg.ReadLogTail(5000));
+		// The whole file: other tests log at the same time. A full log is moved aside.
+		Assert.Contains(marker, string.Concat(new[] { Cfg.OldLogFile, Cfg.LogFile }.Where(File.Exists).Select((string f) =>
+		{
+			using StreamReader r = new StreamReader(new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+			return r.ReadToEnd();
+		})));
 	}
 
 	[Fact]

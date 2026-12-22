@@ -899,6 +899,10 @@ internal sealed class Service
 	// Runs an elevated clean-up step (UAC prompt) and checks again. Blocks until the step finished.
 	public PerfResult RazerCleanup(string action)
 	{
+		if (DryRun)
+		{
+			return new PerfResult("Not in a test run.", Problem: true);
+		}
 		PerfResult msg = RazerLeftovers.Cleanup(action, Razer);
 		if (action == "fixInput" && msg.Text == RazerLeftovers.FixStarted)
 		{

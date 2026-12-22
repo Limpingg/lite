@@ -128,7 +128,7 @@ internal static class StartupTask
 		}
 		catch (Exception ex) when (ex is COMException || ex is TargetInvocationException || ex is MissingMethodException
 			|| ex is UnauthorizedAccessException || ex is InvalidCastException || ex is ArgumentException || ex is SecurityException
-			|| ex is System.IO.IOException)
+			|| ex is System.IO.IOException || ex is NotImplementedException)
 		{
 			string why = (ex.InnerException ?? ex).Message;
 			Cfg.Log("start with Windows: the sign-in task could not be " + (on ? "registered: " : "removed: ") + why);

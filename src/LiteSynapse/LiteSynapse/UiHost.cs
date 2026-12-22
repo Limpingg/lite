@@ -34,7 +34,7 @@ internal static class UiHost
 
 	private static long flyoutClosedAt;
 
-	private static void Post(Action action)
+	internal static void Post(Action action)
 	{
 		lock (gate)
 		{
@@ -235,11 +235,13 @@ internal static class UiHost
 					BeginAfterClose();
 				};
 			}
-			if (page >= 0)
+			// Not behind an open question ("Delete this profile?"): its answer would be used on the other page's profile.
+			bool asking = main.Visible && !main.CanFocus;
+			if (page >= 0 && !asking)
 			{
 				main.Goto(page, tab);
 			}
-			if (mem)
+			if (mem && !asking)
 			{
 				main.OpenMemory();
 			}

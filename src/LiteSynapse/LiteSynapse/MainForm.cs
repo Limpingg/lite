@@ -989,7 +989,11 @@ internal class MainForm : Form
 		((Control)txtSearch).Width = Px(270);
 		gamesEmpty.Margin = new Padding(Px(24), Px(24), 0, 0);
 		txtSearch.PlaceholderText = "Search games";
-		((Control)txtSearch).TextChanged += (object? _, EventArgs _) => FilterGames();
+		((Control)txtSearch).TextChanged += (object? _, EventArgs _) =>
+		{
+			FilterGames();
+			FillNearRows();
+		};
 		((Control)searchBox).Controls.Add((Control)(object)txtSearch);
 		PillButton addGame = Ui.Fit(new PillButton { Text = "+  ADD GAME", Primary = true });
 		addGame.Click += (object _, EventArgs _) => AddGame(addGame);
@@ -1018,9 +1022,61 @@ internal class MainForm : Form
 		return Math.Max(Px(500), ((Control)gamesList).ClientSize.Width - SystemInformation.VerticalScrollBarWidth - Px(6));
 	}
 
-	private Control GameRow(GameRule g)
+	// A row of the games list. Its controls (eight windows each, and there can be fifty games) are only made when the
+	// row comes near the visible part, see FillNearRows.
+	private sealed class GameRowPanel : Panel
 	{
-		Panel row = new Panel
+		public Action Fill;
+
+		public GameRowPanel()
+		{
+			DoubleBuffered = true;
+		}
+
+		public void EnsureFilled()
+		{
+			Action fill = Fill;
+			Fill = null;
+			fill?.Invoke();
+		}
+	}
+
+	private bool fillQueued;
+
+	// Gives the rows in view, and those within a page above and below, their controls.
+	private void FillNearRows()
+	{
+		int page = gamesList.ClientSize.Height;
+		List<GameRowPanel> near = GameRows().Where((GameRowPanel r) => r.Fill != null && r.Visible && r.Bottom > -page && r.Top < 2 * page).ToList();
+		foreach (GameRowPanel row in near)
+		{
+			row.EnsureFilled();
+		}
+	}
+
+	// From a row's painting, which is no place to make controls.
+	private void QueueFillNearRows()
+	{
+		if (fillQueued || !IsHandleCreated)
+		{
+			return;
+		}
+		int page = gamesList.ClientSize.Height;
+		if (!GameRows().Any((GameRowPanel r) => r.Fill != null && r.Visible && r.Bottom > 0 && r.Top < page + r.Height))
+		{
+			return;
+		}
+		fillQueued = true;
+		BeginInvoke(() =>
+		{
+			fillQueued = false;
+			FillNearRows();
+		});
+	}
+
+	private GameRowPanel GameRow(GameRule g)
+	{
+		GameRowPanel row = new GameRowPanel
 		{
 			Height = Px(94),
 			Width = RowWidth(),
@@ -1031,52 +1087,12 @@ internal class MainForm : Form
 		string name = g.Profile ?? "?";
 		bool hasExe = g.Exes.Count > 0;
 		string exes = hasExe ? string.Join("   •   ", g.Exes) : "No program yet: start the game, then press PICK GAME";
-		DarkCombo kb = new DarkCombo { Width = Px(200), Height = Px(30), BackColor = row.BackColor };
-		kb.Items.Add("(none)");
-		kb.Items.AddRange(app.Store.Keyboard.Select((KbProfile p) => p.Name));
-		kb.SelectedItem = string.IsNullOrEmpty(g.KeyboardProfile) ? "(none)" : g.KeyboardProfile;
-		kb.SelectedIndexChanged += () =>
-		{
-			if (kb.SelectedItem != null)
-			{
-				g.KeyboardProfile = ((string)kb.SelectedItem == "(none)") ? "" : (string)kb.SelectedItem;
-				SaveGames();
-				app.ForceRecheck();
-				gamesShown = GamesState();
-			}
-		};
-		PillButton pick = Ui.Fit(new PillButton { Text = "PICK GAME" }, Px(24));
-		PillButton edit = Ui.Fit(new PillButton { Text = "EDIT" }, Px(24));
-		PillButton del = Ui.Fit(new PillButton { Text = "REMOVE" }, Px(24));
-		ToolTip tip = new ToolTip();
-		tip.SetToolTip(pick, "Add a game that is running now");
-		tip.SetToolTip(edit, "Type the game's program files");
-		tip.SetToolTip(del, "Stop loading this profile by itself");
-		row.Disposed += (object _, EventArgs _) => tip.Dispose();
-		pick.Click += (object _, EventArgs _) => PickProgram(g);
-		edit.Click += (object _, EventArgs _) => EditPrograms(g);
-		del.Click += (object _, EventArgs _) =>
-		{
-			if (MessageBox.Show(this, "Stop auto-switching to \"" + name + "\"?", "LiteSynapse", MessageBoxButtons.OKCancel) == DialogResult.OK)
-			{
-				RemoveGame(g);
-			}
-		};
-		// Offered only while a program here is not one LiteSynapse already protects; those are always protected.
-		bool known = AntiCheat.IsProtected(g.Profile) || (hasExe && g.Exes.All(AntiCheat.IsProtectedExe));
-		Toggle antiCheat = new Toggle { Checked = g.HasAntiCheat, BackColor = row.BackColor, Visible = !known };
-		antiCheat.CheckedChanged += () =>
-		{
-			app.Edit(() => g.HasAntiCheat = antiCheat.Checked);
-			SaveGames();
-			app.ForceRecheck();
-			gamesShown = GamesState();
-		};
-		Label antiCheatText = Lbl(known ? "Anti-cheat game: macros are off" : "This game has anti-cheat", Theme.Dim, 9.5f);
-		row.Controls.AddRange(new Control[6] { kb, pick, edit, del, antiCheat, antiCheatText });
-		row.Resize += (object _, EventArgs _) => Place();
+		// Where the controls start. A guess until they are made, for a row that is painted before.
+		int kbLeft = row.Width - Px(500);
+		row.Fill = Fill;
 		row.Paint += (object _, PaintEventArgs pe) =>
 		{
+			QueueFillNearRows();
 			Graphics graphics = pe.Graphics;
 			Theme.Quality(graphics);
 			using (GraphicsPath edge = Theme.Round(new RectangleF(0.5f, 0.5f, row.Width - 2, row.Height - 2), Px(6f)))
@@ -1089,37 +1105,89 @@ internal class MainForm : Form
 				graphics.DrawEllipse(ring, Px(18f), Px(26f), Px(40f), Px(40f));
 			}
 			Tx.Center(graphics, name.Substring(0, Math.Min(1, name.Length)).ToUpperInvariant(), Theme.P(14f, FontStyle.Bold), Theme.Green, new RectangleF(Px(18f), Px(26f), Px(40f), Px(40f)));
-			float textWidth = kb.Left - Px(92f);
+			float textWidth = kbLeft - Px(92f);
 			Tx.Left(graphics, "MOUSE PROFILE", Theme.P(8f, FontStyle.Bold), Theme.Dim, new RectangleF(Px(76f), Px(10f), textWidth, Px(14f)));
 			Tx.Left(graphics, name, Theme.P(11.5f, FontStyle.Bold), Theme.Text, new RectangleF(Px(76f), Px(26f), textWidth, Px(26f)));
 			Tx.Left(graphics, exes, Theme.P(9.5f), hasExe ? Theme.Dim : Theme.Amber, new RectangleF(Px(76f), Px(56f), textWidth, Px(22f)));
-			Tx.Left(graphics, "KEYBOARD PROFILE", Theme.P(8f, FontStyle.Bold), Theme.Dim, new RectangleF(kb.Left, Px(10f), Px(200f), Px(14f)));
+			Tx.Left(graphics, "KEYBOARD PROFILE", Theme.P(8f, FontStyle.Bold), Theme.Dim, new RectangleF(kbLeft, Px(10f), Px(200f), Px(14f)));
 		};
-		Place();
 		return row;
 
-		void Place()
+		void Fill()
 		{
-			int right = Math.Max(pick.Width + edit.Width + del.Width + Px(12), antiCheatText.PreferredWidth + (known ? 0 : Px(50)));
-			int x = row.Width - Px(16) - right;
-			Ui.Line(x, Px(12), Px(6), pick, edit, del);
-			antiCheat.Location = new Point(x, Px(57));
-			antiCheatText.Location = new Point(known ? x : (x + Px(50)), Px(60));
-			kb.Location = new Point(x - Px(220), Px(28));
-			row.Invalidate();
+			DarkCombo kb = new DarkCombo { Width = Px(200), Height = Px(30), BackColor = row.BackColor };
+			kb.Items.Add("(none)");
+			kb.Items.AddRange(app.Store.Keyboard.Select((KbProfile p) => p.Name));
+			kb.SelectedItem = string.IsNullOrEmpty(g.KeyboardProfile) ? "(none)" : g.KeyboardProfile;
+			kb.SelectedIndexChanged += () =>
+			{
+				if (kb.SelectedItem != null)
+				{
+					g.KeyboardProfile = ((string)kb.SelectedItem == "(none)") ? "" : (string)kb.SelectedItem;
+					SaveGames();
+					app.ForceRecheck();
+					gamesShown = GamesState();
+				}
+			};
+			PillButton pick = Ui.Fit(new PillButton { Text = "PICK GAME" }, Px(24));
+			PillButton edit = Ui.Fit(new PillButton { Text = "EDIT" }, Px(24));
+			PillButton del = Ui.Fit(new PillButton { Text = "REMOVE" }, Px(24));
+			ToolTip tip = new ToolTip();
+			tip.SetToolTip(pick, "Add a game that is running now");
+			tip.SetToolTip(edit, "Type the game's program files");
+			tip.SetToolTip(del, "Stop loading this profile by itself");
+			row.Disposed += (object _, EventArgs _) => tip.Dispose();
+			pick.Click += (object _, EventArgs _) => PickProgram(g);
+			edit.Click += (object _, EventArgs _) => EditPrograms(g);
+			del.Click += (object _, EventArgs _) =>
+			{
+				if (MessageBox.Show(this, "Stop auto-switching to \"" + name + "\"?", "LiteSynapse", MessageBoxButtons.OKCancel) == DialogResult.OK)
+				{
+					RemoveGame(g);
+				}
+			};
+			// Offered only while a program here is not one LiteSynapse already protects; those are always protected.
+			bool known = AntiCheat.IsProtected(g.Profile) || (hasExe && g.Exes.All(AntiCheat.IsProtectedExe));
+			Toggle antiCheat = new Toggle { Checked = g.HasAntiCheat, BackColor = row.BackColor, Visible = !known };
+			antiCheat.CheckedChanged += () =>
+			{
+				app.Edit(() => g.HasAntiCheat = antiCheat.Checked);
+				SaveGames();
+				app.ForceRecheck();
+				gamesShown = GamesState();
+			};
+			Label antiCheatText = Lbl(known ? "Anti-cheat game: macros are off" : "This game has anti-cheat", Theme.Dim, 9.5f);
+			row.SuspendLayout();
+			row.Controls.AddRange(new Control[6] { kb, pick, edit, del, antiCheat, antiCheatText });
+			row.Resize += (object _, EventArgs _) => Place();
+			Place();
+			row.ResumeLayout();
+
+			void Place()
+			{
+				int right = Math.Max(pick.Width + edit.Width + del.Width + Px(12), antiCheatText.PreferredWidth + (known ? 0 : Px(50)));
+				int x = row.Width - Px(16) - right;
+				Ui.Line(x, Px(12), Px(6), pick, edit, del);
+				antiCheat.Location = new Point(x, Px(57));
+				antiCheatText.Location = new Point(known ? x : (x + Px(50)), Px(60));
+				kbLeft = x - Px(220);
+				kb.Location = new Point(kbLeft, Px(28));
+				row.Invalidate();
+			}
 		}
 	}
 
 	// Only its row goes, and the focus moves to the next one: with a long list the user stays where they were.
 	private void RemoveGame(GameRule g)
 	{
-		List<Control> rows = GameRows().Where((Control r) => MatchesSearch((GameRule)r.Tag)).ToList();
+		List<Control> rows = GameRows().Where((Control r) => MatchesSearch((GameRule)r.Tag)).Cast<Control>().ToList();
 		int i = rows.FindIndex((Control r) => r.Tag == g);
 		app.Edit(() => app.Games.Remove(g));
 		SaveGames();
 		if (i >= 0)
 		{
 			Control next = (i + 1 < rows.Count) ? rows[i + 1] : (i > 0) ? rows[i - 1] : null;
+			(next as GameRowPanel)?.EnsureFilled();
 			(next?.Controls.OfType<PillButton>().First() ?? (Control)txtSearch).Focus();
 			gamesList.Controls.Remove(rows[i]);
 			rows[i].Dispose();
@@ -2832,24 +2900,28 @@ internal class MainForm : Form
 					}
 				}
 			}
-			gridCalib.Rows.Clear();
-			string[] buttonIds = InputEngine.ButtonIds;
-			foreach (string id in buttonIds)
+			// Only when it is on screen: this runs on every page and profile change, and filling the table is slow.
+			if (IsMouse && pills.Selected == 3)
 			{
-				DataGridViewRowCollection rows = gridCalib.Rows;
-				string text2 = ((!id.StartsWith("Side")) ? (id switch
+				gridCalib.Rows.Clear();
+				string[] buttonIds = InputEngine.ButtonIds;
+				foreach (string id in buttonIds)
 				{
-					"TiltL" => "Wheel tilt left", 
-					"TiltR" => "Wheel tilt right", 
-					"Scroll" => "Scroll click", 
-					"M1" => "M1 (upper)", 
-					_ => "M2 (lower)", 
-				}) : ("Side " + id.Substring(4)));
-				rows.Add(new object[2]
-				{
-					text2,
-					CalibratedLabel(id) ?? "not calibrated"
-				});
+					DataGridViewRowCollection rows = gridCalib.Rows;
+					string text2 = ((!id.StartsWith("Side")) ? (id switch
+					{
+						"TiltL" => "Wheel tilt left", 
+						"TiltR" => "Wheel tilt right", 
+						"Scroll" => "Scroll click", 
+						"M1" => "M1 (upper)", 
+						_ => "M2 (lower)", 
+					}) : ("Side " + id.Substring(4)));
+					rows.Add(new object[2]
+					{
+						text2,
+						CalibratedLabel(id) ?? "not calibrated"
+					});
+				}
 			}
 			// The profile's own values, not HID reads: this runs on the UI thread on every profile change (also
 			// while a game is in front), and every device transfer belongs to the Service's device worker.
@@ -2912,9 +2984,11 @@ internal class MainForm : Form
 		}
 		FilterGames();
 		gamesList.ResumeLayout();
-		Control focusRow = (focus == null) ? null : GameRows().FirstOrDefault((Control r) => r.Tag == focus);
+		FillNearRows();
+		GameRowPanel focusRow = (focus == null) ? null : GameRows().FirstOrDefault((GameRowPanel r) => r.Tag == focus);
 		if (focusRow != null)
 		{
+			focusRow.EnsureFilled();
 			focusRow.Controls.OfType<PillButton>().First().Focus();
 			// The whole row, not just the button.
 			gamesList.ScrollControlIntoView(focusRow);
@@ -2922,9 +2996,9 @@ internal class MainForm : Form
 	}
 
 	// One per game; the list also holds gamesEmpty.
-	private IEnumerable<Control> GameRows()
+	private IEnumerable<GameRowPanel> GameRows()
 	{
-		return gamesList.Controls.OfType<Panel>();
+		return gamesList.Controls.OfType<GameRowPanel>();
 	}
 
 	private bool MatchesSearch(GameRule g)
