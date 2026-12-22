@@ -128,7 +128,7 @@ internal class DarkCombo : Control
 	{
 		base.DoubleBuffered = true;
 		base.Cursor = Cursors.Hand;
-		base.Height = 30;
+		base.Height = Theme.Px(30);
 		base.Font = Theme.F(10f, (FontStyle)1);
 		base.BackColor = Theme.Bg;
 		base.TabStop = true;
@@ -178,7 +178,7 @@ internal class DarkCombo : Control
 		Theme.Quality(g);
 		g.Clear(base.BackColor);
 		// Rounded field, like every other control on the page now.
-		using (GraphicsPath r = Theme.Round(new RectangleF(0.5f, 0.5f, base.Width - 1.5f, base.Height - 1.5f), 6f))
+		using (GraphicsPath r = Theme.Round(new RectangleF(0.5f, 0.5f, base.Width - 1.5f, base.Height - 1.5f), Theme.Px(6f)))
 		{
 			using (SolidBrush b = new SolidBrush(base.Enabled ? Color.FromArgb(40, 40, 44) : Color.FromArgb(34, 34, 36)))
 			{
@@ -187,20 +187,20 @@ internal class DarkCombo : Control
 			using Pen p = new Pen((open || (base.Focused && base.Enabled)) ? Theme.Green : Color.FromArgb(78, 78, 84));
 			g.DrawPath(p, r);
 		}
-		Tx.Left(g, SelectedItem?.ToString() ?? "", base.Font, base.Enabled ? Theme.Text : Theme.Dim, new RectangleF(10f, 0f, base.Width - 34, base.Height));
-		float ax = base.Width - 18;
+		Tx.Left(g, SelectedItem?.ToString() ?? "", base.Font, base.Enabled ? Theme.Text : Theme.Dim, new RectangleF(Theme.Px(10f), 0f, base.Width - Theme.Px(34), base.Height));
+		float ax = base.Width - Theme.Px(18);
 		float ay = (float)base.Height / 2f;
 		// A thin chevron rather than a filled triangle.
-		float dy = open ? -2.5f : 2.5f;
-		using Pen chev = new Pen(Color.FromArgb(200, 200, 200), 1.6f);
+		float dy = open ? -Theme.Px(2.5f) : Theme.Px(2.5f);
+		using Pen chev = new Pen(Color.FromArgb(200, 200, 200), Theme.Px(1.6f));
 		chev.StartCap = LineCap.Round;
 		chev.EndCap = LineCap.Round;
 		chev.LineJoin = LineJoin.Round;
 		g.DrawLines(chev, new PointF[3]
 		{
-			new PointF(ax - 4.5f, ay - dy),
+			new PointF(ax - Theme.Px(4.5f), ay - dy),
 			new PointF(ax, ay + dy),
-			new PointF(ax + 4.5f, ay - dy)
+			new PointF(ax + Theme.Px(4.5f), ay - dy)
 		});
 	}
 
@@ -227,10 +227,10 @@ internal class DarkCombo : Control
 			BackColor = Color.Black,
 			ForeColor = Theme.Text,
 			DrawMode = (DrawMode)1,
-			ItemHeight = 25,
+			ItemHeight = Theme.Px(25),
 			Font = Theme.P(10f, (FontStyle)0),
 			Width = base.Width,
-			Height = rows * 25 + 2,
+			Height = rows * Theme.Px(25) + 2,
 			IntegralHeight = false
 		};
 		foreach (object it in Items)
@@ -249,7 +249,7 @@ internal class DarkCombo : Control
 			try
 			{
 				d.Graphics.FillRectangle((Brush)(object)val, d.Bounds);
-				Tx.Left(d.Graphics, list.Items[d.Index].ToString(), ((Control)list).Font, (d.Index == sel) ? Theme.Green : Theme.Text, new RectangleF(d.Bounds.X + 6, d.Bounds.Y, d.Bounds.Width - 8, d.Bounds.Height));
+				Tx.Left(d.Graphics, list.Items[d.Index].ToString(), ((Control)list).Font, (d.Index == sel) ? Theme.Green : Theme.Text, new RectangleF(d.Bounds.X + Theme.Px(6), d.Bounds.Y, d.Bounds.Width - Theme.Px(8), d.Bounds.Height));
 			}
 			finally
 			{
@@ -345,14 +345,14 @@ internal class DarkCombo : Control
 		Form form = base.FindForm();
 		Point at = ((Control)form).PointToClient(base.Parent.PointToScreen(new Point(base.Left, base.Bottom)));
 		int want = Math.Min(Items.Count, 9);
-		int below = (form.ClientSize.Height - at.Y - 8) / 25;
-		int above = (at.Y - base.Height - 8) / 25;
+		int below = (form.ClientSize.Height - at.Y - Theme.Px(8)) / Theme.Px(25);
+		int above = (at.Y - base.Height - Theme.Px(8)) / Theme.Px(25);
 		bool up = below < want && above > below;
 		int rows = Math.Max(1, Math.Min(want, up ? above : below));
 		if (up)
 		{
 			// The list is 2 px higher than its rows and has a 1 px edge on each side.
-			at.Y -= base.Height + rows * 25 + 4;
+			at.Y -= base.Height + rows * Theme.Px(25) + 4;
 		}
 		ListBox list = BuildList(rows, (int i) =>
 		{

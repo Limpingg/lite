@@ -31,7 +31,7 @@ internal class KeyCapture : Control
 	{
 		base.SetStyle((ControlStyles)139778, true);
 		base.TabStop = true;
-		base.Height = 44;
+		base.Height = Theme.Px(44);
 		base.Cursor = Cursors.Hand;
 	}
 

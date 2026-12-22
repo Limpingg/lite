@@ -15,8 +15,8 @@ internal class MouseSideView : MouseView
 		Theme.DotGrid(g, base.ClientRectangle);
 		hits.Clear();
 		float cx = (float)base.Width / 2f;
-		float cy = (float)base.Height / 2f - 4f;
-		float s = Math.Clamp((float)base.Height / 380f, 0.8f, 1.5f);
+		float cy = (float)base.Height / 2f - Theme.Px(4f);
+		float s = Math.Clamp((float)base.Height / 380f, Theme.Px(0.8f), Theme.Px(1.5f));
 		GraphicsPath path = new GraphicsPath();
 		try
 		{
@@ -36,7 +36,7 @@ internal class MouseSideView : MouseView
 			try
 			{
 				g.FillPath((Brush)(object)fb, path);
-				Pen op = new Pen(Color.FromArgb(90, 90, 90), 1.4f);
+				Pen op = new Pen(Color.FromArgb(90, 90, 90), Theme.Px(1.4f));
 				try
 				{
 					g.DrawPath(op, path);
@@ -87,19 +87,19 @@ internal class MouseSideView : MouseView
 						SolidBrush cb = new SolidBrush(Color.FromArgb(24, 24, 24));
 						try
 						{
-							float rowGap = Math.Min(58f, (float)(base.Height - 90) / 6f);
+							float rowGap = Math.Min(Theme.Px(58f), (float)(base.Height - Theme.Px(90)) / 6f);
 							float top = cy - rowGap * 2.5f;
 							for (int i = 0; i < 12; i++)
 							{
 								bool left = i < 6;
 								int row = (left ? i : (i - 6));
 								float y = top + (float)row * rowGap;
-								float ccx = (left ? (cx - 175f * Math.Max(s, 0.9f)) : (cx + 175f * Math.Max(s, 0.9f)));
+								float ccx = (left ? (cx - 175f * Math.Max(s, Theme.Px(0.9f))) : (cx + 175f * Math.Max(s, Theme.Px(0.9f))));
 								string id = "Side" + (i + 1);
 								bool hot = Hot(id);
-								RectangleF circle = new RectangleF(ccx - 16f, y - 16f, 32f, 32f);
+								RectangleF circle = new RectangleF(ccx - Theme.Px(16f), y - Theme.Px(16f), Theme.Px(32f), Theme.Px(32f));
 								g.FillEllipse((Brush)(object)cb, circle);
-								Pen rp2 = new Pen(hot ? Theme.Green : Color.FromArgb(120, 120, 120), hot ? 2f : 1.3f);
+								Pen rp2 = new Pen(hot ? Theme.Green : Color.FromArgb(120, 120, 120), hot ? Theme.Px(2f) : Theme.Px(1.3f));
 								try
 								{
 									g.DrawEllipse(rp2, circle);
@@ -114,11 +114,11 @@ internal class MouseSideView : MouseView
 								bool deadMacro = mapped && ProtectedGame && KeyTarget.IsMacro(Profile.Buttons[id].Key);
 								SizeF size = Tx.Measure(text, f);
 								// A long macro name stays inside the window and ends in "...".
-								size.Width = Math.Min(size.Width, Math.Max(40f, left ? (ccx - 36f) : (base.Width - ccx - 36f)));
-								float tx = (left ? (ccx - 28f - size.Width) : (ccx + 28f));
+								size.Width = Math.Min(size.Width, Math.Max(Theme.Px(40f), left ? (ccx - Theme.Px(36f)) : (base.Width - ccx - Theme.Px(36f))));
+								float tx = (left ? (ccx - Theme.Px(28f) - size.Width) : (ccx + Theme.Px(28f)));
 								RectangleF rect2 = new RectangleF(tx, y - size.Height / 2f, size.Width, size.Height);
-								Tx.Left(g, text, f, deadMacro ? Theme.Amber : mapped ? Theme.Green : Theme.Text, RectangleF.Inflate(rect2, 2f, 2f));
-								hits.Add((RectangleF.Union(RectangleF.Inflate(rect2, 8f, 6f), circle), id));
+								Tx.Left(g, text, f, deadMacro ? Theme.Amber : mapped ? Theme.Green : Theme.Text, RectangleF.Inflate(rect2, Theme.Px(2f), Theme.Px(2f)));
+								hits.Add((RectangleF.Union(RectangleF.Inflate(rect2, Theme.Px(8f), Theme.Px(6f)), circle), id));
 							}
 						}
 						finally

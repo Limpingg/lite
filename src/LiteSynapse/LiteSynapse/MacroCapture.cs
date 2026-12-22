@@ -18,27 +18,27 @@ internal static class MacroCapture
 	{
 		vk = 0;
 		ext = false;
-		Form dlg = Dialog("Add a key", 380, 260);
+		Form dlg = Dialog("Add a key", Theme.Px(380), Theme.Px(260));
 		Label help = new Label
 		{
 			Text = "Press the key to add. It is added as a press and a release.",
 			AutoSize = false,
-			Location = new Point(24, 54),
-			Size = new Size(332, 40),
+			Location = new Point(Theme.Px(24), Theme.Px(54)),
+			Size = new Size(Theme.Px(332), Theme.Px(40)),
 			ForeColor = Theme.Dim,
 			BackColor = Color.Transparent,
 			Font = Theme.P(9.5f, (FontStyle)0)
 		};
 		KeyCapture cap = new KeyCapture
 		{
-			Location = new Point(24, 100),
-			Width = 332
+			Location = new Point(Theme.Px(24), Theme.Px(100)),
+			Width = Theme.Px(332)
 		};
 		DarkCombo keys = cap.KeyList();
-		keys.Bounds = new Rectangle(24, 154, 332, 30);
+		keys.Bounds = new Rectangle(Theme.Px(24), Theme.Px(154), Theme.Px(332), Theme.Px(30));
 		PillButton ok = Button("ADD", 0, 0, primary: true);
 		PillButton cancel = Button("CANCEL", 0, 0);
-		Ui.Line(356 - ok.Width - cancel.Width - 8, 206, 8, ok, cancel);
+		Ui.Line(Theme.Px(356) - ok.Width - cancel.Width - Theme.Px(8), Theme.Px(206), Theme.Px(8), ok, cancel);
 		((Control)ok).Enabled = false;
 		cap.Captured += () => { ((Control)ok).Enabled = cap.Vk != 0; };
 		int capturedVk = 0;
@@ -62,7 +62,7 @@ internal static class MacroCapture
 	public static bool AskMouse(IWin32Window owner, out int button)
 	{
 		button = 0;
-		Form dlg = Dialog("Add a mouse button", 360, 300);
+		Form dlg = Dialog("Add a mouse button", Theme.Px(360), Theme.Px(300));
 		int[] picked = new int[1];
 		(int Button, string Text)[] choices = new (int, string)[5]
 		{
@@ -75,8 +75,8 @@ internal static class MacroCapture
 		int y = 54;
 		foreach ((int b, string text) in choices)
 		{
-			PillButton pb = Button(text, 24, y);
-			((Control)pb).Width = 312;
+			PillButton pb = Button(text, Theme.Px(24), Theme.Px(y));
+			((Control)pb).Width = Theme.Px(312);
 			int bb = b;
 			((Control)pb).Click += (object _, EventArgs _) => { picked[0] = bb; dlg.DialogResult = (DialogResult)1; };
 			((Control)dlg).Controls.Add((Control)(object)pb);
@@ -92,14 +92,14 @@ internal static class MacroCapture
 	// discard it.
 	public static DialogResult AskRecording(IWin32Window owner, string macro)
 	{
-		using Form dlg = Dialog("Recording done", 360, 210);
+		using Form dlg = Dialog("Recording done", Theme.Px(360), Theme.Px(210));
 		dlg.Controls.Add(new Label
 		{
 			Text = "\"" + macro + "\" already has steps.",
 			AutoSize = false,
 			AutoEllipsis = true,
-			Location = new Point(24, 24),
-			Size = new Size(312, 24),
+			Location = new Point(Theme.Px(24), Theme.Px(24)),
+			Size = new Size(Theme.Px(312), Theme.Px(24)),
 			ForeColor = Theme.Dim,
 			BackColor = Color.Transparent,
 			Font = Theme.P(9.5f, (FontStyle)0)
@@ -113,8 +113,8 @@ internal static class MacroCapture
 		int y = 64;
 		foreach ((DialogResult answer, string text) in choices)
 		{
-			PillButton b = Button(text, 24, y);
-			b.Width = 312;
+			PillButton b = Button(text, Theme.Px(24), Theme.Px(y));
+			b.Width = Theme.Px(312);
 			b.Click += (object _, EventArgs _) => dlg.DialogResult = answer;
 			dlg.Controls.Add(b);
 			y += 44;
@@ -131,20 +131,20 @@ internal static class MacroCapture
 		List<MacroEdit.Recorded> events = new List<MacroEdit.Recorded>();
 		Stopwatch clock = new Stopwatch();
 
-		DarkDialog dlg = Dialog("Record a macro", 460, 440);
+		DarkDialog dlg = Dialog("Record a macro", Theme.Px(460), Theme.Px(440));
 		// Esc is a key to record here.
 		dlg.EscCloses = false;
 
 		RecordArea area = new RecordArea
 		{
-			Location = new Point(24, 54),
-			Size = new Size(412, 150),
+			Location = new Point(Theme.Px(24), Theme.Px(54)),
+			Size = new Size(Theme.Px(412), Theme.Px(150)),
 			Text = "Press keys and mouse buttons here.\nThey are recorded in order.\n\nHold Esc for a second to leave this box."
 		};
 		Label count = new Label
 		{
-			Location = new Point(24, 210),
-			Size = new Size(412, 24),
+			Location = new Point(Theme.Px(24), Theme.Px(210)),
+			Size = new Size(Theme.Px(412), Theme.Px(24)),
 			Text = "0 events",
 			ForeColor = Theme.Green,
 			Font = Theme.P(10f, (FontStyle)1),
@@ -229,21 +229,21 @@ internal static class MacroCapture
 		area.MouseUp += (object _, MouseEventArgs e) => AddMouse(e.Button, down: false);
 
 		// Timing choice.
-		Label tLbl = new Label { Text = "Timing:", Location = new Point(24, 244), AutoSize = true, ForeColor = Theme.Text, Font = Theme.P(10f, (FontStyle)1), BackColor = Color.Transparent };
-		RadioButton rRec = Radio("Keep the real timing", 24, 272, true);
-		RadioButton rNone = Radio("No waits (all at once)", 24, 300, false);
-		RadioButton rFix = Radio("Fixed 20 ms between steps", 24, 328, false);
+		Label tLbl = new Label { Text = "Timing:", Location = new Point(Theme.Px(24), Theme.Px(244)), AutoSize = true, ForeColor = Theme.Text, Font = Theme.P(10f, (FontStyle)1), BackColor = Color.Transparent };
+		RadioButton rRec = Radio("Keep the real timing", Theme.Px(24), Theme.Px(272), true);
+		RadioButton rNone = Radio("No waits (all at once)", Theme.Px(24), Theme.Px(300), false);
+		RadioButton rFix = Radio("Fixed 20 ms between steps", Theme.Px(24), Theme.Px(328), false);
 		((Control)dlg).Controls.Add((Control)(object)tLbl);
 		((Control)dlg).Controls.Add((Control)(object)rRec);
 		((Control)dlg).Controls.Add((Control)(object)rNone);
 		((Control)dlg).Controls.Add((Control)(object)rFix);
 
 		// Laid out without overlap inside the ~436px usable width: CLEAR left, then DONE and CANCEL right-aligned.
-		PillButton clear = Button("CLEAR", 24, 368);
-		PillButton cancel = Button("CANCEL", 0, 368);
-		done = Button("DONE", 0, 368, primary: true);
-		((Control)cancel).Left = 436 - ((Control)cancel).Width;
-		((Control)done).Left = ((Control)cancel).Left - ((Control)done).Width - 8;
+		PillButton clear = Button("CLEAR", Theme.Px(24), Theme.Px(368));
+		PillButton cancel = Button("CANCEL", 0, Theme.Px(368));
+		done = Button("DONE", 0, Theme.Px(368), primary: true);
+		((Control)cancel).Left = Theme.Px(436) - ((Control)cancel).Width;
+		((Control)done).Left = ((Control)cancel).Left - ((Control)done).Width - Theme.Px(8);
 		((Control)clear).Click += (object _, EventArgs _) => { events.Clear(); held.Clear(); clock.Reset(); count.Text = "0 events"; ((Control)area).Focus(); };
 		((Control)done).Click += (object _, EventArgs _) => { dlg.DialogResult = (DialogResult)1; };
 		((Control)cancel).Click += (object _, EventArgs _) => { dlg.DialogResult = (DialogResult)2; };
@@ -342,8 +342,8 @@ internal static class MacroCapture
 		PillButton b = new PillButton { Primary = primary };
 		((Control)b).Text = text;
 		((Control)b).Location = new Point(x, y);
-		((Control)b).Width = Math.Max(76, TextRenderer.MeasureText(text, Theme.F(9.5f, (FontStyle)1)).Width + 28);
-		((Control)b).Height = 34;
+		((Control)b).Width = Math.Max(Theme.Px(76), TextRenderer.MeasureText(text, Theme.F(9.5f, (FontStyle)1)).Width + Theme.Px(28));
+		((Control)b).Height = Theme.Px(34);
 		return b;
 	}
 

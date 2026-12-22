@@ -46,13 +46,13 @@ internal static class AppIcon
 	// One icon for the process. Icon.FromHandle does not own the handle, so the old version leaked an HICON
 	// (and its two bitmaps) every time a window was built; this one makes an owning copy and frees the
 	// original. Forms never dispose Form.Icon, so sharing it is safe.
-	public static Icon Icon(int size = 32)
+	public static Icon Icon()
 	{
 		if (cached != null)
 		{
 			return cached;
 		}
-		using Bitmap b = Make(size);
+		using Bitmap b = Make(Theme.Px(32));
 		nint h = b.GetHicon();
 		try
 		{

@@ -27,14 +27,14 @@ internal class AssignPanel : Panel
 		("CTRL", Keys.Control), ("SHIFT", Keys.Shift), ("ALT", Keys.Alt), ("WIN", Keys.None)
 	};
 
-	private const int Pad = 20;
+	private static int Pad => Theme.Px(20);
 
 	// Below the five choices: the key box, the list or the note of the one that is picked.
-	private const int BodyTop = 240;
+	private static int BodyTop => Theme.Px(240);
 
-	private const int ButtonsTop = 364;
+	private static int ButtonsTop => Theme.Px(364);
 
-	public const int PanelHeight = 410;
+	public static int PanelHeight => Theme.Px(410);
 
 	// The button and what it does from now on; null puts it back to its default.
 	public Action<string, KeyTarget> OnSave;
@@ -86,18 +86,18 @@ internal class AssignPanel : Panel
 	{
 		base.DoubleBuffered = true;
 		base.BackColor = Color.FromArgb(24, 24, 24);
-		base.Size = new Size(320, PanelHeight);
+		base.Size = new Size(Theme.Px(320), PanelHeight);
 		base.Visible = false;
 		int width = base.Width - 2 * Pad;
 		modeButtons = Modes.Select((string name, int i) =>
 		{
-			ChoiceButton b = new ChoiceButton { Text = name, Bounds = new Rectangle(Pad, 52 + i * 36, width, 30) };
+			ChoiceButton b = new ChoiceButton { Text = name, Bounds = new Rectangle(Pad, Theme.Px(52 + i * 36), width, Theme.Px(30)) };
 			b.Click += (object _, EventArgs _) => SetMode(i);
 			return b;
 		}).ToArray();
 		modButtons = Modifiers.Select(((string Text, Keys Held) m, int i) =>
 		{
-			ChoiceButton b = new ChoiceButton { Text = m.Text, Bounds = new Rectangle(Pad + i * 72, BodyTop + 48, 64, 28) };
+			ChoiceButton b = new ChoiceButton { Text = m.Text, Bounds = new Rectangle(Pad + Theme.Px(i * 72), BodyTop + Theme.Px(48), Theme.Px(64), Theme.Px(28)) };
 			b.Click += (object _, EventArgs _) =>
 			{
 				mods.Click(m.Text);
@@ -106,9 +106,9 @@ internal class AssignPanel : Panel
 			return b;
 		}).ToArray();
 		keyList = cap.KeyList();
-		keyList.Bounds = new Rectangle(Pad, BodyTop + 84, width, 30);
-		cap.Bounds = new Rectangle(Pad, BodyTop, width, 40);
-		macros.Bounds = ready.Bounds = new Rectangle(Pad, BodyTop, width, 30);
+		keyList.Bounds = new Rectangle(Pad, BodyTop + Theme.Px(84), width, Theme.Px(30));
+		cap.Bounds = new Rectangle(Pad, BodyTop, width, Theme.Px(40));
+		macros.Bounds = ready.Bounds = new Rectangle(Pad, BodyTop, width, Theme.Px(30));
 		base.Controls.AddRange(modeButtons);
 		base.Controls.Add(cap);
 		base.Controls.AddRange(modButtons);
@@ -240,7 +240,7 @@ internal class AssignPanel : Panel
 		save.Visible = editable;
 		save.Enabled = mode == ModeDefault || Target() != null;
 		cancel.Text = editable ? "CANCEL" : "CLOSE";
-		Ui.Line(Pad, ButtonsTop, 8, editable ? new Control[2] { save, cancel } : new Control[1] { cancel });
+		Ui.Line(Pad, ButtonsTop, Theme.Px(8), editable ? new Control[2] { save, cancel } : new Control[1] { cancel });
 		base.Invalidate();
 	}
 
@@ -275,33 +275,33 @@ internal class AssignPanel : Panel
 		Theme.Quality(g);
 		using (SolidBrush head = new SolidBrush(Color.FromArgb(30, 30, 30)))
 		{
-			g.FillRectangle(head, 1, 1, base.Width - 2, 40);
+			g.FillRectangle(head, 1, 1, base.Width - 2, Theme.Px(40));
 		}
 		using (Pen edge = new Pen(Color.FromArgb(90, 90, 90)))
 		{
 			g.DrawRectangle(edge, 0, 0, base.Width - 1, base.Height - 1);
-			g.DrawLine(edge, 1, 42, base.Width - 2, 42);
+			g.DrawLine(edge, 1, Theme.Px(42), base.Width - 2, Theme.Px(42));
 		}
-		using (Pen x = new Pen(Color.Silver, 1.6f))
+		using (Pen x = new Pen(Color.Silver, Theme.Px(1.6f)))
 		{
-			g.DrawLine(x, base.Width - 28, 14, base.Width - 16, 26);
-			g.DrawLine(x, base.Width - 16, 14, base.Width - 28, 26);
+			g.DrawLine(x, base.Width - Theme.Px(28), Theme.Px(14), base.Width - Theme.Px(16), Theme.Px(26));
+			g.DrawLine(x, base.Width - Theme.Px(16), Theme.Px(14), base.Width - Theme.Px(28), Theme.Px(26));
 		}
-		Tx.Center(g, title, Theme.P(10f), Color.Silver, new RectangleF(0f, 0f, base.Width, 42f));
+		Tx.Center(g, title, Theme.P(10f), Color.Silver, new RectangleF(0f, 0f, base.Width, Theme.Px(42f)));
 		if (!editable)
 		{
-			Tx.Wrap(g, "This button is handled by the mouse itself, so LiteSynapse can't change it.", Theme.P(10f), Color.Silver, new RectangleF(Pad, 60f, base.Width - 2 * Pad, 80f));
+			Tx.Wrap(g, "This button is handled by the mouse itself, so LiteSynapse can't change it.", Theme.P(10f), Color.Silver, new RectangleF(Pad, Theme.Px(60f), base.Width - 2 * Pad, Theme.Px(80f)));
 			return;
 		}
-		int top = (macros.Visible || ready.Visible) ? (BodyTop + 38) : (BodyTop + 4);
+		int top = (macros.Visible || ready.Visible) ? (BodyTop + Theme.Px(38)) : (BodyTop + Theme.Px(4));
 		bool warn = mode == ModeMacro && ProtectedGame();
-		Tx.Wrap(g, Note(), Theme.P(9.5f), warn ? Theme.Amber : Color.Silver, new RectangleF(Pad, top, base.Width - 2 * Pad, ButtonsTop - top - 4));
+		Tx.Wrap(g, Note(), Theme.P(9.5f), warn ? Theme.Amber : Color.Silver, new RectangleF(Pad, top, base.Width - 2 * Pad, ButtonsTop - top - Theme.Px(4)));
 	}
 
 	protected override void OnMouseClick(MouseEventArgs e)
 	{
 		base.OnMouseClick(e);
-		if (e.Y < 42 && e.X > base.Width - 40)
+		if (e.Y < Theme.Px(42) && e.X > base.Width - Theme.Px(40))
 		{
 			Close();
 		}

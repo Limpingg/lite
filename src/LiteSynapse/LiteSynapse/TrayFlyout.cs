@@ -8,9 +8,9 @@ namespace LiteSynapse;
 
 internal sealed class TrayFlyout : Form
 {
-	private const int W = 360;
+	private static int W => Theme.Px(360);
 
-	private const int H = 428;
+	private static int H => Theme.Px(428);
 
 	private readonly Service svc;
 
@@ -65,19 +65,19 @@ internal sealed class TrayFlyout : Form
 		//IL_0398: Unknown result type (might be due to invalid IL or missing references)
 		//IL_03a2: Expected Obj, but got Unknown
 		DarkCombo darkCombo = new DarkCombo();
-		((Control)darkCombo).Location = new Point(78, 116);
-		((Control)darkCombo).Width = 252;
+		((Control)darkCombo).Location = new Point(Theme.Px(78), Theme.Px(116));
+		((Control)darkCombo).Width = Theme.Px(252);
 		((Control)darkCombo).BackColor = Theme.Top;
 		darkCombo.Inline = true;
 		cbMouse = darkCombo;
 		DarkCombo darkCombo2 = new DarkCombo();
-		((Control)darkCombo2).Location = new Point(78, 192);
-		((Control)darkCombo2).Width = 252;
+		((Control)darkCombo2).Location = new Point(Theme.Px(78), Theme.Px(192));
+		((Control)darkCombo2).Width = Theme.Px(252);
 		((Control)darkCombo2).BackColor = Theme.Top;
 		darkCombo2.Inline = true;
 		cbKb = darkCombo2;
 		Toggle toggle = new Toggle();
-		((Control)toggle).Location = new Point(300, 306);
+		((Control)toggle).Location = new Point(Theme.Px(300), Theme.Px(306));
 		((Control)toggle).BackColor = Color.FromArgb(30, 30, 30);
 		auto = toggle;
 		IconBtn iconBtn = new IconBtn
@@ -85,7 +85,7 @@ internal sealed class TrayFlyout : Form
 			Glyph = "⚙",
 			Tip = "Settings"
 		};
-		((Control)iconBtn).Location = new Point(304, 20);
+		((Control)iconBtn).Location = new Point(Theme.Px(304), Theme.Px(20));
 		((Control)iconBtn).BackColor = Theme.Top;
 		gear = iconBtn;
 		status = "";
@@ -97,14 +97,14 @@ internal sealed class TrayFlyout : Form
 		base.TopMost = true;
 		base.StartPosition = (FormStartPosition)0;
 		base.BackColor = Theme.Top;
-		base.ClientSize = new Size(360, 428);
+		base.ClientSize = new Size(W, H);
 		base.DoubleBuffered = true;
 		base.Font = Theme.F(10f, (FontStyle)0);
 		Rectangle area = Screen.FromPoint(cursor).WorkingArea;
-		int x = Math.Clamp(cursor.X - 180, area.Left + 8, area.Right - 360 - 8);
-		int y = ((cursor.Y > area.Top + area.Height / 2) ? (area.Bottom - 428 - 8) : (area.Top + 8));
+		int x = Math.Clamp(cursor.X - W / 2, area.Left + Theme.Px(8), area.Right - W - Theme.Px(8));
+		int y = ((cursor.Y > area.Top + area.Height / 2) ? (area.Bottom - H - Theme.Px(8)) : (area.Top + Theme.Px(8)));
 		base.Location = new Point(x, y);
-		logo = AppIcon.Make(40);
+		logo = AppIcon.Make(Theme.Px(40));
 		base.Controls.AddRange(new Control[4] { cbMouse, cbKb, auto, gear });
 		cbMouse.SelectedIndexChanged += () =>
 		{
@@ -236,7 +236,7 @@ internal sealed class TrayFlyout : Form
 	protected override void OnMouseClick(MouseEventArgs e)
 	{
 		base.OnMouseClick(e);
-		if (e.Y >= 372)
+		if (e.Y >= Theme.Px(372))
 		{
 			UiHost.ShowWindow(svc);
 			base.Close();
@@ -264,11 +264,11 @@ internal sealed class TrayFlyout : Form
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
 		g.Clear(Theme.Top);
-		g.DrawImage((Image)(object)logo, 20, 16, 40, 40);
+		g.DrawImage((Image)(object)logo, Theme.Px(20), Theme.Px(16), Theme.Px(40), Theme.Px(40));
 		Font f = Theme.P(14f, (FontStyle)1);
 		try
 		{
-			Tx.Left(g, "LiteSynapse", f, Color.White, new RectangleF(72f, 16f, 220f, 24f));
+			Tx.Left(g, "LiteSynapse", f, Color.White, new RectangleF(Theme.Px(72f), Theme.Px(16f), Theme.Px(220f), Theme.Px(24f)));
 		}
 		finally
 		{
@@ -286,7 +286,7 @@ internal sealed class TrayFlyout : Form
 			{
 				s = ((devices == 1) ? "1 device connected" : "No devices found");
 			}
-			Tx.Left(g2, s, f2, Theme.Dim, new RectangleF(72f, 40f, 240f, 18f));
+			Tx.Left(g2, s, f2, Theme.Dim, new RectangleF(Theme.Px(72f), Theme.Px(40f), Theme.Px(240f), Theme.Px(18f)));
 		}
 		finally
 		{
@@ -294,7 +294,7 @@ internal sealed class TrayFlyout : Form
 		Pen p = new Pen(Color.FromArgb(40, 40, 40));
 		try
 		{
-			g.DrawLine(p, 0, 72, 360, 72);
+			g.DrawLine(p, 0, Theme.Px(72), W, Theme.Px(72));
 		}
 		finally
 		{
@@ -303,12 +303,12 @@ internal sealed class TrayFlyout : Form
 		Font f3 = Theme.P(8f, (FontStyle)1);
 		try
 		{
-			Tx.Center(g, "PROFILES", f3, Theme.Dim, new RectangleF(0f, 80f, 360f, 22f));
+			Tx.Center(g, "PROFILES", f3, Theme.Dim, new RectangleF(0f, Theme.Px(80f), W, Theme.Px(22f)));
 			Pen p2 = new Pen(Color.FromArgb(50, 50, 50));
 			try
 			{
-				g.DrawLine(p2, 20, 91, 128, 91);
-				g.DrawLine(p2, 232, 91, 340, 91);
+				g.DrawLine(p2, Theme.Px(20), Theme.Px(91), Theme.Px(128), Theme.Px(91));
+				g.DrawLine(p2, Theme.Px(232), Theme.Px(91), Theme.Px(340), Theme.Px(91));
 			}
 			finally
 			{
@@ -318,20 +318,20 @@ internal sealed class TrayFlyout : Form
 		finally
 		{
 		}
-		DrawMouseIcon(g, 26f, 112f);
+		DrawMouseIcon(g, Theme.Px(26f), Theme.Px(112f));
 		Font f4 = Theme.P(7.5f, (FontStyle)0);
 		try
 		{
-			Tx.Left(g, "RAZER NAGA LEFT-HANDED EDITION", f4, Theme.Dim, new RectangleF(78f, 150f, 260f, 16f));
+			Tx.Left(g, "RAZER NAGA LEFT-HANDED EDITION", f4, Theme.Dim, new RectangleF(Theme.Px(78f), Theme.Px(150f), Theme.Px(260f), Theme.Px(16f)));
 		}
 		finally
 		{
 		}
-		DrawKeyboardIcon(g, 24f, 194f);
+		DrawKeyboardIcon(g, Theme.Px(24f), Theme.Px(194f));
 		Font f5 = Theme.P(7.5f, (FontStyle)0);
 		try
 		{
-			Tx.Left(g, "RAZER BLACKWIDOW LITE", f5, Theme.Dim, new RectangleF(78f, 226f, 260f, 16f));
+			Tx.Left(g, "RAZER BLACKWIDOW LITE", f5, Theme.Dim, new RectangleF(Theme.Px(78f), Theme.Px(226f), Theme.Px(260f), Theme.Px(16f)));
 		}
 		finally
 		{
@@ -339,13 +339,13 @@ internal sealed class TrayFlyout : Form
 		Pen p3 = new Pen(Color.FromArgb(40, 40, 40));
 		try
 		{
-			g.DrawLine(p3, 0, 258, 360, 258);
+			g.DrawLine(p3, 0, Theme.Px(258), W, Theme.Px(258));
 		}
 		finally
 		{
 			((IDisposable)p3)?.Dispose();
 		}
-		GraphicsPath gp = Theme.Round(new RectangleF(16f, 270f, 328f, 90f), 6f);
+		GraphicsPath gp = Theme.Round(new RectangleF(Theme.Px(16f), Theme.Px(270f), Theme.Px(328f), Theme.Px(90f)), Theme.Px(6f));
 		try
 		{
 			SolidBrush b = new SolidBrush(Color.FromArgb(30, 30, 30));
@@ -365,7 +365,7 @@ internal sealed class TrayFlyout : Form
 		SolidBrush b2 = new SolidBrush((svc.Mouse == null) ? Color.FromArgb(230, 120, 80) : Theme.Green);
 		try
 		{
-			g.FillEllipse((Brush)(object)b2, 32, 288, 9, 9);
+			g.FillEllipse((Brush)(object)b2, Theme.Px(32), Theme.Px(288), Theme.Px(9), Theme.Px(9));
 		}
 		finally
 		{
@@ -374,7 +374,7 @@ internal sealed class TrayFlyout : Form
 		Font f6 = Theme.P(9.5f, (FontStyle)0);
 		try
 		{
-			Tx.Left(g, status, f6, Theme.Text, new RectangleF(50f, 281f, 280f, 26f));
+			Tx.Left(g, status, f6, Theme.Text, new RectangleF(Theme.Px(50f), Theme.Px(281f), Theme.Px(280f), Theme.Px(26f)));
 		}
 		finally
 		{
@@ -382,7 +382,7 @@ internal sealed class TrayFlyout : Form
 		Font f7 = Theme.P(9.5f, (FontStyle)0);
 		try
 		{
-			Tx.Left(g, "Switch profiles by game automatically", f7, Theme.Text, new RectangleF(32f, 304f, 250f, 28f));
+			Tx.Left(g, "Switch profiles by game automatically", f7, Theme.Text, new RectangleF(Theme.Px(32f), Theme.Px(304f), Theme.Px(250f), Theme.Px(28f)));
 		}
 		finally
 		{
@@ -390,7 +390,7 @@ internal sealed class TrayFlyout : Form
 		Font f8 = Theme.P(8f, (FontStyle)0);
 		try
 		{
-			Tx.Left(g, svc.Auto ? "Follows the program in front" : "Manual: the profile you picked stays", f8, Theme.Dim, new RectangleF(32f, 330f, 296f, 18f));
+			Tx.Left(g, svc.Auto ? "Follows the program in front" : "Manual: the profile you picked stays", f8, Theme.Dim, new RectangleF(Theme.Px(32f), Theme.Px(330f), Theme.Px(296f), Theme.Px(18f)));
 		}
 		finally
 		{
@@ -398,7 +398,7 @@ internal sealed class TrayFlyout : Form
 		SolidBrush b3 = new SolidBrush(Color.FromArgb(8, 8, 8));
 		try
 		{
-			g.FillRectangle((Brush)(object)b3, 0, 372, 360, 56);
+			g.FillRectangle((Brush)(object)b3, 0, Theme.Px(372), W, H - Theme.Px(372));
 		}
 		finally
 		{
@@ -407,17 +407,17 @@ internal sealed class TrayFlyout : Form
 		Pen p4 = new Pen(Color.FromArgb(40, 40, 40));
 		try
 		{
-			g.DrawLine(p4, 0, 372, 360, 372);
+			g.DrawLine(p4, 0, Theme.Px(372), W, Theme.Px(372));
 		}
 		finally
 		{
 			((IDisposable)p4)?.Dispose();
 		}
-		g.DrawImage((Image)(object)logo, 102, 382, 36, 36);
+		g.DrawImage((Image)(object)logo, Theme.Px(102), Theme.Px(382), Theme.Px(36), Theme.Px(36));
 		Font f9 = Theme.P(10.5f, (FontStyle)1);
 		try
 		{
-			Tx.Left(g, "LITESYNAPSE", f9, Color.White, new RectangleF(146f, 382f, 140f, 36f));
+			Tx.Left(g, "LITESYNAPSE", f9, Color.White, new RectangleF(Theme.Px(146f), Theme.Px(382f), Theme.Px(140f), Theme.Px(36f)));
 		}
 		finally
 		{
@@ -425,7 +425,7 @@ internal sealed class TrayFlyout : Form
 		Font f10 = Theme.P(8f, (FontStyle)0);
 		try
 		{
-			Tx.Right(g, "v" + AppInfo.Version, f10, Color.FromArgb(110, 110, 110), new RectangleF(272f, 406f, 80f, 16f));
+			Tx.Right(g, "v" + AppInfo.Version, f10, Color.FromArgb(110, 110, 110), new RectangleF(Theme.Px(272f), Theme.Px(406f), Theme.Px(80f), Theme.Px(16f)));
 		}
 		finally
 		{
@@ -433,7 +433,7 @@ internal sealed class TrayFlyout : Form
 		Pen p5 = new Pen(Color.FromArgb(70, 70, 70));
 		try
 		{
-			g.DrawRectangle(p5, 0, 0, 359, 427);
+			g.DrawRectangle(p5, 0, 0, W - 1, H - 1);
 		}
 		finally
 		{
@@ -445,10 +445,10 @@ internal sealed class TrayFlyout : Form
 	{
 		//IL_0019: Unknown result type (might be due to invalid IL or missing references)
 		//IL_001f: Expected Obj, but got Unknown
-		Pen p = new Pen(Color.FromArgb(215, 215, 215), 1.6f);
+		Pen p = new Pen(Color.FromArgb(215, 215, 215), Theme.Px(1.6f));
 		try
 		{
-			GraphicsPath path = Theme.Round(new RectangleF(x + 6f, y, 18f, 30f), 9f);
+			GraphicsPath path = Theme.Round(new RectangleF(x + Theme.Px(6f), y, Theme.Px(18f), Theme.Px(30f)), Theme.Px(9f));
 			try
 			{
 				g.DrawPath(p, path);
@@ -457,8 +457,8 @@ internal sealed class TrayFlyout : Form
 			{
 				((IDisposable)path)?.Dispose();
 			}
-			g.DrawLine(p, x + 15f, y, x + 15f, y + 11f);
-			g.DrawLine(p, x + 6f, y + 11f, x + 24f, y + 11f);
+			g.DrawLine(p, x + Theme.Px(15f), y, x + Theme.Px(15f), y + Theme.Px(11f));
+			g.DrawLine(p, x + Theme.Px(6f), y + Theme.Px(11f), x + Theme.Px(24f), y + Theme.Px(11f));
 		}
 		finally
 		{
@@ -472,13 +472,13 @@ internal sealed class TrayFlyout : Form
 		//IL_001f: Expected Obj, but got Unknown
 		//IL_0033: Unknown result type (might be due to invalid IL or missing references)
 		//IL_0039: Expected Obj, but got Unknown
-		Pen p = new Pen(Color.FromArgb(215, 215, 215), 1.6f);
+		Pen p = new Pen(Color.FromArgb(215, 215, 215), Theme.Px(1.6f));
 		try
 		{
 			SolidBrush b = new SolidBrush(Color.FromArgb(215, 215, 215));
 			try
 			{
-				GraphicsPath path = Theme.Round(new RectangleF(x, y, 34f, 17f), 3f);
+				GraphicsPath path = Theme.Round(new RectangleF(x, y, Theme.Px(34f), Theme.Px(17f)), Theme.Px(3f));
 				try
 				{
 					g.DrawPath(p, path);
@@ -491,7 +491,7 @@ internal sealed class TrayFlyout : Form
 				{
 					for (int c = 0; c < 6; c++)
 					{
-						g.FillRectangle((Brush)(object)b, x + 4f + (float)(c * 5), y + 4f + (float)(r * 5), 3f, 3f);
+						g.FillRectangle((Brush)(object)b, x + Theme.Px(4f + (float)(c * 5)), y + Theme.Px(4f + (float)(r * 5)), Theme.Px(3f), Theme.Px(3f));
 					}
 				}
 			}

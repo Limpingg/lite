@@ -38,9 +38,9 @@ internal class MouseTopView : MouseView
 		Theme.Quality(g);
 		Theme.DotGrid(g, base.ClientRectangle);
 		hits.Clear();
-		float s = Math.Clamp((float)base.Height / 340f, 0.8f, 1.6f);
+		float s = Math.Clamp((float)base.Height / 340f, Theme.Px(0.8f), Theme.Px(1.6f));
 		float cx = (float)base.Width / 2f;
-		float cy = (float)base.Height / 2f - 4f;
+		float cy = (float)base.Height / 2f - Theme.Px(4f);
 		PointF[] body = new PointF[10]
 		{
 			P(-50f, -128f),
@@ -61,14 +61,14 @@ internal class MouseTopView : MouseView
 			SolidBrush sh = new SolidBrush(Color.FromArgb(70, 0, 0, 0));
 			try
 			{
-				g.TranslateTransform(4f, 6f);
+				g.TranslateTransform(Theme.Px(4f), Theme.Px(6f));
 				g.FillPath((Brush)(object)sh, path);
 				g.ResetTransform();
 				LinearGradientBrush fb = new LinearGradientBrush(new RectangleF(cx - 95f * s, cy - 145f * s, 190f * s, 300f * s), Color.FromArgb(58, 58, 58), Color.FromArgb(18, 18, 18), 80f);
 				try
 				{
 					g.FillPath((Brush)(object)fb, path);
-					Pen op = new Pen(Color.FromArgb(90, 90, 90), 1.4f);
+					Pen op = new Pen(Color.FromArgb(90, 90, 90), Theme.Px(1.4f));
 					try
 					{
 						g.DrawPath(op, path);
@@ -123,13 +123,13 @@ internal class MouseTopView : MouseView
 		{
 			((IDisposable)path)?.Dispose();
 		}
-		Pen seam = new Pen(Color.FromArgb(18, 18, 18), 2f);
+		Pen seam = new Pen(Color.FromArgb(18, 18, 18), Theme.Px(2f));
 		try
 		{
 			g.DrawLine(seam, P(0f, -139f), P(0f, -100f));
 			g.DrawLine(seam, P(-60f, -50f), P(-9f, -50f));
 			g.DrawLine(seam, P(66f, -50f), P(9f, -50f));
-			Pen gp = new Pen(Theme.Green, 2f);
+			Pen gp = new Pen(Theme.Green, Theme.Px(2f));
 			try
 			{
 				GraphicsPath wp = Theme.Round(new RectangleF(cx - 7f * s, cy - 100f * s, 14f * s, 56f * s), 6f * s);
@@ -160,7 +160,7 @@ internal class MouseTopView : MouseView
 						try
 						{
 							g.FillPath((Brush)(object)bb, bp);
-							Pen bpn = new Pen(Color.FromArgb(150, 150, 150), 1.2f);
+							Pen bpn = new Pen(Color.FromArgb(150, 150, 150), Theme.Px(1.2f));
 							try
 							{
 								g.DrawPath(bpn, bp);
@@ -190,7 +190,7 @@ internal class MouseTopView : MouseView
 						try
 						{
 							g.FillPath((Brush)(object)kb, kp);
-							Pen kn = new Pen(Theme.Green, 1.2f);
+							Pen kn = new Pen(Theme.Green, Theme.Px(1.2f));
 							try
 							{
 								g.DrawPath(kn, kp);
@@ -210,7 +210,7 @@ internal class MouseTopView : MouseView
 						((IDisposable)kp)?.Dispose();
 					}
 				}
-				Pen lp = new Pen(Theme.Green, 2.2f);
+				Pen lp = new Pen(Theme.Green, Theme.Px(2.2f));
 				try
 				{
 					g.DrawEllipse(lp, cx - 10f * s, cy + 48f * s, 20f * s, 20f * s);
@@ -223,8 +223,8 @@ internal class MouseTopView : MouseView
 				try
 				{
 					float gap = 190f * s;
-					float rowH = Math.Clamp((float)base.Height / 7.6f, 38f, 56f);
-					float top = cy - 140f * s + 6f;
+					float rowH = Math.Clamp((float)base.Height / 7.6f, Theme.Px(38f), Theme.Px(56f));
+					float top = cy - 140f * s + Theme.Px(6f);
 					Callout[] items = Items;
 					foreach (Callout c in items)
 					{
@@ -235,10 +235,10 @@ internal class MouseTopView : MouseView
 						PointF tgt = P(c.Target.X, c.Target.Y);
 						SizeF size = Tx.Measure(text, f);
 						float anchor = (c.Left ? (cx - gap) : (cx + gap));
-						RectangleF rect = (c.Left ? new RectangleF(anchor - 16f - size.Width, y2 - size.Height / 2f, size.Width, size.Height) : new RectangleF(anchor + 16f, y2 - size.Height / 2f, size.Width, size.Height));
+						RectangleF rect = (c.Left ? new RectangleF(anchor - Theme.Px(16f) - size.Width, y2 - size.Height / 2f, size.Width, size.Height) : new RectangleF(anchor + Theme.Px(16f), y2 - size.Height / 2f, size.Width, size.Height));
 						if (hot)
 						{
-							GraphicsPath hp = Theme.Round(RectangleF.Inflate(rect, 9f, 4f), 4f);
+							GraphicsPath hp = Theme.Round(RectangleF.Inflate(rect, Theme.Px(9f), Theme.Px(4f)), Theme.Px(4f));
 							try
 							{
 								SolidBrush hb2 = new SolidBrush(Color.FromArgb(14, 14, 14));
@@ -265,9 +265,9 @@ internal class MouseTopView : MouseView
 						{
 							col = (mapped ? Theme.Green : Theme.Text);
 						}
-						Tx.Left(g, text, f, col, RectangleF.Inflate(rect, 2f, 2f));
-						float elbow = (c.Left ? (anchor + 48f) : (anchor - 48f));
-						Pen lpen = new Pen(hot ? Theme.Green : Color.FromArgb(96, 96, 96), hot ? 1.4f : 1f);
+						Tx.Left(g, text, f, col, RectangleF.Inflate(rect, Theme.Px(2f), Theme.Px(2f)));
+						float elbow = (c.Left ? (anchor + Theme.Px(48f)) : (anchor - Theme.Px(48f)));
+						Pen lpen = new Pen(hot ? Theme.Green : Color.FromArgb(96, 96, 96), hot ? Theme.Px(1.4f) : Theme.Px(1f));
 						try
 						{
 							g.DrawLine(lpen, anchor, y2, elbow, y2);
@@ -275,13 +275,13 @@ internal class MouseTopView : MouseView
 							SolidBrush dot = new SolidBrush(hot ? Theme.Green : Color.FromArgb(150, 150, 150));
 							try
 							{
-								g.FillEllipse((Brush)(object)dot, anchor - 3f, y2 - 3f, 6f, 6f);
+								g.FillEllipse((Brush)(object)dot, anchor - Theme.Px(3f), y2 - Theme.Px(3f), Theme.Px(6f), Theme.Px(6f));
 								if (hot)
 								{
-									Pen rp = new Pen(Theme.Green, 2f);
+									Pen rp = new Pen(Theme.Green, Theme.Px(2f));
 									try
 									{
-										g.DrawEllipse(rp, tgt.X - 6f, tgt.Y - 6f, 12f, 12f);
+										g.DrawEllipse(rp, tgt.X - Theme.Px(6f), tgt.Y - Theme.Px(6f), Theme.Px(12f), Theme.Px(12f));
 									}
 									finally
 									{
@@ -290,9 +290,9 @@ internal class MouseTopView : MouseView
 								}
 								else
 								{
-									g.FillEllipse((Brush)(object)dot, tgt.X - 2.5f, tgt.Y - 2.5f, 5f, 5f);
+									g.FillEllipse((Brush)(object)dot, tgt.X - Theme.Px(2.5f), tgt.Y - Theme.Px(2.5f), Theme.Px(5f), Theme.Px(5f));
 								}
-								hits.Add((RectangleF.Inflate(rect, 14f, 9f), c.Id));
+								hits.Add((RectangleF.Inflate(rect, Theme.Px(14f), Theme.Px(9f)), c.Id));
 							}
 							finally
 							{

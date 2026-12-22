@@ -227,7 +227,7 @@ internal static class UiTests
 		ClickCombo(k);
 		Check("clicking the open box again closes it (and does not reopen it)", !k.IsOpen);
 		ClickCombo(m);
-		Click((Control)(object)fly, 150, 30);
+		Click((Control)(object)fly, Theme.Px(150), Theme.Px(30));
 		Check("clicking elsewhere on the panel closes the list; the panel stays", !m.IsOpen && ((Control)fly).Visible && !((Control)fly).IsDisposed);
 		ClickCombo(m);
 		if (m.TestList != null)
@@ -256,7 +256,7 @@ internal static class UiTests
 		ClickCombo(m);
 		Pump(150);
 		Snap((Form)(object)fly, picture, "");
-		Click((Control)(object)fly, 150, 30);
+		Click((Control)(object)fly, Theme.Px(150), Theme.Px(30));
 		Pump(300);
 		fly.TestDeactivate();
 		Pump(250);

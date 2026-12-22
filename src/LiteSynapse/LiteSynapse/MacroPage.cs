@@ -49,12 +49,12 @@ internal sealed class MacroPage : Panel
 		this.owner = owner;
 		base.Dock = (DockStyle)5;
 		base.BackColor = Theme.Bg;
-		base.Padding = new Padding(24);
+		base.Padding = new Padding(Theme.Px(24));
 
 		Card left = new Card { Title = "Macros" };
 		((Control)left).Dock = DockStyle.Left;
-		((Control)left).Width = 320;
-		((Control)left).Padding = new Padding(40, 70, 28, 20);
+		((Control)left).Width = Theme.Px(320);
+		((Control)left).Padding = new Padding(Theme.Px(40), Theme.Px(70), Theme.Px(28), Theme.Px(20));
 
 		StyleList(lstMacros, nameList: true);
 		lstMacros.SelectedIndexChanged += (object _, EventArgs _) => { if (!loading) { SelectFromList(); } };
@@ -72,19 +72,19 @@ internal sealed class MacroPage : Panel
 
 		Card right = new Card { Title = "Steps" };
 		((Control)right).Dock = (DockStyle)5; // Fill
-		((Control)right).Padding = new Padding(40, 70, 40, 20);
+		((Control)right).Padding = new Padding(Theme.Px(40), Theme.Px(70), Theme.Px(40), Theme.Px(20));
 
-		((Control)lblName).SetBounds(0, 0, 10, 10);
+		((Control)lblName).SetBounds(0, 0, Theme.Px(10), Theme.Px(10));
 		lblName.AutoSize = true;
 		lblName.ForeColor = Theme.Text;
 		lblName.BackColor = Color.Transparent;
 		lblName.Font = Theme.P(13f, (FontStyle)1);
 		lblName.Dock = (DockStyle)1; // Top
-		lblName.Height = 30;
+		lblName.Height = Theme.Px(30);
 
 		lblInfo.AutoSize = false;
 		lblInfo.Dock = (DockStyle)1;
-		lblInfo.Height = 24;
+		lblInfo.Height = Theme.Px(24);
 		lblInfo.ForeColor = Theme.Dim;
 		lblInfo.BackColor = Color.Transparent;
 		lblInfo.Font = Theme.P(9.5f, (FontStyle)0);
@@ -93,7 +93,7 @@ internal sealed class MacroPage : Panel
 		lblBinds.Dock = (DockStyle)2; // Bottom
 		void FitNote()
 		{
-			int h = TextRenderer.MeasureText(lblBinds.Text, lblBinds.Font, new Size(Math.Max(100, lblBinds.Width), 0), TextFormatFlags.WordBreak).Height + 10;
+			int h = TextRenderer.MeasureText(lblBinds.Text, lblBinds.Font, new Size(Math.Max(Theme.Px(100), lblBinds.Width), 0), TextFormatFlags.WordBreak).Height + Theme.Px(10);
 			if (lblBinds.Height != h)
 			{
 				lblBinds.Height = h;
@@ -129,7 +129,7 @@ internal sealed class MacroPage : Panel
 		stepButtons.Add(Add(stepBtns, "EDIT", ToggleStep));
 		stepButtons.Add(Add(stepBtns, "REMOVE", RemoveStep));
 		btnSave = Add(stepBtns, "SAVE", Save, primary: true);
-		btnSave.Margin = new Padding(20, 0, 8, 8);
+		btnSave.Margin = new Padding(Theme.Px(20), 0, Theme.Px(8), Theme.Px(8));
 		btnRevert = Add(stepBtns, "REVERT", Revert);
 
 		((Control)right).Controls.Add((Control)(object)lstSteps);
@@ -139,7 +139,7 @@ internal sealed class MacroPage : Panel
 		((Control)right).Controls.Add((Control)(object)lblName);
 
 		base.Controls.Add((Control)(object)right);
-		base.Controls.Add((Control)new Panel { Dock = DockStyle.Left, Width = 16, BackColor = Theme.Bg });
+		base.Controls.Add((Control)new Panel { Dock = DockStyle.Left, Width = Theme.Px(16), BackColor = Theme.Bg });
 		base.Controls.Add((Control)(object)left);
 		left.TabIndex = 0;
 		right.TabIndex = 1;
@@ -770,7 +770,7 @@ internal sealed class MacroPage : Panel
 		list.BorderStyle = (BorderStyle)0;
 		list.IntegralHeight = false;
 		list.DrawMode = (DrawMode)1; // OwnerDrawFixed
-		list.ItemHeight = 30;
+		list.ItemHeight = Theme.Px(30);
 		list.Font = Theme.F(11f, (FontStyle)0);
 		list.DrawItem += (object _, DrawItemEventArgs d) =>
 		{
@@ -786,21 +786,21 @@ internal sealed class MacroPage : Panel
 			if (sel)
 			{
 				using SolidBrush bar = new SolidBrush(Theme.Green);
-				d.Graphics.FillRectangle((Brush)(object)bar, d.Bounds.X, d.Bounds.Y, 3, d.Bounds.Height);
+				d.Graphics.FillRectangle((Brush)(object)bar, d.Bounds.X, d.Bounds.Y, Theme.Px(3), d.Bounds.Height);
 			}
 			object item = list.Items[d.Index];
 			if (item is MacroStep step)
 			{
 				Color tagColor = !step.IsEvent ? Theme.Dim : step.Down ? Theme.Green : Color.FromArgb(210, 150, 90);
 				Tx.Left(d.Graphics, MacroEdit.Tag(step), Theme.P(9f, (FontStyle)1), tagColor,
-					new RectangleF(d.Bounds.X + 12, d.Bounds.Y, 86, d.Bounds.Height));
+					new RectangleF(d.Bounds.X + Theme.Px(12), d.Bounds.Y, Theme.Px(86), d.Bounds.Height));
 				Tx.Left(d.Graphics, MacroEdit.What(step), Theme.P(11f, (FontStyle)0), Theme.Text,
-					new RectangleF(d.Bounds.X + 104, d.Bounds.Y, d.Bounds.Width - 110, d.Bounds.Height));
+					new RectangleF(d.Bounds.X + Theme.Px(104), d.Bounds.Y, d.Bounds.Width - Theme.Px(110), d.Bounds.Height));
 			}
 			else
 			{
 				Tx.Left(d.Graphics, item?.ToString() ?? "", Theme.P(11f, (FontStyle)0), sel ? Theme.Green : Theme.Text,
-					new RectangleF(d.Bounds.X + 12, d.Bounds.Y, d.Bounds.Width - 14, d.Bounds.Height));
+					new RectangleF(d.Bounds.X + Theme.Px(12), d.Bounds.Y, d.Bounds.Width - Theme.Px(14), d.Bounds.Height));
 			}
 		};
 	}
@@ -816,7 +816,7 @@ internal sealed class MacroPage : Panel
 			BackColor = Color.Transparent,
 			FlowDirection = (FlowDirection)0,
 			WrapContents = true,
-			Padding = new Padding(0, 10, 0, 0)
+			Padding = new Padding(0, Theme.Px(10), 0, 0)
 		};
 	}
 
@@ -831,9 +831,9 @@ internal sealed class MacroPage : Panel
 	{
 		PillButton b = new PillButton { Primary = primary };
 		((Control)b).Text = text;
-		((Control)b).Width = Math.Max(92, TextRenderer.MeasureText(text, Theme.F(9.5f, (FontStyle)1)).Width + 30);
-		((Control)b).Height = 34;
-		((Control)b).Margin = new Padding(0, 0, 8, 8);
+		((Control)b).Width = Math.Max(Theme.Px(92), TextRenderer.MeasureText(text, Theme.F(9.5f, (FontStyle)1)).Width + Theme.Px(30));
+		((Control)b).Height = Theme.Px(34);
+		((Control)b).Margin = new Padding(0, 0, Theme.Px(8), Theme.Px(8));
 		((Control)b).Click += (object _, EventArgs _) =>
 		{
 			try
