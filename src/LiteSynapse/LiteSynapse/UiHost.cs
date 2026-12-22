@@ -289,18 +289,11 @@ internal static class UiHost
 			string[] hints = (from i in Enumerable.Range(1, 12)
 				select $"side button {i} (grid numbered as in Synapse: 1-6 left column, 7-12 right)").Concat(new string[5] { "scroll wheel click", "M1: the UPPER of the two small buttons behind the wheel", "M2: the LOWER of the two small buttons behind the wheel", "scroll wheel tilt LEFT", "scroll wheel tilt RIGHT" }).ToArray();
 			int step = 0;
-			// The fonts grow with Windows' display scaling, so the boxes around them do too.
-			float scale;
-			using (Graphics screen = Graphics.FromHwnd(IntPtr.Zero))
-			{
-				scale = Math.Max(1f, screen.DpiX / 96f);
-			}
-			int Dpi(int px) => (int)Math.Ceiling(px * scale);
 			Form form = new Form
 			{
 				Text = "Calibrate Naga",
-				Width = Dpi(480),
-				Height = Dpi(250),
+				Width = Theme.Px(480),
+				Height = Theme.Px(250),
 				StartPosition = FormStartPosition.CenterScreen,
 				TopMost = true,
 				BackColor = Theme.Bg,
@@ -317,22 +310,22 @@ internal static class UiHost
 			Label label = new Label
 			{
 				Dock = DockStyle.Top,
-				Height = Dpi(92),
+				Height = Theme.Px(92),
 				Font = new Font("Segoe UI", 11f),
-				Padding = new Padding(12),
+				Padding = new Padding(Theme.Px(12)),
 				ForeColor = Theme.Text
 			};
 			Label note = new Label
 			{
 				Dock = DockStyle.Top,
-				Height = Dpi(48),
-				Padding = new Padding(12, 0, 12, 0),
+				Height = Theme.Px(48),
+				Padding = new Padding(Theme.Px(12), 0, Theme.Px(12), 0),
 				ForeColor = Theme.Green
 			};
 			NoFocusButton skip = new NoFocusButton();
 			skip.Text = "Skip this button";
 			skip.Dock = DockStyle.Bottom;
-			skip.Height = Dpi(36);
+			skip.Height = Theme.Px(36);
 			form.Controls.AddRange(new Control[3] { skip, note, label });
 			skip.Click += (object _, EventArgs _) =>
 			{

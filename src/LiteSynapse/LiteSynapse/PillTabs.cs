@@ -23,7 +23,7 @@ internal class PillTabs : Control
 	{
 		base.DoubleBuffered = true;
 		base.Cursor = Cursors.Hand;
-		base.Height = 34;
+		base.Height = Theme.Px(34);
 		base.BackColor = Theme.Bg;
 		base.TabStop = true;
 		SetStyle(ControlStyles.Selectable, value: true);
@@ -113,7 +113,7 @@ internal class PillTabs : Control
 		if (!ReferenceEquals(measuredFor, Items))
 		{
 			Font f = Theme.P(9.5f, (FontStyle)0);
-			widths = Items.Select((string i) => Tx.Measure(i, f).Width + 38f).ToArray();
+			widths = Items.Select((string i) => Tx.Measure(i, f).Width + Theme.Px(38f)).ToArray();
 			measuredFor = Items;
 		}
 		return widths;
@@ -131,10 +131,10 @@ internal class PillTabs : Control
 		{
 			for (int i = 0; i < Items.Length; i++)
 			{
-				RectangleF r = new RectangleF(x, 3f, w[i], base.Height - 6);
+				RectangleF r = new RectangleF(x, Theme.Px(3f), w[i], base.Height - Theme.Px(6f));
 				if (i == Selected)
 				{
-					GraphicsPath p = Theme.Round(r, (float)(base.Height - 6) / 2f);
+					GraphicsPath p = Theme.Round(r, (base.Height - Theme.Px(6f)) / 2f);
 					try
 					{
 						SolidBrush fb = new SolidBrush(Theme.Green);
@@ -233,6 +233,6 @@ internal class PillTabs : Control
 		{
 			xr += w[i];
 		}
-		Theme.FocusRing(g, new RectangleF(xr, 3f, w[focusIdx], base.Height - 6), (float)(base.Height - 6) / 2f);
+		Theme.FocusRing(g, new RectangleF(xr, Theme.Px(3f), w[focusIdx], base.Height - Theme.Px(6f)), (base.Height - Theme.Px(6f)) / 2f);
 	}
 }

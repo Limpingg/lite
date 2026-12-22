@@ -17,6 +17,9 @@ internal class GreenSlider : Control
 
 	public bool Labels;
 
+	// From each end of the control to the end of the track.
+	private static int Inset => Theme.Px(10);
+
 	private int val;
 
 	private bool drag;
@@ -48,7 +51,7 @@ internal class GreenSlider : Control
 	public GreenSlider()
 	{
 		base.DoubleBuffered = true;
-		base.Height = 36;
+		base.Height = Theme.Px(36);
 		base.Cursor = Cursors.Hand;
 		base.BackColor = Theme.Card;
 		base.TabStop = true;
@@ -148,7 +151,7 @@ internal class GreenSlider : Control
 
 	private float X(int v)
 	{
-		return 10f + (float)((base.Width - 20) * (v - Min)) / (float)(Max - Min);
+		return Inset + (float)((base.Width - 2 * Inset) * (v - Min)) / (float)(Max - Min);
 	}
 
 	protected override void OnPaint(PaintEventArgs e)
@@ -159,44 +162,44 @@ internal class GreenSlider : Control
 		// Drawn first: OnPaint returns early when !Bubble, so a ring added after that would never show.
 		if (base.Focused && base.Enabled)
 		{
-			Theme.FocusRing(g, new RectangleF(0.5f, 0.5f, base.Width - 1.5f, base.Height - 1.5f), 6f);
+			Theme.FocusRing(g, new RectangleF(Theme.Px(0.5f), Theme.Px(0.5f), base.Width - Theme.Px(1.5f), base.Height - Theme.Px(1.5f)), Theme.Px(6f));
 		}
-		float y = ((Bubble || Labels) ? ((float)base.Height / 2f - 2f) : ((float)base.Height / 2f));
+		float y = ((Bubble || Labels) ? ((float)base.Height / 2f - Theme.Px(2f)) : ((float)base.Height / 2f));
 		Color on = (base.Enabled ? Theme.Green : Theme.GreenDim);
-		Pen track = new Pen(base.Enabled ? Color.FromArgb(70, 70, 70) : Color.FromArgb(48, 48, 48), 4f)
+		Pen track = new Pen(base.Enabled ? Color.FromArgb(70, 70, 70) : Color.FromArgb(48, 48, 48), Theme.Px(4f))
 		{
 			StartCap = (LineCap)2,
 			EndCap = (LineCap)2
 		};
 		try
 		{
-			g.DrawLine(track, 10f, y, (float)(base.Width - 10), y);
-			Pen fill = new Pen(on, 4f)
+			g.DrawLine(track, Inset, y, (float)(base.Width - Inset), y);
+			Pen fill = new Pen(on, Theme.Px(4f))
 			{
 				StartCap = (LineCap)2,
 				EndCap = (LineCap)2
 			};
 			try
 			{
-				g.DrawLine(fill, 10f, y, X(val), y);
+				g.DrawLine(fill, Inset, y, X(val), y);
 				SolidBrush b = new SolidBrush(on);
 				try
 				{
-					g.FillEllipse((Brush)(object)b, X(val) - 7f, y - 7f, 14f, 14f);
+					g.FillEllipse((Brush)(object)b, X(val) - Theme.Px(7f), y - Theme.Px(7f), Theme.Px(14f), Theme.Px(14f));
 					Font small = Theme.P(9f, (FontStyle)0);
 					try
 					{
 						if (Labels)
 						{
-							Tx.Left(g, Min.ToString(), small, Theme.Text, new RectangleF(0f, base.Height - 16, 60f, 16f));
-							Tx.Right(g, Max.ToString(), small, Theme.Text, new RectangleF(base.Width - 60, base.Height - 16, 60f, 16f));
+							Tx.Left(g, Min.ToString(), small, Theme.Text, new RectangleF(0f, base.Height - Theme.Px(16f), Theme.Px(60f), Theme.Px(16f)));
+							Tx.Right(g, Max.ToString(), small, Theme.Text, new RectangleF(base.Width - Theme.Px(60f), base.Height - Theme.Px(16f), Theme.Px(60f), Theme.Px(16f)));
 						}
 						if (!Bubble)
 						{
 							return;
 						}
-						RectangleF r = new RectangleF(Math.Clamp(X(val) - 17f, 0f, base.Width - 34), 0f, 34f, 18f);
-						GraphicsPath p = Theme.Round(r, 3f);
+						RectangleF r = new RectangleF(Math.Clamp(X(val) - Theme.Px(17f), 0f, base.Width - Theme.Px(34f)), 0f, Theme.Px(34f), Theme.Px(18f));
+						GraphicsPath p = Theme.Round(r, Theme.Px(3f));
 						try
 						{
 							SolidBrush bb = new SolidBrush(on);
@@ -237,7 +240,7 @@ internal class GreenSlider : Control
 
 	private void Set(int px)
 	{
-		double t = Math.Clamp(((double)px - 10.0) / (double)(base.Width - 20), 0.0, 1.0);
+		double t = Math.Clamp(((double)px - Inset) / (double)(base.Width - 2 * Inset), 0.0, 1.0);
 		int v = Min + (int)Math.Round(t * (double)(Max - Min) / (double)Step) * Step;
 		if (v != val)
 		{
