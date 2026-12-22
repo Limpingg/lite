@@ -77,8 +77,8 @@ internal static class PerfModel
 	}
 
 	// Whether the side the thing is on helps. helpsWhenOn: which side does. Risky rows (security features)
-	// on their protective side are a safe default rather than "hurting". neutral: Choice, Either or "" (see
-	// NeutralFor); half applied ("part") counts as not helping, because some of the gain is missing.
+	// left on are a safe default rather than "hurting"; one Windows needs on (Event Log) is hurting when off.
+	// neutral: Choice, Either or "" (see NeutralFor); half applied ("part") counts as not helping, because some of the gain is missing.
 	public static string Verdict(string thingState, bool helpsWhenOn, string risk, string neutral = "")
 	{
 		if (thingState != "on" && thingState != "off" && thingState != "part")
@@ -86,7 +86,7 @@ internal static class PerfModel
 			return Unknown;
 		}
 		bool helping = thingState != "part" && (thingState == "on") == helpsWhenOn;
-		if (!helping && risk == Tweaks.Risky)
+		if (!helping && risk == Tweaks.Risky && !helpsWhenOn)
 		{
 			return SafeDefault;
 		}
@@ -151,6 +151,31 @@ internal static class PerfModel
 			Either => "either side is fine.",
 			_ => "that puts the safe default back."
 		};
+	}
+
+	// The same for one row's flip, where the verdict alone would mislead.
+	public static string PendingEffect(string id, bool helpsWhenOn, string risk, string neutral, bool on)
+	{
+		// Event Log, Task Scheduler and the like are not about speed.
+		if (risk == Tweaks.Risky && helpsWhenOn)
+		{
+			return on ? Effect(SafeDefault) : "Windows needs this on - keep it on.";
+		}
+		string verdict = Verdict(on ? "on" : "off", helpsWhenOn, risk, neutral);
+		// Idle costs nothing, but a service that is off can no longer start when something asks for it.
+		if (verdict == Either && !on && id.StartsWith("svc:", StringComparison.Ordinal))
+		{
+			return (risk == Tweaks.Safe)
+				? "no speed gain right now."
+				: "no speed gain right now, and it turns a feature off - read the row first.";
+		}
+		return Effect(verdict);
+	}
+
+	// Whether a flip turns off a security feature or a part of Windows it needs. Every risky thing protects when ON.
+	public static bool GivesUpSafety(string risk, bool? want)
+	{
+		return risk == Tweaks.Risky && want == false;
 	}
 
 	// true for on, false for off, null when it is neither.

@@ -410,14 +410,14 @@ internal sealed class SwitchList : Control
 	private int Scroll => bar.Visible ? bar.Value : 0;
 
 	// "Will turn OFF when you press Apply - that helps performance."
-	internal static string PendingText(Row r)
+	private static string PendingText(Row r)
 	{
 		if (!r.Want.HasValue)
 		{
 			return "";
 		}
 		return "Will turn " + (r.Want.Value ? "ON" : "OFF") + " when you press Apply - " +
-			PerfModel.Effect(r.VerdictOf(r.Want.Value));
+			PerfModel.PendingEffect(r.Id, r.HelpsWhenOn, r.Risk, r.Neutral, r.Want.Value);
 	}
 
 	private static Color VerdictColor(string verdict)

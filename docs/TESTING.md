@@ -14,6 +14,16 @@
   Windows yet: compare the idle private bytes with build 38, and look for `low-latency garbage collection was not accepted`.
 - Closing the window gives its memory back to Windows. Not measured on Windows yet: compare private bytes 5 s after closing.
 
+### Performance tab
+
+- Turning off Task Scheduler, Event Log, COM+ Event System or Font Cache says "Windows needs this on" and asks first.
+  Off reads HURTING. Turning one back on does not ask.
+- Hardware-accelerated GPU scheduling OFF always writes a value now, even when the PC had none before.
+- "Store apps running in the background" is YOUR CHOICE on a dual-chiplet X3D without Process Lasso, because it may stop
+  Xbox Game Bar. Check: switch it OFF, restart, and see whether the second chiplet still parks in CS2.
+- "Suggested apps and auto-installs" is YOUR CHOICE: Microsoft supports it only on Enterprise and Education.
+- Contact Data and Windows Image Acquisition go back to Manual, unless this PC had them on Automatic.
+
 ## Build 38 (1.2.27): Snap Tap removed, nothing in software in anti-cheat games, review fixes
 
 **Removed.** Snap Tap, its settings, and the Competitive safe switch. While CS2 or another anti-cheat game is in front the
@@ -74,8 +84,8 @@ An 8-round adversarial bug hunt (each finding independently verified: 18 raw -> 
   worker a private `MouseProfile.Clone()` taken under the lock, and routing the UI's button edits through
   `app.Edit` (same lock) so the snapshot is consistent.
 - **Three "keep it on" services were mislabelled.** Windows Event Log, Task Scheduler and COM+ Event System now
-  carry KeepOn=true, so turning them off reads "SAFE DEFAULT" / "puts the safe default back", not "that helps
-  performance".
+  carry KeepOn=true, so turning them off does not read "that helps performance". (It read "puts the safe default
+  back" until the next build; see the top.)
 - **CleanMacro dropped mouse-button steps** (turned them into empty waits) - now preserves `Mouse` and keys
   Ext/Down off any event, not just a key.
 - **Tray flyout footer** showed a hardcoded "v1.0" - now the real version.
@@ -530,7 +540,8 @@ optimizer did not set, or set differently - read the row before switching it.
   colour of where it is going. Nothing changes until **APPLY**; **CLEAR** drops the flips.
 - **FIX ALL HURTING** flips only rows marked safe. "Use with care" rows (Bluetooth, controllers, the
   keyboard's media keys) read **YOUR CHOICE**, and those and security trade-offs are never flipped for you. A
-  service that only starts when asked and is not running reads **EITHER IS FINE**.
+  service that only starts when asked and is not running reads **EITHER IS FINE**; flipping it OFF says there is no
+  speed gain.
 - The count next to each page's title says how many rows are hurting, your choice, helping and can't tell.
 - Switching a setting or service back puts back what this PC had before LiteSynapse changed it, when that was
   recorded; otherwise the Windows default.
@@ -562,6 +573,7 @@ AMD's V-Cache driver keeps games on the cache chiplet by parking the other one, 
   High performance, and most optimizer plans - reads ON · HURTING. If your optimizer set one, switching this
   row OFF puts Balanced back. (USB selective suspend can still be turned off on the Device page.)
 - **Game Bar background recording** is only about the "record what happened" option, which Windows ships off.
+  When all Game Bar recording is blocked, its row says so and a "Game Bar recording blocked" row undoes that.
 
 ### Rows that changed meaning
 

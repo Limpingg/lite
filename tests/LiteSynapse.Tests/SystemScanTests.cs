@@ -197,6 +197,10 @@ public class ServiceCatalogTests
 	[InlineData("DiagTrack", "2", "0", "auto")]
 	[InlineData("DiagTrack", "3", "0", "demand")]
 	[InlineData("Fax", "2", "0", "auto")]
+	// Windows ships these two manual.
+	[InlineData("stisvc", null, null, "demand")]
+	[InlineData("stisvc", "2", "0", "auto")]
+	[InlineData("PimIndexMaintenanceSvc", null, null, "demand")]
 	// Windows ships it disabled, but this PC had it on.
 	[InlineData("RemoteRegistry", "3", "0", "demand")]
 	// Nothing recorded, or something that is not a start type to go back to.
@@ -738,10 +742,11 @@ public class TweaksTests
 		Assert.Equal("on", Tweaks.StateOf(t, (Tweaks.Reg r) => null));
 		Assert.Equal("off", Tweaks.StateOf(t, (Tweaks.Reg r) => 1));
 		// All recording off, by policy or in Settings, is background recording off too.
-		Assert.Equal("on", SystemScanner.RecordingState("off", 0, null));
-		Assert.Equal("on", SystemScanner.RecordingState("off", null, 0));
-		Assert.Equal("off", SystemScanner.RecordingState("off", null, 1));
-		Assert.Equal("on", SystemScanner.RecordingState("on", null, null));
+		Assert.True(SystemScanner.RecordingBlocked(0, null));
+		Assert.True(SystemScanner.RecordingBlocked(null, 0));
+		Assert.True(SystemScanner.RecordingBlocked(1, 0));
+		Assert.False(SystemScanner.RecordingBlocked(null, 1));
+		Assert.False(SystemScanner.RecordingBlocked(null, null));
 		// The way back from the policy older versions wrote: removed, never set again, and never in FIX ALL.
 		Tweaks.Tweak policy = Tweaks.Find("gamedvrpolicy");
 		Assert.True(policy.OneWay);
@@ -750,6 +755,14 @@ public class TweaksTests
 		Assert.Contains("Remove-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR' -Name 'AllowGameDVR'", on);
 		Assert.Contains("-Name 'AppCaptureEnabled' -PropertyType DWord -Value 1 ", on);
 		Assert.DoesNotContain("AllowGameDVR", Both(("gamedvrpolicy", false)));
+	}
+
+	[Fact]
+	public void ASettingHomeAndProMayIgnoreIsNotInFixAll()
+	{
+		Tweaks.Tweak t = Tweaks.Find("consumer");
+		Assert.Equal(Tweaks.Caution, t.Risk);
+		Assert.Contains("Home and Pro may ignore it", t.Cost);
 	}
 
 	[Fact]
@@ -810,6 +823,9 @@ public class TweaksTests
 			"Enabled" => 1,
 			_ => null
 		}));
+		// Personalized diagnostic data switched on as well.
+		Assert.Equal("off", Tweaks.StateOf(Tweaks.Find("telemetry"), (Tweaks.Reg r) =>
+			(r.Name == "Enabled" || r.Name == "TailoredExperiencesWithDiagnosticDataEnabled") ? 1 : null));
 		// Game Mode turned off in Settings writes only AutoGameModeEnabled.
 		Assert.Equal("off", Tweaks.StateOf(Tweaks.Find("gamemode"), (Tweaks.Reg r) => (r.Name == "AutoGameModeEnabled") ? 0 : null));
 	}
