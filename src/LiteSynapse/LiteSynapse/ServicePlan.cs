@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace LiteSynapse;
 
@@ -65,11 +66,12 @@ internal static class ServicePlan
 	}
 
 	// True when an anti-cheat game is in front: the program itself (cs2.exe, ... whatever profile it is linked to, or
-	// none), or a linked game whose profile is flagged as anti-cheat protected. Always applied, with no switch: Valve
+	// none), or a linked game whose profile is flagged as anti-cheat protected or whose rule the user marked
+	// (GameRule.HasAntiCheat). Always applied, with no switch: Valve
 	// and the anti-cheats treat software input there as cheating, so LiteSynapse has no hook in those games at all.
-	public static bool BlockedByAntiCheat(bool gameInFront, string gameProfile, string foregroundExe = null)
+	public static bool BlockedByAntiCheat(bool gameInFront, string gameProfile, string foregroundExe = null, bool ruleHasAntiCheat = false)
 	{
-		return AntiCheat.IsProtectedExe(foregroundExe) || (gameInFront && AntiCheat.IsProtected(gameProfile));
+		return AntiCheat.IsProtectedExe(foregroundExe) || (gameInFront && (ruleHasAntiCheat || AntiCheat.IsProtected(gameProfile)));
 	}
 
 	// What the keyboard hook gets.
@@ -78,8 +80,9 @@ internal static class ServicePlan
 	//    is not in front. Macros and remaps work only in a linked game or with a profile picked by hand;
 	//  - mouseOnboard: the mouse runs the profile from its own memory, so no software remap is needed;
 	//  - suspended: sleeping or locked: nothing at all, the hook is removed;
-	//  - foregroundExe: the program in front (for the anti-cheat block).
-	public static EngineInputs Engine(MouseProfile mp, KbProfile kp, bool gameInFront, bool mouseOnboard, string gameProfile, bool suspended, bool pickedByHand = false, string foregroundExe = null, bool macrosEverywhere = false)
+	//  - foregroundExe: the program in front (for the anti-cheat block);
+	//  - ruleHasAntiCheat: the user marked the linked game as having anti-cheat.
+	public static EngineInputs Engine(MouseProfile mp, KbProfile kp, bool gameInFront, bool mouseOnboard, string gameProfile, bool suspended, bool pickedByHand = false, string foregroundExe = null, bool macrosEverywhere = false, bool ruleHasAntiCheat = false)
 	{
 		// Normally the hook is armed only in a linked game or with profiles picked by hand. "Run macros anywhere"
 		// keeps it armed on the desktop and in every other app too (the caller passes it as false while LiteSynapse's
@@ -90,7 +93,7 @@ internal static class ServicePlan
 		}
 		// Everything is off when an anti-cheat game is the FOREGROUND window - that is when the input
 		// would reach it. With the game only in the background, the foreground is another app, so this does not block.
-		if (BlockedByAntiCheat(gameInFront, gameProfile, foregroundExe))
+		if (BlockedByAntiCheat(gameInFront, gameProfile, foregroundExe, ruleHasAntiCheat))
 		{
 			return EngineInputs.Off;
 		}
@@ -139,6 +142,26 @@ internal static class ServicePlan
 		}
 		int slash = exe.LastIndexOfAny(new[] { '\\', '/' });
 		return DesktopApps.Contains((slash >= 0) ? exe.Substring(slash + 1) : exe);
+	}
+
+	// The game whose profile a live slot was left with by the last run (names: slot -> profile, LiveProfile.Names), or
+	// null. For the first start with a settings file that does not name the last game yet.
+	public static string LastLiveGame(IReadOnlyDictionary<string, string> names, IEnumerable<GameRule> games, string desktopProfile)
+	{
+		foreach (int slot in OnboardSlots.LiveSlots)
+		{
+			if (names.TryGetValue(slot.ToString(), out string name) && name != desktopProfile && IsLinked(games, name))
+			{
+				return name;
+			}
+		}
+		return null;
+	}
+
+	// True when a game with a known program uses this mouse profile.
+	public static bool IsLinked(IEnumerable<GameRule> games, string profile)
+	{
+		return games.Any((GameRule g) => g?.Profile == profile && g.Exes != null && g.Exes.Count > 0);
 	}
 
 	// Delay before the mouse follows a new target: going from a game's profile back to the desktop profile waits,

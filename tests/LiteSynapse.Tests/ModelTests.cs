@@ -167,12 +167,65 @@ public class GameRuleTests
 	}
 }
 
+public class MoveExeTests
+{
+	private static GameRule Rule(string profile, params string[] exes)
+	{
+		return new GameRule { Profile = profile, Exes = exes.ToList() };
+	}
+
+	[Fact]
+	public void The_program_leaves_its_old_rule()
+	{
+		GameRule a = Rule("PEAK", "peak.exe", "Game.exe");
+		GameRule b = Rule("raft");
+		GameRule narrowed = Rule("Halo", "game.exe");
+		narrowed.PathContains = "Halo";
+		Assert.Equal("PEAK", GameRule.MoveExe(new List<GameRule> { null, a, narrowed, b }, b, "game.exe"));
+		Assert.Equal(new[] { "peak.exe" }, a.Exes);
+		Assert.Equal(new[] { "game.exe" }, b.Exes);
+		Assert.Equal(new[] { "game.exe" }, narrowed.Exes);
+		Assert.False(b.HasAntiCheat);
+		// Already there: nothing to move, nothing twice.
+		Assert.Null(GameRule.MoveExe(new List<GameRule> { a, narrowed, b }, b, "GAME.EXE"));
+		Assert.Single(b.Exes);
+	}
+
+	[Fact]
+	public void Protection_moves_with_a_program_only_its_rule_protected()
+	{
+		GameRule cs2 = Rule("CS2", "faceit-client.exe", "cs2.exe");
+		GameRule marked = Rule("indie", "indie.exe");
+		marked.HasAntiCheat = true;
+		GameRule b = Rule("raft");
+		GameRule c = Rule("PEAK");
+		GameRule d = Rule("REPO");
+		List<GameRule> games = new List<GameRule> { cs2, marked, b, c, d };
+		GameRule.MoveExe(games, b, "faceit-client.exe");
+		Assert.True(b.HasAntiCheat);
+		GameRule.MoveExe(games, c, "indie.exe");
+		Assert.True(c.HasAntiCheat);
+		// cs2.exe is protected wherever it is linked, so the other games of that profile keep their macros.
+		GameRule.MoveExe(games, d, "cs2.exe");
+		Assert.False(d.HasAntiCheat);
+	}
+
+	[Fact]
+	public void The_mark_is_only_written_when_set()
+	{
+		Assert.DoesNotContain("HasAntiCheat", System.Text.Json.JsonSerializer.Serialize(Rule("PEAK")));
+		GameRule r = Rule("PEAK");
+		r.HasAntiCheat = true;
+		Assert.True(System.Text.Json.JsonSerializer.Deserialize<GameRule>(System.Text.Json.JsonSerializer.Serialize(r)).HasAntiCheat);
+	}
+}
+
 public class AntiCheatTests
 {
 	[Fact]
 	public void The_flagged_profiles_are_protected()
 	{
-		string[] expected = { "APEXLEGENDS", "BF", "Call of Duty", "CS2", "DEADLOCK", "fortnite", "gta", "h1z1", "Halo", "LeagueOfLegends", "MarvelRivals", "new world", "PUBG", "rogue", "rust", "splitgate", "SIEGE", "Tarky", "Valorant" };
+		string[] expected = { "APEXLEGENDS", "Arc Raiders", "BF", "Call of Duty", "CS2", "Deceit", "DEADLOCK", "fortnite", "gta", "h1z1", "Halo", "LeagueOfLegends", "Marathon", "MarvelRivals", "new world", "Overwatch", "PUBG", "roblox", "rogue", "rust", "SeaOfthieves", "splitgate", "SIEGE", "Tarky", "Valorant", "WorldofWarcraft" };
 		Assert.Equal(expected.OrderBy((string s) => s), AntiCheat.Profiles.OrderBy((string s) => s));
 		Assert.All(expected, (string p) => Assert.True(AntiCheat.IsProtected(p), p));
 	}
@@ -206,6 +259,9 @@ public class AntiCheatTests
 	[InlineData("project8.exe", true)]
 	[InlineData("League of Legends.exe", true)]
 	[InlineData("GTA5_Enhanced.exe", true)]
+	[InlineData("Overwatch.exe", true)]
+	[InlineData("RobloxPlayerBeta.exe", true)]
+	[InlineData("Marathon.exe", true)]
 	[InlineData("PEAK.exe", false)]
 	[InlineData("javaw.exe", false)]
 	[InlineData("LiteSynapse.exe", false)]
@@ -220,6 +276,41 @@ public class AntiCheatTests
 	public void Every_protected_game_has_a_known_program()
 	{
 		Assert.All(AntiCheat.Profiles, (string p) => Assert.NotEmpty(DefaultGames.ExesFor(p)));
+	}
+
+	// Macros run in these games, so each was looked at on purpose. A game added to DefaultGames fails here until someone
+	// decides. Phasmophobia (a cheat-protection plugin) and Fallout 76 (its own checks) are on areweanticheatyet.com
+	// without a known kernel or server anti-cheat; the user can mark them (GameRule.HasAntiCheat).
+	private static readonly string[] ReviewedWithoutAntiCheat =
+	{
+		"Amongus", "crabgame", "cyberpunk", "deadrising", "embr", "Fallout76", "Harrypotter", "lastofus", "lethalcompany",
+		"metro", "minecraft", "overcooked", "PEAK", "phas", "raft", "REPO", "Schedule1", "zomb"
+	};
+
+	[Fact]
+	public void Every_game_linked_by_default_was_checked_for_anti_cheat()
+	{
+		Assert.Equal(ReviewedWithoutAntiCheat.OrderBy((string s) => s, StringComparer.Ordinal),
+			DefaultGames.Profiles.Where((string p) => !AntiCheat.IsProtected(p)).OrderBy((string s) => s, StringComparer.Ordinal));
+	}
+
+	[Fact]
+	public void A_profile_is_protected_by_its_name_or_by_a_game_linked_to_it()
+	{
+		List<GameRule> games = new List<GameRule>
+		{
+			null,
+			new GameRule { Profile = "aim", Exes = new List<string> { "other.exe", "cs2.exe" } },
+			new GameRule { Profile = "marked", HasAntiCheat = true },
+			new GameRule { Profile = "plain", Exes = new List<string> { "plain.exe" } },
+			new GameRule { Profile = "broken", Exes = null }
+		};
+		Assert.True(AntiCheat.ProtectsProfile("CS2", games));
+		Assert.True(AntiCheat.ProtectsProfile("aim", games));
+		Assert.True(AntiCheat.ProtectsProfile("marked", games));
+		Assert.False(AntiCheat.ProtectsProfile("plain", games));
+		Assert.False(AntiCheat.ProtectsProfile("broken", games));
+		Assert.False(AntiCheat.ProtectsProfile(null, games));
 	}
 }
 
@@ -239,7 +330,7 @@ public class DefaultGamesTests
 			Assert.Contains("FireProject.exe", rules.Single((GameRule r) => r.Profile == "embr").Exes);
 			Assert.Equal(2, rules.Single((GameRule r) => r.Profile == "zomb").Exes.Count);
 			Assert.Equal(6, rules.Single((GameRule r) => r.Profile == "deadrising").Exes.Count);
-			foreach (string unknown in new[] { "SPECTRE", "dealer", "paintgame", "Marathon" })
+			foreach (string unknown in new[] { "SPECTRE", "dealer", "paintgame" })
 			{
 				Assert.Empty(rules.Single((GameRule r) => r.Profile == unknown).Exes);
 			}

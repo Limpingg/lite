@@ -5,13 +5,15 @@ using System.Linq;
 namespace LiteSynapse;
 
 // Mouse profiles whose game uses kernel or server-side anti-cheat: the anti-cheat flag in Razer's game list, plus
-// games that added such anti-cheat since (DEADLOCK: VAC, LeagueOfLegends: Vanguard, gta: BattlEye).
+// games it misses or that added anti-cheat since (DEADLOCK: VAC, LeagueOfLegends: Vanguard, gta and Marathon: BattlEye,
+// Arc Raiders, Deceit and SeaOfthieves: Easy Anti-Cheat, Overwatch and WorldofWarcraft: Warden, roblox: Hyperion).
 internal static class AntiCheat
 {
 	public static readonly string[] Profiles = new string[]
 	{
-		"APEXLEGENDS", "BF", "Call of Duty", "CS2", "DEADLOCK", "fortnite", "gta", "h1z1", "Halo", "LeagueOfLegends",
-		"MarvelRivals", "new world", "PUBG", "rogue", "rust", "splitgate", "SIEGE", "Tarky", "Valorant"
+		"APEXLEGENDS", "Arc Raiders", "BF", "Call of Duty", "CS2", "Deceit", "DEADLOCK", "fortnite", "gta", "h1z1", "Halo",
+		"LeagueOfLegends", "Marathon", "MarvelRivals", "new world", "Overwatch", "PUBG", "roblox", "rogue", "rust",
+		"SeaOfthieves", "splitgate", "SIEGE", "Tarky", "Valorant", "WorldofWarcraft"
 	};
 
 	private static readonly HashSet<string> Set = new HashSet<string>(Profiles, StringComparer.OrdinalIgnoreCase);
@@ -28,5 +30,12 @@ internal static class AntiCheat
 	public static bool IsProtectedExe(string exe)
 	{
 		return !string.IsNullOrWhiteSpace(exe) && Exes.Contains(exe.Trim());
+	}
+
+	// True when the mouse profile belongs to an anti-cheat game: by its name, or through a game linked to it.
+	public static bool ProtectsProfile(string profileName, IEnumerable<GameRule> games)
+	{
+		return IsProtected(profileName) || (!string.IsNullOrEmpty(profileName) && games.Any((GameRule g) =>
+			g?.Profile == profileName && (g.HasAntiCheat || g.Exes?.Any(IsProtectedExe) == true)));
 	}
 }

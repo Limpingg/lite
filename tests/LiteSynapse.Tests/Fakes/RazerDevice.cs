@@ -77,6 +77,11 @@ internal class RazerDevice
 
 	public readonly List<int> PollingWrites = new List<int>();
 
+	public byte ActiveStorage()
+	{
+		return (byte)(ActiveSlot ?? 1);
+	}
+
 	public int? GetActiveSlot()
 	{
 		return ActiveSlot;

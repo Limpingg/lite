@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using System.Runtime;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -116,7 +115,11 @@ internal static class UiHost
 			}
 		}
 		inv.Dispose();
-		// No forced garbage collection here: it blocked for a moment right as the user clicked into a game.
+		// Only now: until the message loop had ended, the closed window was still in use and survived the collection.
+		if (reclaimAtEnd && !alive && svcForMemory?.CanReclaim() == true)
+		{
+			Native.ReclaimMemory();
+		}
 	}
 
 	private static void OnThreadException(object sender, ThreadExceptionEventArgs e)
@@ -135,11 +138,14 @@ internal static class UiHost
 			{
 				alive = false;
 				exit = true;
+				// Decided here, under the lock: a new window thread can start, and use these flags, right after.
+				reclaimAtEnd = mainClosed && !ClosingForGame;
+				mainClosed = false;
+				ClosingForGame = false;
 			}
 		}
 		if (exit)
 		{
-			ReleaseMemory();
 			Application.ExitThread();
 		}
 	}
@@ -155,39 +161,11 @@ internal static class UiHost
 	// collection then stopped every thread, the keyboard hook included, on the first keystrokes of the round.
 	private static volatile bool mainClosed;
 
-	// The window is gone: hand the memory back instead of sitting on it for the rest of the session.
-	//
-	// Skipped while the keyboard hook is live, because a compacting collection pauses every thread. And
-	// skipped when a game is in front: the window closes itself the moment a linked game comes forward, so
-	// this used to run a full blocking, compacting collection at exactly the instant the game started
-	// rendering - a burst of CPU and page faults during the one second where a hitch is most noticeable. The
-	// memory is not lost by waiting; it goes back the next time the window closes on the desktop.
-	private static void ReleaseMemory()
-	{
-		bool forGame = ClosingForGame;
-		ClosingForGame = false;
-		bool afterMain = mainClosed;
-		mainClosed = false;
-		try
-		{
-			if (!afterMain || forGame || svcForMemory?.EngineBusy == true || svcForMemory?.InGame == true)
-			{
-				return;
-			}
-			// The service may not have seen the switch yet: look at what is in front right now.
-			string front = Native.ForegroundExePath(out uint pid);
-			if (front != null && pid != (uint)Environment.ProcessId
-				&& svcForMemory?.FindGame(System.IO.Path.GetFileName(front), front) != null)
-			{
-				return;
-			}
-			GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
-			GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
-		}
-		catch
-		{
-		}
-	}
+	// This window thread gives the memory back when it ends, instead of sitting on it for the rest of the session.
+	// Not when the window closed itself for a game: that would be a full blocking, compacting collection at exactly the
+	// instant the game starts rendering. The memory goes back the next time the window closes on the desktop.
+	[ThreadStatic]
+	private static bool reclaimAtEnd;
 
 	// Closes every window before the process exits (tray Exit), so each closes the normal way - the main
 	// window saves its size and state - instead of being cut off with the thread. Waits up to timeoutMs.

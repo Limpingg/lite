@@ -150,6 +150,19 @@ public class ProfileOpsTests
 	}
 
 	[Fact]
+	public void RenamingAProtectedProfileKeepsItsGamesProtected()
+	{
+		ProfileStore s = Store();
+		List<GameRule> games = Games();
+		ProfileOps.RenameMouse(s, games, "CS2", "Counter-Strike");
+		Assert.True(games[0].HasAntiCheat);
+		Assert.False(games[1].HasAntiCheat);
+		// Still protected by its name.
+		ProfileOps.RenameMouse(s, games, "Tarky", "TARKY");
+		Assert.False(games[1].HasAntiCheat);
+	}
+
+	[Fact]
 	public void RenameKeyboardFollowsGameRules()
 	{
 		ProfileStore s = Store();

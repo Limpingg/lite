@@ -29,6 +29,7 @@ internal static class DefaultGames
 		["lastofus"] = new string[4] { "tlou-i.exe", "tlou-ii.exe", "tlou-i-l.exe", "tlou-ii-l.exe" },
 		["lethalcompany"] = new string[1] { "Lethal Company.exe" },
 		["LeagueOfLegends"] = new string[1] { "League of Legends.exe" },
+		["Marathon"] = new string[1] { "Marathon.exe" },
 		["metro"] = new string[1] { "MetroExodus.exe" },
 		["minecraft"] = new string[2] { "Minecraft.Windows.exe", "javaw.exe" },
 		["MarvelRivals"] = new string[1] { "Marvel-Win64-Shipping.exe" },
@@ -52,6 +53,8 @@ internal static class DefaultGames
 		["WorldofWarcraft"] = new string[2] { "Wow.exe", "WowClassic.exe" },
 		["zomb"] = new string[2] { "ProjectZomboid64.exe", "ProjectZomboid32.exe" }
 	};
+
+	internal static IEnumerable<string> Profiles => Known.Keys;
 
 	// Exe names known for a profile name (empty when none).
 	internal static IReadOnlyList<string> ExesFor(string profile)

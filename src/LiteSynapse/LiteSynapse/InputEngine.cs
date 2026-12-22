@@ -171,11 +171,13 @@ internal class InputEngine : IDisposable
 	// only then is the low-latency GC mode held. See GcMode.
 	private bool linkedGameActive;
 
-	// The GC is held in low-latency mode while a linked game is in front. Garbage collection here is not concurrent,
-	// so a gen-2 collection triggered by any other thread (window, tray, device worker) stops every thread - and a
-	// keystroke arriving then waits in Windows for the hook. It is held only during an actual game, so a tray session
+	// The GC is held in low-latency mode while a linked game is in front: a gen-2 collection triggered by any other
+	// thread (window, tray, device worker) could otherwise stop every thread to compact - and a keystroke arriving then
+	// waits in Windows for the hook. It is held only during an actual game, so a tray session
 	// that keeps the hook armed on the desktop (for "run macros anywhere") does not suppress gen-2 collections for days.
 	private bool lowLatencySet;
+
+	private bool lowLatencyRefused;
 
 	private Action<int, bool> calibrating;
 
@@ -487,6 +489,11 @@ internal class InputEngine : IDisposable
 			savedGcMode = GCSettings.LatencyMode;
 			GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
 			lowLatencySet = true;
+			if (GCSettings.LatencyMode != GCLatencyMode.SustainedLowLatency && !lowLatencyRefused)
+			{
+				lowLatencyRefused = true;
+				Cfg.Log("low-latency garbage collection was not accepted: the mode is " + GCSettings.LatencyMode);
+			}
 		}
 		else if (!low && lowLatencySet)
 		{

@@ -17,8 +17,10 @@
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
-    <!-- Workstation GC: one small heap, no per-core heaps or GC threads. Freed segments go back to Windows
+    <!-- Needed for the low-latency GC mode in linked games (InputEngine.GcMode): without it .NET ignores that
+         setting without an error. A full collection then runs next to the other threads instead of stopping them. -->
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <!-- Workstation GC: one small heap, no per-core heaps and at most one GC thread. Freed segments go back to Windows
          instead of being kept for later, so the tray app's memory stays small between uses. -->
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <RetainVMGarbageCollection>false</RetainVMGarbageCollection>

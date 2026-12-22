@@ -26,6 +26,10 @@ public class AppSettings
 	// background. They never run while an anti-cheat game is the FOREGROUND window. Off unless turned on.
 	public bool MacrosEverywhere { get; set; }
 
+	// The mouse profile of the last linked game, put ready in the mouse's spare live slot after the next start.
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string LastGameProfile { get; set; }
+
 	// Fields written by other versions survive a load/save round trip.
 	[JsonExtensionData]
 	public Dictionary<string, JsonElement> ExtraData { get; set; }

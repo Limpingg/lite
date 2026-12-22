@@ -41,12 +41,20 @@ internal static class DeviceTuning
 	// Example: USB\VID_1532&PID_008D\6&1ad0a2c8&0&3_0
 	internal static bool IsOurDevice(string instance)
 	{
+		return WhichDevice(instance) != RazerDevices.None;
+	}
+
+	internal static RazerDevices WhichDevice(string instance)
+	{
 		if (string.IsNullOrWhiteSpace(instance) || instance.IndexOf("VID_1532", StringComparison.OrdinalIgnoreCase) < 0)
 		{
-			return false;
+			return RazerDevices.None;
 		}
-		return instance.IndexOf("PID_008D", StringComparison.OrdinalIgnoreCase) >= 0
-			|| instance.IndexOf("PID_0235", StringComparison.OrdinalIgnoreCase) >= 0;
+		if (instance.IndexOf("PID_008D", StringComparison.OrdinalIgnoreCase) >= 0)
+		{
+			return RazerDevices.Mouse;
+		}
+		return (instance.IndexOf("PID_0235", StringComparison.OrdinalIgnoreCase) >= 0) ? RazerDevices.Keyboard : RazerDevices.None;
 	}
 
 	// One line of the query's output: "True|USB\VID_1532&PID_008D\6&x&0&3_0|Razer Naga". Returns null for a
@@ -614,4 +622,14 @@ public sealed class DeviceTuningState
 
 	// Something here would keep the mouse awake if it were changed.
 	public bool NeedsWork => Devices.Any((TunedDevice d) => d.Known && d.PowerSaving) || UsbSuspend == "on";
+}
+
+// The devices LiteSynapse drives: the Naga and the BlackWidow Lite.
+[Flags]
+internal enum RazerDevices
+{
+	None = 0,
+	Mouse = 1,
+	Keyboard = 2,
+	Both = Mouse | Keyboard
 }

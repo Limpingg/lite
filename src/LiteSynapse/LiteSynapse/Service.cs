@@ -35,7 +35,11 @@ internal sealed class Service
 	private bool firstMouseWrite = true;
 
 	// The profile of the last linked game, kept ready in the mouse's spare live slot.
+	// Remembered in settings.json (SaveLastGame).
 	private volatile string lastGameProfile;
+
+	// A game's profile that never got onto the mouse, to tell the user about once no game is in front.
+	private volatile string failedWrite;
 
 	// Failed live-profile writes tried again for this generation (a profile change starts over). Under stateLock.
 	private int mouseRetries;
@@ -99,7 +103,7 @@ internal sealed class Service
 	private bool selfInFront;
 
 	// The live write failed: the keyboard hook remaps the mouse buttons in software instead.
-	private bool liveFailed;
+	private volatile bool liveFailed;
 
 	private int generation;
 
@@ -116,14 +120,6 @@ internal sealed class Service
 	private int shutdown;
 
 	// ---- Device worker only ----
-
-	private string lastLighting;
-
-	// What each slot's own lighting storage is known to hold (MouseLighting.Describe), as sent by this run of
-	// LiteSynapse; null = unknown (never sent, or the slot was rewritten since). Device worker only.
-	private readonly string[] slotLighting = new string[OnboardSlots.SlotCount + 1];
-
-	// Self-tests running in a second LiteSynapse process (they drive the mouse themselves).
 
 	private string lastMouseName;
 
@@ -144,6 +140,9 @@ internal sealed class Service
 	public bool InGame;
 
 	public string LiveStatus = "";
+
+	// The active profile could not be written to the mouse; LiveStatus says why.
+	public bool LiveFailed => liveFailed;
 
 	public bool LiveWrite = true;
 
@@ -249,14 +248,7 @@ internal sealed class Service
 		Auto = settings.Auto;
 		ActiveMouse = DefaultMouse;
 		ActiveKeyboard = DefaultKeyboard;
-		// A slot write (live, pre-write or by hand) replaces that slot's stored lighting.
-		liveProfile.SlotWritten += slot =>
-		{
-			if (slot >= 1 && slot <= OnboardSlots.SlotCount)
-			{
-				slotLighting[slot] = null;
-			}
-		};
+		lastGameProfile = settings.LastGameProfile;
 		Cfg.Log("LiteSynapse " + AppInfo.Text + " started" + (selfElevated ? ", running as administrator" : ""));
 	}
 
@@ -573,14 +565,8 @@ internal sealed class Service
 			{
 				return null;
 			}
-			foreach (GameRule other in games)
-			{
-				if (other.Profile != profile && string.IsNullOrEmpty(other.PathContains) && other.Exes != null && other.Exes.RemoveAll((string x) => string.Equals(x, exe, StringComparison.OrdinalIgnoreCase)) > 0)
-				{
-					Cfg.Log($"link: {exe} removed from \"{other.Profile}\"");
-				}
-			}
-			GameRule rule = games.FirstOrDefault((GameRule x) => x.Profile == profile);
+			// Not a rule narrowed to one path: the program would only match there.
+			GameRule rule = games.FirstOrDefault((GameRule x) => x.Profile == profile && string.IsNullOrEmpty(x.PathContains));
 			if (rule == null)
 			{
 				rule = new GameRule
@@ -589,30 +575,116 @@ internal sealed class Service
 				};
 				games.Add(rule);
 			}
-			rule.Exes ??= new List<string>();
-			if (!rule.Exes.Any((string x) => string.Equals(x, exe, StringComparison.OrdinalIgnoreCase)))
-			{
-				rule.Exes.Add(exe);
-			}
-			if (fgExe != null)
-			{
-				fgRule = GameRule.Find(games, fgExe, fgPath);
-			}
+			MoveExeLocked(rule, exe);
 		}
-		Cfg.Log($"link: {exe} -> \"{profile}\"");
 		SaveGames(profile);
 		Evaluate(force: false);
 		Notify();
 		return exe;
 	}
 
+	// Links a program to this rule's game and takes it out of the other rules, so it switches to that profile from now
+	// on. Anti-cheat protection it had there comes along. Returns the profile it was moved from, or null.
+	public string LinkExe(GameRule rule, string exe)
+	{
+		if (rule == null || string.IsNullOrWhiteSpace(exe))
+		{
+			return null;
+		}
+		string from;
+		lock (stateLock)
+		{
+			from = MoveExeLocked(rule, exe);
+		}
+		SaveGames(rule.Profile);
+		ForceRecheck();
+		return from;
+	}
+
+	// Caller holds stateLock.
+	private string MoveExeLocked(GameRule rule, string exe)
+	{
+		string from = GameRule.MoveExe(games, rule, exe);
+		if (fgExe != null)
+		{
+			fgRule = GameRule.Find(games, fgExe, fgPath);
+		}
+		Cfg.Log($"link: {exe} -> \"{rule.Profile}\"" + ((from != null) ? $" (was \"{from}\")" : ""));
+		return from;
+	}
+
+	// True when this mouse profile belongs to an anti-cheat game: no hook, macros or software remaps in it.
+	public bool ProfileProtected(string mouseProfile)
+	{
+		lock (stateLock)
+		{
+			return AntiCheat.ProtectsProfile(mouseProfile, games);
+		}
+	}
+
+	// Renames a mouse profile everywhere it is named, and saves. Throws OpError when the name cannot be used.
+	public void RenameMouse(string old, string name)
+	{
+		bool keepReady;
+		lock (stateLock)
+		{
+			bool isDefault = DefaultMouse == old;
+			name = ProfileOps.RenameMouse(store, games, old, name);
+			if (name == old)
+			{
+				return;
+			}
+			// The name is part of what a slot holds: a profile the mouse has ready is written again now, on the desktop,
+			// instead of when its game starts. The others were not on the mouse anyway.
+			keepReady = old == ActiveMouse || old == lastGameProfile;
+			if (old == ActiveMouse)
+			{
+				ActiveMouse = name;
+				SetTrayText();
+			}
+			if (isDefault)
+			{
+				settings.DefaultMouse = name;
+			}
+			if (old == lastGameProfile)
+			{
+				lastGameProfile = name;
+				settings.LastGameProfile = name;
+			}
+			if (old == skippedPrewrite)
+			{
+				skippedPrewrite = name;
+			}
+			if (old == failedWrite)
+			{
+				failedWrite = name;
+			}
+			SaveSettings();
+		}
+		// The rules first: should the second save fail, the program still finds its (protected) rule.
+		SaveGames();
+		SaveProfiles(keepReady ? name : null);
+		Notify();
+	}
+
+	private void SetTrayText()
+	{
+		string t = "LiteSynapse - " + ActiveMouse;
+		TrayText = (t.Length > 120) ? t.Substring(0, 120) : t;
+	}
+
 	// ---- Devices --------------------------------------------------------------------------------------------
 
 	// After a Razer device arrived or left: find the devices again on the worker and re-apply the state.
-	public void EnsureDevices()
+	// Only the devices in 'changed' start over: a keyboard replugged in a match must not reset the mouse.
+	public void EnsureDevices(RazerDevices changed)
 	{
-		worker.Post("devices", () => SyncDevices(reset: true));
+		// Added up, because a newer post replaces one that is still waiting.
+		Interlocked.Or(ref devicesToReset, (int)changed);
+		worker.Post("devices", () => SyncDevices((RazerDevices)Interlocked.Exchange(ref devicesToReset, 0)));
 	}
+
+	private int devicesToReset;
 
 	// Settings' RESYNC MOUSE: puts the mouse back the way LiteSynapse set it after Razer Synapse ran. Synapse remaps
 	// the buttons three ways - live through Razer's filter driver while it runs, in what it leaves in that driver,
@@ -633,7 +705,7 @@ internal sealed class Service
 				Thread.Sleep(2500);
 			}
 			liveProfile.ForgetAll();
-			SyncDevices(reset: true);
+			SyncDevices(RazerDevices.Both);
 			RazerDevice m = mouse;
 			bool mode = m != null && m.SetDeviceMode(0);
 			keyboard?.SetDeviceMode(0);
@@ -709,7 +781,7 @@ internal sealed class Service
 					// The slot the mouse is running now has this profile's DPI and lighting: what was last sent is
 					// no longer what the mouse shows, so the next sync sends the active profile's values again.
 					m.InvalidateCache();
-					lastLighting = null;
+					liveProfile.ForgetShownLighting();
 				}
 			}
 			catch (Exception ex)
@@ -762,7 +834,7 @@ internal sealed class Service
 			}
 			if (m != null && s != null)
 			{
-				ApplyLighting(m, s, force: true);
+				liveProfile.ApplyLighting(m, s, LiveWrite, force: true);
 			}
 		});
 		if (LiveWrite)
@@ -876,14 +948,13 @@ internal sealed class Service
 	}
 
 	// Looks at the start-up programs, the optional services and the network (a second or so). On demand only.
-	public Task RunScanAsync()
+	// Like the other slow Performance jobs below it runs on the caller's thread, which the page has set to below normal
+	// priority: handing it to the thread pool could run it at normal priority next to a game that is starting.
+	public void RunScan()
 	{
-		return Task.Run(() =>
-		{
-			Scan = SystemScanner.Check();
-			ScanStale = false;
-			Notify();
-		});
+		Scan = SystemScanner.Check();
+		ScanStale = false;
+		Notify();
 	}
 
 	// A change made from one Performance page that another page's data describes (the Razer clean-up removes
@@ -898,26 +969,23 @@ internal sealed class Service
 
 	// Turns the chosen start-up entries, services and Windows settings on or off, then scans again. Each
 	// choice is (what kind of thing, which one, turn it on); nothing the user did not tick is touched.
-	public Task<string> ScanApplyAsync(IReadOnlyList<(string Kind, string Id, bool On)> choices)
+	public string ScanApply(IReadOnlyList<(string Kind, string Id, bool On)> choices)
 	{
-		return Task.Run(() =>
+		string msg = SystemScanner.Apply(choices);
+		Scan = SystemScanner.Check();
+		ScanStale = false;
+		if (choices.Any(((string Kind, string Id, bool On) c) => c.Kind == "start"))
 		{
-			string msg = SystemScanner.Apply(choices);
-			Scan = SystemScanner.Check();
-			ScanStale = false;
-			if (choices.Any(((string Kind, string Id, bool On) c) => c.Kind == "start"))
-			{
-				RefreshRazer(deep: false);
-			}
-			Notify();
-			return msg;
-		});
+			RefreshRazer(deep: false);
+		}
+		Notify();
+		return msg;
 	}
 
 	// Asks Microsoft Defender to scan one program's file.
-	public Task<string> DefenderScanAsync(string path)
+	public string DefenderScan(string path)
 	{
-		return Task.Run(() => SystemScanner.DefenderScan(path));
+		return SystemScanner.DefenderScan(path);
 	}
 
 	// Asks Windows how the devices' power management is set. This starts PowerShell for a WMI query, so it
@@ -934,49 +1002,35 @@ internal sealed class Service
 		}
 	}
 
-	public Task RefreshTuningAsync()
-	{
-		return Task.Run(RefreshTuning);
-	}
-
 	// Keeps some devices awake and hands others back to Windows (one UAC prompt), and keeps the state the same
 	// elevated run read back.
-	public Task<string> TuneDevicesAsync(IReadOnlyList<string> awake, IReadOnlyList<string> allow)
+	public string TuneDevices(IReadOnlyList<string> awake, IReadOnlyList<string> allow)
 	{
-		return Task.Run(() =>
+		string msg = DeviceTuning.Apply(awake, allow, out DeviceTuningState after);
+		if (after != null)
 		{
-			string msg = DeviceTuning.Apply(awake, allow, out DeviceTuningState after);
-			if (after != null)
-			{
-				Tuning = after;
-			}
-			Notify();
-			return msg;
-		});
+			Tuning = after;
+		}
+		Notify();
+		return msg;
 	}
 
 	// Reads the settings only an administrator can see (boot settings, TCP auto-tuning), then scans again.
-	public Task<string> CheckSettingsAsAdminAsync()
+	public string CheckSettingsAsAdmin()
 	{
-		return Task.Run(() =>
-		{
-			string problem = SystemScanner.ReadAsAdmin();
-			Scan = SystemScanner.Check();
-			Notify();
-			return problem ?? "Read with administrator rights.";
-		});
+		string problem = SystemScanner.ReadAsAdmin();
+		Scan = SystemScanner.Check();
+		Notify();
+		return problem ?? "Read with administrator rights.";
 	}
 
 	// Reads the devices with administrator rights, for an account whose own read Windows refuses.
-	public Task<string> CheckDevicesAsAdminAsync()
+	public string CheckDevicesAsAdmin()
 	{
-		return Task.Run(() =>
-		{
-			string problem = DeviceTuning.ReadAsAdmin();
-			RefreshTuning();
-			Notify();
-			return problem ?? DeviceTuning.Summary(Tuning);
-		});
+		string problem = DeviceTuning.ReadAsAdmin();
+		RefreshTuning();
+		Notify();
+		return problem ?? DeviceTuning.Summary(Tuning);
 	}
 
 	private void StartRazerCheck()
@@ -1116,11 +1170,45 @@ internal sealed class Service
 			{
 				Notify();
 			}
+			if (failedWrite != null && rule == null && !AntiCheat.IsProtectedExe(exe))
+			{
+				worker.Post("write-notice", TellFailedWrite, ServicePlan.RestoreDelayMs);
+			}
 		}
 		catch (Exception ex)
 		{
 			Cfg.Log("foreground: " + ex.Message);
 		}
+	}
+
+	// Device worker, a moment after a game left the foreground: says that its profile is not on the mouse.
+	private void TellFailedWrite()
+	{
+		string profile = failedWrite;
+		if (profile == null || GameInFrontNow())
+		{
+			return;
+		}
+		failedWrite = null;
+		TrayHost.RequestBalloon("Mouse profile not written", "The Naga did not take the \"" + profile +
+			"\" profile. Open LiteSynapse, Settings, RESYNC MOUSE.");
+	}
+
+	// Looks at what is in front right now, which Check may not have processed yet. A program Windows will not name
+	// counts as a game: it could be a protected one.
+	private bool GameInFrontNow()
+	{
+		if (gameInFront)
+		{
+			return true;
+		}
+		string front = Native.ForegroundExePath(out uint pid);
+		if (front == null)
+		{
+			return pid != 0;
+		}
+		string exe = Path.GetFileName(front);
+		return pid != (uint)Environment.ProcessId && (AntiCheat.IsProtectedExe(exe) || FindGame(exe, front) != null);
 	}
 
 	// Applies the last foreground program's rule. In automatic mode the profiles follow it; when the user picked
@@ -1253,14 +1341,18 @@ internal sealed class Service
 	{
 		ActiveMouse = mouseName ?? "";
 		ActiveKeyboard = kbName ?? "";
-		liveFailed = false;
+		if (liveFailed)
+		{
+			// The message belongs to the profile before this one.
+			liveFailed = false;
+			LiveStatus = "";
+		}
 		generation++;
 		if (game && ActiveMouse.Length > 0)
 		{
 			lastGameProfile = ActiveMouse;
 		}
-		string t = "LiteSynapse - " + ActiveMouse;
-		TrayText = (t.Length > 120) ? t.Substring(0, 120) : t;
+		SetTrayText();
 		Cfg.Log("profile -> " + ActiveMouse + " / " + (FindKeyboard(kbName)?.Name ?? "(none)"));
 		if (DryRun)
 		{
@@ -1295,24 +1387,19 @@ internal sealed class Service
 	// mouse restore on the wire.
 	private void ReclaimAfterGame()
 	{
-		// EngineBusy: the keyboard hook is still armed (e.g. "Run macros anywhere" on the desktop). A blocking,
-		// compacting GC suspends every managed thread including the armed hook thread, which would hitch desktop
-		// keystrokes - the same reason UiHost.ReleaseMemory skips it while the hook is live. Memory is only
-		// deferred: the reclaim runs on the next game-leave once the hook has disarmed.
-		if (gameInFront || InGame || EngineBusy)
+		if (CanReclaim())
 		{
-			return;
+			Native.ReclaimMemory();
+			Cfg.Log("post-game memory reclaim");
 		}
-		// The service may not have processed the newest foreground change yet: look at what is in front right now
-		// (same guard as UiHost.ReleaseMemory).
-		string front = Native.ForegroundExePath(out uint pid);
-		if (front != null && pid != (uint)Environment.ProcessId
-			&& FindGame(System.IO.Path.GetFileName(front), front) != null)
-		{
-			return;
-		}
-		Native.ReclaimMemory();
-		Cfg.Log("post-game memory reclaim");
+	}
+
+	// False while a blocking, compacting collection could be felt: a game is in front, or the keyboard hook is armed
+	// (e.g. "Run macros anywhere" on the desktop) - it suspends every managed thread, the hook's included, which would
+	// hitch keystrokes. The memory is only given back later: after the next game, or when the window closes again.
+	public bool CanReclaim()
+	{
+		return !InGame && !EngineBusy && !GameInFrontNow();
 	}
 
 	// Caller holds stateLock. Gives the keyboard hook what the current state needs; unchanged inputs are not
@@ -1329,12 +1416,12 @@ internal sealed class Service
 		bool game = InGame && !selfInFront;
 		// While LiteSynapse's own window is in front, fgExe is still the program before it; the engine is off then.
 		string exe = selfInFront ? null : fgExe;
-		EngineInputs e = ServicePlan.Engine(mp, kp, game, onboard, fgRule?.Profile, sleeping || locked || unknownInFront, pickedByHand: !Auto && !selfInFront, foregroundExe: exe, macrosEverywhere: settings.MacrosEverywhere && !selfInFront);
+		EngineInputs e = ServicePlan.Engine(mp, kp, game, onboard, fgRule?.Profile, sleeping || locked || unknownInFront, pickedByHand: !Auto && !selfInFront, foregroundExe: exe, macrosEverywhere: settings.MacrosEverywhere && !selfInFront, ruleHasAntiCheat: fgRule?.HasAntiCheat == true);
 		if (!force && engineSet && e == engineInputs)
 		{
 			return;
 		}
-		bool blocked = !sleeping && !locked && ServicePlan.BlockedByAntiCheat(game, fgRule?.Profile, exe);
+		bool blocked = !sleeping && !locked && ServicePlan.BlockedByAntiCheat(game, fgRule?.Profile, exe, fgRule?.HasAntiCheat == true);
 		if (blocked && !antiCheatBlocked)
 		{
 			string what = AntiCheat.IsProtectedExe(exe) ? exe : (fgRule?.Profile ?? ActiveMouse);
@@ -1387,7 +1474,7 @@ internal sealed class Service
 		}
 		lock (stateLock)
 		{
-			if (!games.Any((GameRule g) => g.Profile == profile && g.Exes != null && g.Exes.Count > 0))
+			if (!ServicePlan.IsLinked(games, profile))
 			{
 				return;
 			}
@@ -1422,6 +1509,8 @@ internal sealed class Service
 			return;
 		}
 		bool switched = false;
+		bool failed = false;
+		bool current = true;
 		string status = "";
 		if (useSlots)
 		{
@@ -1435,9 +1524,25 @@ internal sealed class Service
 			// which they do across an ordinary reconnect - onboard memory survives unplugging); the forced
 			// re-validation waits for the game to leave the foreground, since firstMouseWrite stays set until it runs.
 			bool forceNow = firstMouseWrite && !gameInFront;
-			string err = liveProfile.Apply(m, mp, force: forceNow);
+			if (forceNow && lastGameProfile == null)
+			{
+				// Read before the write, which may go to the slot that names it.
+				Dictionary<string, string> names = liveProfile.Names();
+				lock (stateLock)
+				{
+					lastGameProfile ??= ServicePlan.LastLiveGame(names, games, mp.Name);
+				}
+			}
+			// The game came back while this wrote: its own request is waiting, and its profile is still active.
+			string err = liveProfile.Apply(m, mp, force: forceNow, abort: () => gameInFront && gen != Volatile.Read(ref generation));
+			if (liveProfile.Aborted)
+			{
+				Cfg.Log("live: " + err);
+				return;
+			}
+			failed = err != null;
 			switched = liveProfile.Switched;
-			if (err != null)
+			if (failed)
 			{
 				Cfg.Log("live profile failed: " + err);
 				status = "Could not write to the mouse: " + err;
@@ -1447,15 +1552,7 @@ internal sealed class Service
 				if (forceNow)
 				{
 					firstMouseWrite = false;
-					// Only the slot just written is known. The other live slot's record is as old as this one was, and a
-					// game start would trust it ("switched, no write") and run whatever Synapse left there.
-					for (int other = 1; other <= OnboardSlots.SlotCount; other++)
-					{
-						if (OnboardSlots.IsLiveSlot(other) && other != liveProfile.LiveSlot)
-						{
-							liveProfile.ForgetSlot(other);
-						}
-					}
+					liveProfile.ForgetOtherLiveSlots();
 				}
 				if (liveProfile.Wrote && !gameInFront)
 				{
@@ -1469,14 +1566,8 @@ internal sealed class Service
 				}
 				status = liveProfile.Status;
 				Cfg.Log("live: " + status);
-				// The slot write just put this lighting into the slot: sending it again would be six more
-				// flash writes with the game starting.
-				if (liveProfile.Wrote && mp.Lighting != null && liveProfile.LiveSlot >= 1 && liveProfile.LiveSlot <= OnboardSlots.SlotCount)
-				{
-					slotLighting[liveProfile.LiveSlot] = MouseLighting.Describe(mp.Lighting);
-				}
+				WriteWorked(mp.Name);
 			}
-			bool failed = err != null;
 			bool retry = false;
 			lock (stateLock)
 			{
@@ -1485,12 +1576,17 @@ internal sealed class Service
 					mouseRetries = 0;
 					mouseRetryGen = gen;
 				}
-				if (failed && gen == generation && mouseRetries < 3)
+				current = gen == generation;
+				if (failed && current && mouseRetries < 3)
 				{
 					mouseRetries++;
 					retry = true;
 				}
-				if (gen == generation && failed != liveFailed)
+				else if (failed && current && mouseShownGame)
+				{
+					failedWrite = mp.Name;
+				}
+				if (current && failed != liveFailed)
 				{
 					// Fall back to software remaps while the mouse cannot run the profile itself (and back).
 					liveFailed = failed;
@@ -1534,54 +1630,42 @@ internal sealed class Service
 			Cfg.Log($"mouse dpi {mp.Dpi}:{dpiOk} poll {mp.PollingRate}:{pollOk}");
 		}
 		lastMouseName = mp.Name;
-		if (mp.Lighting != null)
+		// After a failed write the mouse may be on a slot that holds another profile: that slot keeps its own lighting.
+		if (mp.Lighting != null && !failed)
 		{
-			ApplyLighting(m, mp.Lighting, force: false, switched: switched);
+			liveProfile.ApplyLighting(m, mp.Lighting, LiveWrite, force: false, switched: switched, gameInFront: gameInFront);
 		}
-		if (status != LiveStatus)
+		// A failure of a profile that is no longer the active one is not worth showing.
+		if (status != LiveStatus && (!failed || current))
 		{
 			LiveStatus = status;
 			Notify();
 		}
+		if (!gameInFront)
+		{
+			SaveLastGame();
+		}
 	}
 
-	// Per-profile mouse lighting, written to the slot the mouse is running (its storage byte is the slot number;
-	// 0x01 only reaches slot 1), falling back to 0x01 if the mouse refuses that. Skipped when it is already showing.
-	// force: send even if it was sent last (the user changed it). switched: the mouse just moved to another slot,
-	// which shows its own stored lighting; nothing is sent when LiteSynapse already put this lighting there, so an
-	// alt-tab in and out of a game does not rewrite the slots' lighting each time.
-	private void ApplyLighting(RazerDevice m, MouseLightingSettings s, bool force, bool switched = false)
+	private void WriteWorked(string profile)
 	{
-		byte store = m.ActiveStorage();
-		if (LiveWrite && !OnboardSlots.IsLiveSlot(store))
+		if (failedWrite == profile)
 		{
-			// The mouse is still on one of the user's own slots (it moves to a live slot next): their slot keeps
-			// its lighting; the live slot write brings this one.
-			lastLighting = null;
-			return;
+			failedWrite = null;
 		}
-		string want = MouseLighting.Describe(s);
-		string key = want + "|" + store;
-		if (!force && !switched && key == lastLighting)
+	}
+
+	// Not while a game is in front: saving flushes to the disk.
+	private void SaveLastGame()
+	{
+		lock (stateLock)
 		{
-			return;
+			if (lastGameProfile != null && settings.LastGameProfile != lastGameProfile)
+			{
+				settings.LastGameProfile = lastGameProfile;
+				SaveSettings();
+			}
 		}
-		if (!force && switched && store <= OnboardSlots.SlotCount && slotLighting[store] == want)
-		{
-			lastLighting = key;
-			return;
-		}
-		string err = MouseLighting.Apply(m, s, store);
-		// Remembered either way. A zone the mouse refuses is refused again next time, and retrying on every
-		// game start and desktop restore sent up to twelve commands each time. It is tried again when the
-		// lighting or the profile changes, or the device is reset. (There is no 0x01 fallback: 0x01 reaches
-		// slot 1 only, so for the slot the mouse is on it changed nothing visible and overwrote slot 1.)
-		lastLighting = key;
-		if (store >= 1 && store <= OnboardSlots.SlotCount)
-		{
-			slotLighting[store] = want;
-		}
-		Cfg.Log($"mouse lighting {want} (slot {store}): {err ?? "ok"}");
 	}
 
 	private void SyncKeyboard()
@@ -1668,22 +1752,24 @@ internal sealed class Service
 		}
 		else
 		{
+			WriteWorked(profile);
 			Notify();
 		}
 	}
 
-	// Finds the devices again. reset: also start over with handles and cached values of devices that are still
-	// there (they may have been re-plugged or have lost their settings), and re-apply the state.
-	private void SyncDevices(bool reset)
+	// Finds the devices again. reset: the devices to start over with, handles and cached values included, even if they
+	// are still there (they may have been re-plugged or have lost their settings). Re-applies the state of each device
+	// that changed, and leaves the other alone.
+	private void SyncDevices(RazerDevices reset)
 	{
-		bool changed = false;
+		RazerDevices changed = RazerDevices.None;
 		RazerDevice m = mouse;
 		if (m != null && m.Alive())
 		{
-			if (reset)
+			if ((reset & RazerDevices.Mouse) != 0)
 			{
 				m.Reset();
-				changed = true;
+				changed |= RazerDevices.Mouse;
 			}
 		}
 		else
@@ -1693,7 +1779,7 @@ internal sealed class Service
 			{
 				mouse = found;
 				m?.Dispose();
-				changed = true;
+				changed |= RazerDevices.Mouse;
 				// A mouse that comes back may have been on another PC's Synapse in between: its first write is forced.
 				firstMouseWrite = true;
 				Cfg.Log((found != null) ? "Naga connected" : "Naga disconnected");
@@ -1702,10 +1788,10 @@ internal sealed class Service
 		RazerDevice k = keyboard;
 		if (k != null && k.Alive())
 		{
-			if (reset)
+			if ((reset & RazerDevices.Keyboard) != 0)
 			{
 				k.Reset();
-				changed = true;
+				changed |= RazerDevices.Keyboard;
 			}
 		}
 		else
@@ -1715,27 +1801,31 @@ internal sealed class Service
 			{
 				keyboard = found2;
 				k?.Dispose();
-				changed = true;
+				changed |= RazerDevices.Keyboard;
 				Cfg.Log((found2 != null) ? "BlackWidow Lite connected" : "BlackWidow Lite disconnected");
 			}
 		}
-		if (!changed)
+		if (changed == RazerDevices.None)
 		{
 			return;
 		}
-		liveProfile.Forget();
-		lastLighting = null;
-		Array.Clear(slotLighting);
-		lastMouseName = null;
-		lastKbName = null;
-		lastKbEffect = null;
-		lock (stateLock)
+		if ((changed & RazerDevices.Mouse) != 0)
 		{
-			// The software fallback depends on whether the mouse is there.
-			UpdateEngineLocked(force: false);
+			liveProfile.Forget();
+			lastMouseName = null;
+			lock (stateLock)
+			{
+				// The software fallback depends on whether the mouse is there.
+				UpdateEngineLocked(force: false);
+			}
+			RequestMouse(0);
 		}
-		RequestMouse(0);
-		RequestKeyboard(forceLighting: true);
+		if ((changed & RazerDevices.Keyboard) != 0)
+		{
+			lastKbName = null;
+			lastKbEffect = null;
+			RequestKeyboard(forceLighting: true);
+		}
 		Notify();
 	}
 
@@ -1818,6 +1908,10 @@ internal sealed class Service
 		{
 		}
 		worker.Dispose();
+		if (!DryRun)
+		{
+			SaveLastGame();
+		}
 		engine.Dispose();
 		mouse?.Dispose();
 		keyboard?.Dispose();

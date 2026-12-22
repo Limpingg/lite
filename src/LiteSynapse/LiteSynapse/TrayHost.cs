@@ -387,9 +387,10 @@ internal sealed class TrayHost
 			switch (m)
 			{
 			case 537u:
-				if (DeviceEvents.IsRazerChange(w, l))
+				RazerDevices which = DeviceEvents.RazerChange(w, l);
+				if (which != RazerDevices.None)
 				{
-					Settle();
+					Settle(which);
 				}
 				return null;
 			case 536u:
@@ -408,7 +409,8 @@ internal sealed class TrayHost
 				if (w == SettleTimer)
 				{
 					W32.KillTimer(hwnd, SettleTimer);
-					svc.EnsureDevices();
+					svc.EnsureDevices(changedDevices);
+					changedDevices = RazerDevices.None;
 					return IntPtr.Zero;
 				}
 				if (w == SessionTimer)
@@ -451,10 +453,10 @@ internal sealed class TrayHost
 			break;
 		case PBT_APMRESUMEAUTOMATIC:
 			Safe("resume", svc.OnResume);
-			Settle();
+			Settle(RazerDevices.Both);
 			break;
 		case PBT_APMRESUMESUSPEND:
-			Settle();
+			Settle(RazerDevices.Both);
 			break;
 		}
 	}
@@ -485,8 +487,13 @@ internal sealed class TrayHost
 		}
 	}
 
-	private void Settle()
+	// The devices that came, went or were powered down since the settle timer last fired. Remembered because a quick
+	// replug looks as if the device had never left by then.
+	private RazerDevices changedDevices;
+
+	private void Settle(RazerDevices which)
 	{
+		changedDevices |= which;
 		W32.SetTimer(hwnd, SettleTimer, 1500u, IntPtr.Zero);
 	}
 

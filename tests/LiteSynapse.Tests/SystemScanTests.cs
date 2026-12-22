@@ -792,6 +792,14 @@ public class DeviceTuningTests
 	}
 
 	[Fact]
+	public void ADeviceChangeSaysWhichDeviceItWas()
+	{
+		Assert.Equal(RazerDevices.Mouse, DeviceTuning.WhichDevice(@"\\?\HID#VID_1532&PID_008D&MI_00#8&1&0&0000#{4d1e55b2}"));
+		Assert.Equal(RazerDevices.Keyboard, DeviceTuning.WhichDevice(@"\\?\HID#VID_1532&PID_0235&MI_02#8&1&0&0000#{4d1e55b2}"));
+		Assert.Equal(RazerDevices.None, DeviceTuning.WhichDevice(@"\\?\HID#VID_1532&PID_0099#8&1&0&0000#{4d1e55b2}"));
+	}
+
+	[Fact]
 	public void TheQueryOutputIsRead()
 	{
 		TunedDevice d = DeviceTuning.ParseDevice("True|USB\\VID_1532&PID_008D\\6&x&0&3_0|Razer Naga");

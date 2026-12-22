@@ -885,6 +885,15 @@ internal class MainForm : Form
 		base.FormClosed += (object? _1, FormClosedEventArgs _2) =>
 		{
 			app.Changed -= onChanged;
+			// Only the page on screen belongs to the window; the others keep their window handles, and so their memory.
+			foreach (Panel page in new Panel[10] { pHome, pMacro, pGames, pSettings, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib, pKbCustom, pKbLight })
+			{
+				if (page.Parent == null)
+				{
+					page.Dispose();
+				}
+			}
+			perf?.Dispose();
 		};
 		SetPills();
 		ShowPage();
@@ -2898,15 +2907,16 @@ internal class MainForm : Form
 		bool wasStart = cur == StartingProfile;
 		if (IsMouse)
 		{
-			app.Store.Mouse.First((MouseProfile p) => p.Name == cur).Name = n;
-			foreach (GameRule item in app.Games.Where((GameRule g) => g.Profile == cur))
+			try
 			{
-				item.Profile = n;
+				app.RenameMouse(cur, n);
 			}
-			if (app.ActiveMouse == cur)
+			catch (Exception ex) when (ex is OpError || ex is IOException || ex is UnauthorizedAccessException)
 			{
-				app.ActiveMouse = n;
+				MessageBox.Show((IWin32Window)(object)this, ex.Message, "LiteSynapse");
 			}
+			LoadAll();
+			return;
 		}
 		else
 		{
@@ -2922,14 +2932,7 @@ internal class MainForm : Form
 		}
 		if (wasStart)
 		{
-			if (IsMouse)
-			{
-				app.SetDefaults(n, null);
-			}
-			else
-			{
-				app.SetDefaults(null, n);
-			}
+			app.SetDefaults(null, n);
 		}
 		SaveProfiles();
 		app.SaveGames();

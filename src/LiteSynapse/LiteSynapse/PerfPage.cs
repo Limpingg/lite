@@ -77,6 +77,18 @@ internal sealed class PerfPage
 		}
 	}
 
+	// The page on screen goes with its window; the others belong to nothing that would dispose them.
+	public void Dispose()
+	{
+		foreach (Panel page in pages)
+		{
+			if (page.Parent == null)
+			{
+				page.Dispose();
+			}
+		}
+	}
+
 	public Panel Page(int pill)
 	{
 		return pages[Math.Max(0, Math.Min(pages.Length - 1, pill))];
@@ -147,7 +159,7 @@ internal sealed class PerfPage
 			{
 				Work(i, "Reading the settings...", () =>
 				{
-					app.RunScanAsync().GetAwaiter().GetResult();
+					app.RunScan();
 					return "Checked.";
 				});
 			}
@@ -586,7 +598,7 @@ internal sealed class PerfPage
 			return;
 		}
 		Work(index, "Applying " + choices.Count + " change(s)...",
-			() => app.ScanApplyAsync(choices).GetAwaiter().GetResult(), applied);
+			() => app.ScanApply(choices), applied);
 	}
 
 	// The Device page's switches are "power saving": OFF keeps the device awake.
@@ -602,7 +614,7 @@ internal sealed class PerfPage
 			}
 		}
 		Work(1, "Waiting for Windows to ask permission...",
-			() => app.TuneDevicesAsync(awake, allow).GetAwaiter().GetResult(), applied);
+			() => app.TuneDevices(awake, allow), applied);
 	}
 
 	// "tweak:accel" -> ("tweak", "accel"); "file:C:\\x.exe" -> ("file", "C:\\x.exe"). Only the first colon
@@ -798,7 +810,7 @@ internal sealed class PerfPage
 				return DeviceTuning.Summary(app.Tuning);
 			})),
 			Plain("CHECK AS ADMIN", false, () => Work(1, "Waiting for Windows to ask permission...",
-				() => app.CheckDevicesAsAdminAsync().GetAwaiter().GetResult())),
+				() => app.CheckDevicesAsAdmin())),
 			FixAll(1),
 			ApplyButton(1),
 			Undo(1));
@@ -870,11 +882,11 @@ internal sealed class PerfPage
 			true,
 			Plain("CHECK AGAIN", false, () => Work(2, "Reading the settings...", () =>
 			{
-				app.RunScanAsync().GetAwaiter().GetResult();
+				app.RunScan();
 				return "Checked.";
 			})),
 			Plain("CHECK AS ADMIN", false, () => Work(2, "Waiting for Windows to ask permission...",
-				() => app.CheckSettingsAsAdminAsync().GetAwaiter().GetResult())),
+				() => app.CheckSettingsAsAdmin())),
 			FixAll(2),
 			ApplyButton(2),
 			Undo(2));
@@ -991,7 +1003,7 @@ internal sealed class PerfPage
 			true,
 			Plain("CHECK AGAIN", false, () => Work(3, "Reading the services...", () =>
 			{
-				app.RunScanAsync().GetAwaiter().GetResult();
+				app.RunScan();
 				return "Checked.";
 			})),
 			FixAll(3),
@@ -1088,7 +1100,7 @@ internal sealed class PerfPage
 			true,
 			Plain("CHECK AGAIN", false, () => Work(4, "Reading the start-up list...", () =>
 			{
-				app.RunScanAsync().GetAwaiter().GetResult();
+				app.RunScan();
 				return "Checked.";
 			})),
 			FixAll(4),
@@ -1107,7 +1119,7 @@ internal sealed class PerfPage
 			return;
 		}
 		Work(4, "Asking Microsoft Defender to scan " + row.Title + "...",
-			() => app.DefenderScanAsync(path).GetAwaiter().GetResult());
+			() => app.DefenderScan(path));
 	}
 
 	private void FillStartup()

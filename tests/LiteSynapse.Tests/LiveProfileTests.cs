@@ -247,6 +247,129 @@ public class LiveProfileTests : IDisposable
 		Assert.Empty(dev.Sent);
 	}
 
+	// The first sync after a sign-in writes the desktop profile whatever the records say, and may overwrite the slot the
+	// game's profile was in. After the pre-write that follows, the game must start with a slot switch only.
+	[Theory]
+	[InlineData(1)]
+	[InlineData(2)]
+	public void AfterASignInTheFirstGameStartOnlySwitches(int gameSlot)
+	{
+		RazerDevice dev = new RazerDevice { ActiveSlot = 3 };
+		MouseProfile desktop = Profile("desktop", "KEY_2");
+		MouseProfile cs2 = Profile("CS2");
+		LiveProfile before = new LiveProfile(table);
+		before.WriteSlot(dev, gameSlot, cs2);
+		before.WriteSlot(dev, 3 - gameSlot, desktop);
+		List<GameRule> games = new List<GameRule> { new GameRule { Profile = "CS2", Exes = new List<string> { "cs2.exe" } } };
+
+		LiveProfile live = new LiveProfile(table);
+		string last = ServicePlan.LastLiveGame(live.Names(), games, "desktop");
+		Assert.Equal("CS2", last);
+		Assert.Null(live.Apply(dev, desktop, force: true));
+		live.ForgetOtherLiveSlots();
+		Assert.Equal(new[] { live.LiveSlot.ToString() }, live.Names().Keys);
+		Assert.Null(live.Prewrite(dev, cs2));
+		Assert.Null(live.Apply(dev, cs2));
+		Assert.False(live.Wrote);
+		Assert.True(live.Switched);
+	}
+
+	private static MouseProfile Lit(string name, string side1, string color)
+	{
+		MouseProfile p = Profile(name, side1);
+		p.Lighting = new MouseLightingSettings { Effect = "static", Color = color, Brightness = 100 };
+		return p;
+	}
+
+	private static void Light(LiveProfile live, RazerDevice dev, MouseProfile p, bool inGame)
+	{
+		live.ApplyLighting(dev, p.Lighting, live: true, force: false, switched: live.Switched, gameInFront: inGame);
+	}
+
+	[Fact]
+	public void APrewrittenGameStartsWithoutLightingCommands()
+	{
+		RazerDevice dev = new RazerDevice { ActiveSlot = 3 };
+		LiveProfile live = new LiveProfile(table);
+		MouseProfile desktop = Lit("desktop", "KEY_2", "#FF0000");
+		MouseProfile cs2 = Lit("CS2", "KEY_1", "#00FF00");
+		live.Apply(dev, desktop);
+		Light(live, dev, desktop, inGame: false);
+		live.Prewrite(dev, cs2);
+		int sent = dev.Sent.Count;
+		live.Apply(dev, cs2);
+		Light(live, dev, cs2, inGame: true);
+		Assert.True(live.Switched);
+		Assert.Equal(sent, dev.Sent.Count);
+	}
+
+	[Fact]
+	public void LightingChangedSinceTheWriteIsStillPutRight()
+	{
+		RazerDevice dev = new RazerDevice { ActiveSlot = 3 };
+		LiveProfile live = new LiveProfile(table);
+		MouseProfile desktop = Lit("desktop", "KEY_2", "#FF0000");
+		MouseProfile cs2 = Lit("CS2", "KEY_1", "#00FF00");
+		live.Apply(dev, cs2);
+		// A later lighting command changed what the game's slot stores.
+		live.ApplyLighting(dev, desktop.Lighting, live: true, force: true);
+		live.Apply(dev, desktop);
+		live.Apply(dev, cs2);
+		int sent = dev.Sent.Count;
+		Light(live, dev, cs2, inGame: true);
+		Assert.True(dev.Sent.Count > sent);
+	}
+
+	[Fact]
+	public void AReconnectInAMatchLeavesTheLightingToTheDesktop()
+	{
+		RazerDevice dev = new RazerDevice { ActiveSlot = 3 };
+		LiveProfile live = new LiveProfile(table);
+		MouseProfile cs2 = Lit("CS2", "KEY_1", "#00FF00");
+		live.Apply(dev, cs2);
+		live.Forget();
+		live.Apply(dev, cs2);
+		int sent = dev.Sent.Count;
+		Light(live, dev, cs2, inGame: true);
+		Assert.Equal(sent, dev.Sent.Count);
+		Light(live, dev, cs2, inGame: false);
+		Assert.True(dev.Sent.Count > sent);
+	}
+
+	[Fact]
+	public void LightingThatCannotBeWrittenIsNotRecordedAsStored()
+	{
+		RazerDevice dev = new RazerDevice { ActiveSlot = 3 };
+		LiveProfile live = new LiveProfile(table);
+		MouseProfile bad = Lit("CS2", "KEY_1", "not a colour");
+		Assert.NotNull(MouseLighting.Validate(bad.Lighting));
+		live.Apply(dev, bad);
+		MouseProfile good = Lit("CS2", "KEY_1", "#00FF00");
+		int sent = dev.Sent.Count;
+		Light(live, dev, good, inGame: true);
+		Assert.True(dev.Sent.Count > sent);
+	}
+
+	[Fact]
+	public void AWriteStopsWhenTheGameComesBackAndTheGameSlotStaysActive()
+	{
+		RazerDevice dev = new RazerDevice { ActiveSlot = 3 };
+		LiveProfile live = new LiveProfile(table);
+		live.Apply(dev, Profile("CS2"));
+		int asked = 0;
+		int before = dev.Sent.Count;
+		Assert.NotNull(live.Apply(dev, Profile("desktop", "KEY_2"), force: true, abort: () => ++asked > 3));
+		Assert.True(live.Aborted);
+		Assert.Equal(before + 3, dev.Sent.Count);
+		Assert.Equal(1, dev.ActiveSlot);
+		// The half-written slot is not trusted, and the game needs nothing.
+		Assert.Null(OnboardSlots.Load(table)[2]);
+		int sent = dev.Sent.Count;
+		Assert.Null(live.Apply(dev, Profile("CS2"), abort: () => false));
+		Assert.False(live.Aborted);
+		Assert.Equal(sent, dev.Sent.Count);
+	}
+
 	[Fact]
 	public void ManualWriteRecordsTheSlot()
 	{

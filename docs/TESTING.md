@@ -1,5 +1,19 @@
 # Testing LiteSynapse
 
+## Next build: background service
+
+- Anti-cheat protection now also covers Overwatch, Arc Raiders, Roblox, Sea of Thieves, World of Warcraft, Deceit and
+  Marathon. A linked game can be marked as having anti-cheat (`HasAntiCheat` in games.json).
+- After a sign-in the last game's profile is put back into the spare slot on the desktop, so the first game start is a
+  slot switch. Check: sign in, wait 10 s, start CS2: the log says `switched, no write` and has no `mouse lighting` line.
+- A write to the mouse stops when the game comes back during it. Check: alt-tab out of CS2, wait 3 s, alt-tab back at once.
+- Replugging the keyboard no longer resets the mouse. Check: replug it; the log has no new `live slot` line.
+- If the mouse refuses a game's profile, a tray message says so after the game has left the front.
+- Renaming a profile writes it to the mouse on the desktop, not at the next game start.
+- The low-latency GC mode is really on in linked games now (it needed `ConcurrentGarbageCollection`). Not measured on
+  Windows yet: compare the idle private bytes with build 38, and look for `low-latency garbage collection was not accepted`.
+- Closing the window gives its memory back to Windows. Not measured on Windows yet: compare private bytes 5 s after closing.
+
 ## Build 38 (1.2.27): Snap Tap removed, nothing in software in anti-cheat games, review fixes
 
 **Removed.** Snap Tap, its settings, and the Competitive safe switch. While CS2 or another anti-cheat game is in front the
@@ -177,6 +191,7 @@ unchanged (always on when the profile has it).
 Run macros anywhere, and the GC `SustainedLowLatency` mode used to be held the whole time the hook was live - so a
 tray session suppressed gen-2 collections for days. Now the mode is held only while a linked game is actually in
 front (the hot path is unchanged - during a match it behaves exactly as before); on the desktop the GC is normal.
+(Correction: until concurrent GC was turned on after build 38, .NET ignored this mode, so it never had an effect.)
 
 To test: with a mouse whose slot 3 is unset, start/exit a game - the log no longer repeats the slot-3 error. Bind a
 macro to an arrow key, Run macros anywhere ON, Snap Tap everywhere OFF: the macro fires in Notepad but typing "ad"
@@ -235,7 +250,8 @@ worthwhile items were confirmed and fixed:
   burst: it holds gen-2 off until memory pressure forces one big blocking collection, which would stall the input
   thread. SustainedLowLatency is the mode for a window held open a whole match - gen-2 still runs when it must, but
   concurrently in the background, so it never stops input. (The engine allocates almost nothing in-game, so
-  collections are rare either way; this makes the rare one not a stall.)
+  collections are rare either way; this makes the rare one not a stall.) Correction: it had no effect until concurrent GC
+  was turned on after build 38.
 - **No full mouse-memory rewrite while a game is in front.** The forced first write after start/reconnect
   (~30 USB control transfers) now waits until no game is the foreground window; while a game is in front LiteSynapse
   only does the cheap slot switch (the records still match across an ordinary reconnect, since onboard memory

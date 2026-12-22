@@ -46,8 +46,14 @@ internal class LiveProfile
 	// The last Apply wrote the mouse's memory.
 	public bool Wrote { get; private set; }
 
-	// A slot is about to be (re)written (live, pre-write or by hand): what it stored before is gone.
-	public event Action<int> SlotWritten;
+	// The last Apply stopped part way because its abort callback said so.
+	public bool Aborted { get; private set; }
+
+	// What was last sent as lighting, and to which slot; null = unknown.
+	private string lastLighting;
+
+	// What each slot's own lighting storage is known to hold (MouseLighting.Describe); null = unknown.
+	private readonly string[] slotLighting = new string[OnboardSlots.SlotCount + 1];
 
 	private static string SlotFile => Path.Combine(Cfg.Dir, "return-slot.txt");
 
@@ -178,7 +184,7 @@ internal class LiveProfile
 			Table().Forget(slot);
 			SaveTable();
 		}
-		SlotWritten?.Invoke(slot);
+		slotLighting[slot] = null;
 		string err = OnboardMemory.Write(dev, slot, p, progress, abort);
 		if (err != null)
 		{
@@ -189,6 +195,7 @@ internal class LiveProfile
 			Table().Set(slot, p.Name, hash);
 			SaveTable();
 		}
+		slotLighting[slot] = StoredLighting(p);
 		Touch(slot);
 		return null;
 	}
@@ -198,10 +205,12 @@ internal class LiveProfile
 	// Makes the mouse run p from a slot: nothing is sent when the active slot already holds it, a live slot that
 	// holds it is switched to, otherwise the least recently used live slot that is not active is written first.
 	// force: write regardless of what the records say (see OnboardSlots.PlanApply).
-	public string Apply(RazerDevice dev, MouseProfile p, bool force = false)
+	// abort: asked between the commands of a slot write; true stops it with the active slot untouched (see Aborted).
+	public string Apply(RazerDevice dev, MouseProfile p, bool force = false, Func<bool> abort = null)
 	{
 		Switched = false;
 		Wrote = false;
+		Aborted = false;
 		int active = dev.GetActiveSlot() ?? (-1);
 		if (active < 1)
 		{
@@ -216,7 +225,7 @@ internal class LiveProfile
 		int slot = plan.Slot;
 		if (plan.Action == SlotAction.Write)
 		{
-			string err = WriteSlot(dev, slot, p);
+			string err = WriteSlot(dev, slot, p, null, (abort == null) ? null : () => Aborted = abort());
 			if (err != null)
 			{
 				return err;
@@ -233,6 +242,9 @@ internal class LiveProfile
 		}
 		Touch(slot);
 		liveSlot = OnboardSlots.IsLiveSlot(slot) ? slot : (-1);
+		// Written by an earlier run of LiteSynapse: the content hash that matched covers the lighting too. An entry that
+		// is known to differ (the lighting was changed since) stays, so ApplyLighting puts it right.
+		slotLighting[slot] ??= StoredLighting(p);
 		// The slot stores the DPI, and the slot now holds this profile (written, or its content hash matched), so
 		// the mouse is already at p.Dpi: no DPI command is sent at a game start. The polling rate is not stored
 		// with the slot, so it is still ensured (and skipped by the cache when it is already right).
@@ -288,10 +300,77 @@ internal class LiveProfile
 		}
 	}
 
-	// Forgets which live slot is active (after a reconnect); what the slots hold stays known.
+	// After a first write that did not trust the records: only the slot just written is known. The other live slot's
+	// record is as old as this one's was, and a game start would trust it and run whatever Synapse left there.
+	public void ForgetOtherLiveSlots()
+	{
+		foreach (int slot in OnboardSlots.LiveSlots)
+		{
+			if (slot != liveSlot)
+			{
+				ForgetSlot(slot);
+			}
+		}
+	}
+
+	// Forgets which live slot is active and the lighting (after a reconnect); what the slots hold stays known.
 	public void Forget()
 	{
 		liveSlot = -1;
+		lastLighting = null;
+		Array.Clear(slotLighting);
+	}
+
+	// The slot the mouse is on was written by hand: the lighting last sent is not what it shows now.
+	public void ForgetShownLighting()
+	{
+		lastLighting = null;
+	}
+
+	// The lighting a slot holds after p was written into it; null when p has none that could be written.
+	private static string StoredLighting(MouseProfile p)
+	{
+		return (p.Lighting != null && MouseLighting.Validate(p.Lighting) == null) ? MouseLighting.Describe(p.Lighting) : null;
+	}
+
+	// Per-profile mouse lighting, written to the slot the mouse is running (its storage byte is the slot number;
+	// 0x01 only reaches slot 1). Skipped when it is already showing.
+	// live: live profiles are on. force: send even if it was sent last (the user changed it). switched: the mouse just
+	// moved to another slot, which shows its own stored lighting; nothing is sent when that is known to be this
+	// lighting. gameInFront: the same trust in what the slot stores without a switch (a reconnect during a match).
+	public void ApplyLighting(RazerDevice dev, MouseLightingSettings s, bool live, bool force, bool switched = false, bool gameInFront = false)
+	{
+		byte store = dev.ActiveStorage();
+		if (live && !OnboardSlots.IsLiveSlot(store))
+		{
+			// The mouse is still on one of the user's own slots (it moves to a live slot next): their slot keeps
+			// its lighting; the live slot write brings this one.
+			lastLighting = null;
+			return;
+		}
+		string want = MouseLighting.Describe(s);
+		string key = want + "|" + store;
+		if (!force && !switched && key == lastLighting)
+		{
+			return;
+		}
+		if (!force && (switched || gameInFront) && slotLighting[store] == want)
+		{
+			// Without a switch lastLighting stays as it is, so the next sync on the desktop still repairs the lighting.
+			if (switched)
+			{
+				lastLighting = key;
+			}
+			return;
+		}
+		string err = MouseLighting.Apply(dev, s, store);
+		// Remembered either way. A zone the mouse refuses is refused again next time, and retrying on every
+		// game start and desktop restore sent up to twelve commands each time. It is tried again when the
+		// lighting or the profile changes, or the device is reset. (There is no 0x01 fallback: 0x01 reaches
+		// slot 1 only, so for the slot the mouse is on it changed nothing visible and overwrote slot 1.)
+		lastLighting = key;
+		slotLighting[store] = want;
+		Cfg.Log($"mouse lighting {want} (slot {store}): {err ?? "ok"}");
 	}
 
 	// Forgets what every slot holds: something other than LiteSynapse (Razer Synapse) may have written them, so

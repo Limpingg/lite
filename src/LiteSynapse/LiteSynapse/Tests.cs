@@ -267,7 +267,7 @@ internal static class Tests
 				Marshal.WriteInt32(mem2, 4, 5);
 				char[] chars = (path + "\0").ToCharArray();
 				Marshal.Copy(chars, 0, mem2 + 28, chars.Length);
-				return DeviceEvents.IsRazerChange(what, mem2);
+				return DeviceEvents.RazerChange(what, mem2) != RazerDevices.None;
 			}
 			finally
 			{

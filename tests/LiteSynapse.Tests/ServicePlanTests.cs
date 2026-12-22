@@ -70,6 +70,32 @@ public class ServicePlanTests
 	}
 
 	[Fact]
+	public void AGameMarkedAsAntiCheatIsBlockedWhileItIsInFront()
+	{
+		Assert.True(ServicePlan.Engine(Peak, Gamer, gameInFront: true, mouseOnboard: false, "PEAK", suspended: false,
+			pickedByHand: true, foregroundExe: "PEAK.exe", macrosEverywhere: true, ruleHasAntiCheat: true).IsOff);
+		Assert.False(ServicePlan.BlockedByAntiCheat(gameInFront: false, "PEAK", "chrome.exe", ruleHasAntiCheat: true));
+		// Not marked never lifts the protection of a game LiteSynapse knows.
+		Assert.True(ServicePlan.BlockedByAntiCheat(gameInFront: true, "CS2", "cs2.exe", ruleHasAntiCheat: false));
+	}
+
+	[Fact]
+	public void TheLastGameIsReadFromTheLiveSlots()
+	{
+		List<GameRule> games = new List<GameRule>
+		{
+			new GameRule { Profile = "CS2", Exes = new List<string> { "cs2.exe" } },
+			new GameRule { Profile = "PEAK" }
+		};
+		Dictionary<string, string> Slots(string one, string two) => new Dictionary<string, string> { ["1"] = one, ["2"] = two, ["3"] = "CS2" };
+		Assert.Equal("CS2", ServicePlan.LastLiveGame(Slots("CS2", "desktop"), games, "desktop"));
+		Assert.Equal("CS2", ServicePlan.LastLiveGame(Slots("desktop", "CS2"), games, "desktop"));
+		// The desktop profile itself, a profile whose game has no program, and the user's own slots do not count.
+		Assert.Null(ServicePlan.LastLiveGame(Slots("CS2", "PEAK"), games, "CS2"));
+		Assert.Null(ServicePlan.LastLiveGame(new Dictionary<string, string> { ["3"] = "CS2" }, games, "desktop"));
+	}
+
+	[Fact]
 	public void AntiCheatLeavesOtherGamesAlone()
 	{
 		EngineInputs e = ServicePlan.Engine(Peak, Gamer, gameInFront: true, mouseOnboard: false, "PEAK", suspended: false);

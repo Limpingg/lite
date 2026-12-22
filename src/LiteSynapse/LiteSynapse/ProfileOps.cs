@@ -168,7 +168,8 @@ internal static class ProfileOps
 		return JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value));
 	}
 
-	// Renames the profile and every game rule that uses it. Returns the new (trimmed) name.
+	// Renames the profile and every game rule that uses it. A name can be what marks a game as having anti-cheat: its
+	// rules are marked instead when the new name does not. Returns the new (trimmed) name.
 	public static string RenameMouse(ProfileStore s, List<GameRule> games, string from, string to)
 	{
 		MouseProfile p = FindMouse(s, from);
@@ -187,6 +188,7 @@ internal static class ProfileOps
 			if (g.Profile == from)
 			{
 				g.Profile = to;
+				g.HasAntiCheat |= AntiCheat.IsProtected(from) && !AntiCheat.IsProtected(to);
 			}
 		}
 		return to;

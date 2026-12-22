@@ -203,6 +203,10 @@ internal sealed class TrayFlyout : Form
 			{
 				text = "Naga not found";
 			}
+			else if (svc.LiveFailed)
+			{
+				text = "\u26A0  Write failed: Settings > RESYNC MOUSE";
+			}
 			else if (svc.LiveStatus.Length > 0)
 			{
 				text = svc.LiveStatus;

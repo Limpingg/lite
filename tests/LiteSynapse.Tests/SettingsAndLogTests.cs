@@ -75,6 +75,10 @@ public class SettingsAndLogTests
 			AppSettings back = Cfg.Load<AppSettings>(path);
 			Assert.False(back.LiveWrite);
 			Assert.Equal("gamer - S3", back.GameKeyboardDefault);
+			Assert.DoesNotContain("LastGameProfile", json);
+			back.LastGameProfile = "CS2";
+			Cfg.Save(path, back);
+			Assert.Equal("CS2", Cfg.Load<AppSettings>(path).LastGameProfile);
 		}
 		finally
 		{
