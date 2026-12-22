@@ -593,7 +593,9 @@ internal sealed class PerfPage
 			int n = lists[index].UndoOurs();
 			Say(index, (n > 0)
 				? $"{n} switch(es) flipped back. Check them, then press APPLY."
-				: "Nothing LiteSynapse changed on this page is left to undo.");
+				: (index == 3)
+					? "No recorded change is left to undo. Versions up to 1.2.27 did not record services: look for rows that are OFF."
+					: "Nothing LiteSynapse changed on this page is left to undo.");
 		});
 	}
 
@@ -1086,7 +1088,8 @@ internal sealed class PerfPage
 						: ((t.OneWay && helping)
 							? ("Already right, so there is no switch: this one has no other value worth setting from here. " + t.Note).Trim()
 							: (t.Note.Length > 0 ? t.Note : HowKnown(t)))) + ChangedText(t.ChangedAt)).Trim(),
-					Ours = t.ChangedAt.HasValue,
+					// The cap's other side is only ever a mistake, so UNDO does not go back to it.
+					Ours = t.ChangedAt.HasValue && t.Id != "rawcap",
 					State = thing,
 					HelpsWhenOn = t.PerfOn,
 					AppliedOn = t.AppliedOn,
@@ -1241,6 +1244,9 @@ internal sealed class PerfPage
 		SetItems(3, rows);
 	}
 
+	// What FIX ALL no longer turns off. Those versions kept no record of it.
+	private static readonly string[] OldFixAll = { "Spooler", "WpnService", "WSearch", "CDPSvc", "CDPUserSvc", "stisvc", "lfsvc", "SysMain", "DPS" };
+
 	private static string ServiceNote(ScanItem i, bool can)
 	{
 		if (SystemScanner.Refused(i.Id))
@@ -1264,6 +1270,10 @@ internal sealed class PerfPage
 			return (i.State == "disabled")
 				? "Windows ships this one disabled too, so there is nothing to turn back on."
 				: "Reported only: LiteSynapse does not switch this one.";
+		}
+		if (i.State == "disabled" && !i.ChangedAt.HasValue && OldFixAll.Contains(i.Id, StringComparer.OrdinalIgnoreCase))
+		{
+			return "LiteSynapse 1.2.27 and older may have turned this off with FIX ALL. Switch it ON if you miss it.";
 		}
 		return "";
 	}
@@ -1357,20 +1367,22 @@ internal sealed class PerfPage
 		}
 		bool can = i.CanDisable || i.CanEnable;
 		bool helps = PerfModel.HelpsAtSignIn(i.Name, i.Path);
-		string risk = PerfModel.StartupRisk(PerfModel.IsSecurity(i.Name, i.Path), helps, i.Flag.Length > 0, i.Everyone);
+		bool syncs = PerfModel.SyncsFiles(i.Name, i.Path);
+		bool choice = i.Everyone || syncs;
+		string risk = PerfModel.StartupRisk(PerfModel.IsSecurity(i.Name, i.Path), helps, i.Flag.Length > 0, choice);
 		return new SwitchList.Row
 		{
 			Id = "start:" + i.StartupId,
 			Path = i.Path,
 			Title = i.Name,
 			Desc = string.Join("  ", facts),
-			Cost = ScanRules.FlagText(i.Flag),
+			Cost = (ScanRules.FlagText(i.Flag) + (syncs ? " Turning it off: your files stop syncing until you open it yourself." : "")).Trim(),
 			Note = i.Everyone ? "Starts for every account on this PC." : "",
 			State = PerfModel.ServiceState(i.State),
 			HelpsWhenOn = helps,
 			Badge = i.Flag.Length > 0 ? "Worth a look" : (helps ? "Helps games" : ""),
 			Risk = risk,
-			Neutral = (i.Everyone && !helps) ? PerfModel.NeutralFor(either: false, can, risk) : "",
+			Neutral = (choice && !helps) ? PerfModel.NeutralFor(either: false, can, risk) : "",
 			Can = can
 		};
 	}

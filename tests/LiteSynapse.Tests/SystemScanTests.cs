@@ -397,7 +397,7 @@ public class TweaksTests
 		Assert.True(Tweaks.HasWork(new[] { ("gamedvrpolicy", true) }, Tweaks.UserScope));
 		Assert.True(Tweaks.HasWork(new[] { ("gamedvrpolicy", true) }, Tweaks.MachineScope));
 		// Background recording is this account's own switch: no consent prompt.
-		Assert.False(Tweaks.HasWork(new[] { ("gamedvr", true) }, Tweaks.MachineScope));
+		Assert.False(Tweaks.HasWork(new[] { ("bgrecording", true) }, Tweaks.MachineScope));
 		// A machine-only entry has nothing for the unelevated half, so no PowerShell is started for it.
 		Assert.False(Tweaks.HasWork(new[] { ("priority", true) }, Tweaks.UserScope));
 		Assert.True(Tweaks.HasWork(new[] { ("priority", true) }, Tweaks.MachineScope));
@@ -737,7 +737,7 @@ public class TweaksTests
 	[Fact]
 	public void BackgroundRecordingIsOnlyAProblemWhenItIsOn()
 	{
-		Tweaks.Tweak t = Tweaks.Find("gamedvr");
+		Tweaks.Tweak t = Tweaks.Find("bgrecording");
 		// Windows ships with it off.
 		Assert.Equal("on", Tweaks.StateOf(t, (Tweaks.Reg r) => null));
 		Assert.Equal("off", Tweaks.StateOf(t, (Tweaks.Reg r) => 1));

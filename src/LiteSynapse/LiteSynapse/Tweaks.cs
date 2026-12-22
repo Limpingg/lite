@@ -248,6 +248,9 @@ internal static class Tweaks
 			PerfOn = true,
 			What = "Puts the Windows pointer-speed slider in the middle, the only setting that does not scale or " +
 				"drop counts the mouse sends. Any other notch multiplies them.",
+			Cost = "Switching it ON changes how fast the desktop pointer moves. UNDO MY CHANGES cannot put the old speed back: " +
+				"note it first in Windows Settings, Mouse.",
+			Risk = Caution,
 			Source = "fr33thy",
 			// Any other notch is the "off" side: there is no single value to put back, so this one only
 			// goes one way, and a notch someone chose reads OFF (and hurting) rather than "set by something else".
@@ -472,7 +475,7 @@ internal static class Tweaks
 			What = "Stops Windows reading programs into memory ahead of time, pre-launching Store apps, combining " +
 				"identical pages and compressing memory. All of it is CPU and disk work while you play, and on an " +
 				"SSD with enough RAM it buys nothing.",
-			Cost = "With less than 16 GB of RAM, memory compression is doing real work - leave this off. Programs " +
+			Cost = "With less than 16 GB of RAM, memory compression is doing real work - keep this ON. With it OFF, programs " +
 				"may open a touch slower. Windows refuses this change while the SysMain service is off: turn SysMain on first.",
 			Risk = Caution,
 			Source = "fr33thy",
@@ -527,7 +530,8 @@ internal static class Tweaks
 		},
 		new Tweak
 		{
-			Id = "gamedvr",
+			// Not "gamedvr", which up to 1.2.27 was another setting: undoing that one would start a recording.
+			Id = "bgrecording",
 			Group = "gpu",
 			Title = "Game Bar background recording off",
 			Thing = "Game Bar background recording",

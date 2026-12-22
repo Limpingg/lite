@@ -34,6 +34,9 @@
 
 ### Performance pages
 
+- FIX ALL in builds up to 38 also turned off printing, notifications, search and a few more services, and kept no record of
+  it. Those rows now say so when they are OFF; switch on what is missed. FIX ALL leaves them, the pointer speed and file
+  sync (OneDrive and the like) alone now.
 - Turning off Task Scheduler, Event Log, COM+ Event System or Font Cache says "Windows needs this on" and asks first.
   Off reads HURTING. Turning one back on does not ask.
 - Hardware-accelerated GPU scheduling OFF always writes a value now, even when the PC had none before.

@@ -754,7 +754,7 @@ internal static class SystemScanner
 				continue;
 			}
 			string read = Tweaks.StateOf(t, ReadValue);
-			if (t.Id == "gamedvr" && recordingBlocked)
+			if (t.Id == "bgrecording" && recordingBlocked)
 			{
 				// Background recording is off too when all Game Bar recording is.
 				read = "on";
@@ -838,7 +838,7 @@ internal static class SystemScanner
 			{
 				row.Note = "Press CHECK AGAIN to look for leftovers from other tweak tools.";
 			}
-			else if (t.Id == "gamedvr" && recordingBlocked)
+			else if (t.Id == "bgrecording" && recordingBlocked)
 			{
 				row.Note = "All Game Bar recording is blocked on this PC. Turn OFF \"" + Tweaks.Find("gamedvrpolicy").Thing + "\" first.";
 			}

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace LiteSynapse;
 
@@ -272,15 +273,23 @@ internal static class PerfModel
 		return false;
 	}
 
-	// How careful to be with a start-up entry's switch. everyone: it starts for every account. That list often holds
-	// driver helpers (audio, touchpad), so those are the user's choice and FIX ALL leaves them alone.
-	public static string StartupRisk(bool security, bool helps, bool flagged, bool everyone)
+	// Keeps files in sync or backed up: turned off, that stops without a word.
+	public static bool SyncsFiles(string name, string path)
+	{
+		string text = (name ?? "") + "|" + (path ?? "");
+		return new[] { "OneDrive", "GoogleDrive", "Google Drive", "Dropbox", "iCloud" }
+			.Any((string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase));
+	}
+
+	// How careful to be with a start-up entry's switch. choice: only the user can say. That is file sync, and what starts
+	// for every account, a list that often holds driver helpers (audio, touchpad). FIX ALL leaves those alone.
+	public static string StartupRisk(bool security, bool helps, bool flagged, bool choice)
 	{
 		if (security)
 		{
 			return Tweaks.Risky;
 		}
-		return (flagged || (everyone && !helps)) ? Tweaks.Caution : Tweaks.Safe;
+		return (flagged || (choice && !helps)) ? Tweaks.Caution : Tweaks.Safe;
 	}
 
 	// What to say about a restart. With Fast Startup, Shut down saves Windows' kernel and drivers to disk instead of

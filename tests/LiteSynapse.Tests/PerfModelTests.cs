@@ -274,6 +274,22 @@ public class PerfModelTests
 	[Fact]
 	public void AHelpingProgramStaysSafeToTurnBackOn()
 	{
-		Assert.Equal(Tweaks.Safe, PerfModel.StartupRisk(security: false, helps: true, flagged: false, everyone: true));
+		Assert.Equal(Tweaks.Safe, PerfModel.StartupRisk(security: false, helps: true, flagged: false, choice: true));
+	}
+
+	[Theory]
+	[InlineData("OneDrive", true)]
+	[InlineData("GoogleDriveFS", true)]
+	[InlineData("Discord", false)]
+	public void FileSyncIsTheUsersChoice(string name, bool syncs)
+	{
+		Assert.Equal(syncs, PerfModel.SyncsFiles(name, ""));
+		Assert.Equal(syncs ? Tweaks.Caution : Tweaks.Safe, PerfModel.StartupRisk(false, false, false, choice: syncs));
+	}
+
+	[Fact]
+	public void FixAllLeavesThePointerSpeedAlone()
+	{
+		Assert.Equal(Tweaks.Caution, Tweaks.Find("pointerspeed").Risk);
 	}
 }
