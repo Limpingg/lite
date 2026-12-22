@@ -587,32 +587,6 @@ internal static class DeviceTuning
 		return body;
 	}
 
-	// Reads the devices with administrator rights into the snapshot the page falls back on.
-	// Returns null when it ran, or what went wrong.
-	public static string ReadAsAdmin()
-	{
-		try
-		{
-			DateTime started = DateTime.UtcNow.AddSeconds(-2);
-			int code = RazerLeftovers.RunElevated("$failed = 0\n" + QueryToFile(SnapshotFile) + "exit $failed\n", 60000);
-			Cfg.Log($"device tuning: read as administrator -> exit code {code}");
-			if (code == 0 && !Fresh(started))
-			{
-				return "It ran but could not save what it read.";
-			}
-			return (code == 0) ? null : ((code == -2) ? "It did not finish in time." : $"It exited with {code}.");
-		}
-		catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
-		{
-			return "Cancelled: Windows did not get administrator permission, so nothing was read.";
-		}
-		catch (Exception ex2)
-		{
-			Cfg.Log("device tuning: " + ex2.Message);
-			return "Could not read it: " + ex2.Message;
-		}
-	}
-
 	internal const string Unreadable = "Windows did not say how the devices' power saving is set. Press CHECK AGAIN.";
 
 	internal static string Summary(DeviceTuningState s)

@@ -330,24 +330,27 @@ public class RazerLeftoversTests
 			},
 			UpgradeTask = "disabled"
 		};
-		string msg = RazerLeftovers.ServicesOutcome(p, before, after, 1, adminRan: true);
+		string msg = RazerLeftovers.ServicesOutcome(p, before, after, 1, adminRan: true).Text;
 		Assert.StartsWith("Turned off: Synapse autostart, Razer Game Manager Service 3, Razer Elevation Service, CPUID driver (cpuz165), upgrade task, RazerAppEngine cpuz-installer (next sign-in).", msg);
 		Assert.Contains("Still on: Razer Chroma SDK Server (running).", msg);
 		Assert.Contains("uninstall it in Windows Settings", msg);
 
 		// UAC declined: the autostart is off, the services are untouched and the message says so.
-		string declined = RazerLeftovers.ServicesOutcome(p, before, before, 0, adminRan: false);
+		string declined = RazerLeftovers.ServicesOutcome(p, before, before, 0, adminRan: false).Text;
 		Assert.Equal("Still on: Synapse autostart. The Razer services were not changed: Windows did not get administrator permission. Razer Synapse may turn them back on: uninstall it in Windows Settings › Apps to keep them off.", declined);
 		RazerLeftovers autostartOff = Found();
 		autostartOff.Autostart.Clear();
 		autostartOff.SynapseInstalled = false;
 		before.SynapseInstalled = false;
 		Assert.Equal("Turned off: Synapse autostart. The Razer services were not changed: Windows did not get administrator permission.",
-			RazerLeftovers.ServicesOutcome(p, before, autostartOff, 0, adminRan: false));
+			RazerLeftovers.ServicesOutcome(p, before, autostartOff, 0, adminRan: false).Text);
 
 		// Still running after 60 s.
-		Assert.EndsWith("The step is still running. Check again in a moment.", RazerLeftovers.ServicesOutcome(p, before, after, -2, adminRan: true));
-		Assert.Equal("Nothing was changed.", RazerLeftovers.ServicesOutcome(new RazerLeftovers.ServicesPlan(), before, after, 0, adminRan: false));
+		Assert.EndsWith("The step is still running. Check again in a moment.", RazerLeftovers.ServicesOutcome(p, before, after, -2, adminRan: true).Text);
+		Assert.True(RazerLeftovers.ServicesOutcome(p, before, before, 0, adminRan: false).Problem);
+		Assert.True(RazerLeftovers.ServicesOutcome(p, before, after, 1, adminRan: true).Problem);
+		Assert.False(RazerLeftovers.ServicesOutcome(new RazerLeftovers.ServicesPlan(), before, after, 0, adminRan: false).Problem);
+		Assert.Equal("Nothing was changed.", RazerLeftovers.ServicesOutcome(new RazerLeftovers.ServicesPlan(), before, after, 0, adminRan: false).Text);
 	}
 
 	[Theory]
@@ -416,7 +419,7 @@ public class RazerLeftoversTests
 			Tasks = new List<RazerTask> { new RazerTask { Path = "\\Razer\\Razer Synapse Update", State = "disabled" } },
 			FirewallRules = 0
 		};
-		string msg = RazerLeftovers.ServicesOutcome(p, r, after, 0, adminRan: true);
+		string msg = RazerLeftovers.ServicesOutcome(p, r, after, 0, adminRan: true).Text;
 		Assert.Contains("task Razer\\Razer Synapse Update", msg);
 		Assert.Contains("every Razer firewall rule", msg);
 		Assert.DoesNotContain("Still on:", msg);

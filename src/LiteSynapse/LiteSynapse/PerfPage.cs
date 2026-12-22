@@ -654,7 +654,6 @@ internal sealed class PerfPage
 			Say(index, "Nothing that can be switched from here was changed.", problem: true);
 			return;
 		}
-		// Not through Service.ScanApply and the like, which hand back only the text and lose whether it is a problem.
 		Work(index, "Applying " + choices.Count + " change(s)...", () =>
 		{
 			PerfResult r = SystemScanner.Apply(choices);

@@ -7,8 +7,6 @@ namespace LiteSynapse;
 public readonly record struct PerfResult(string Text, bool Problem)
 {
 	public static implicit operator PerfResult(string text) => new PerfResult(text, Problem: false);
-
-	public static implicit operator string(PerfResult r) => r.Text;
 }
 
 // What the Performance tab says about one row, worked out from what the scan read. Kept apart from the drawing

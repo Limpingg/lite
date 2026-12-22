@@ -897,10 +897,10 @@ internal sealed class Service
 	}
 
 	// Runs an elevated clean-up step (UAC prompt) and checks again. Blocks until the step finished.
-	public string RazerCleanup(string action)
+	public PerfResult RazerCleanup(string action)
 	{
-		string msg = RazerLeftovers.Cleanup(action, Razer);
-		if (action == "fixInput" && msg == RazerLeftovers.FixStarted)
+		PerfResult msg = RazerLeftovers.Cleanup(action, Razer);
+		if (action == "fixInput" && msg.Text == RazerLeftovers.FixStarted)
 		{
 			// The recovery script needs the devices free (it closes LiteSynapse itself otherwise): leave cleanly in a
 			// few seconds, once the window has shown the message. Shutdown puts the mouse back on its own slot.
@@ -917,11 +917,6 @@ internal sealed class Service
 		RefreshRazer();
 		ScanStale = true;
 		return msg;
-	}
-
-	public Task<string> RazerCleanupAsync(string action)
-	{
-		return Task.Run(() => RazerCleanup(action));
 	}
 
 	// Looks at the start-up programs, the optional services and the network (a second or so). On demand only.
@@ -944,27 +939,6 @@ internal sealed class Service
 
 	public int PerfJobPage;
 
-	// Turns the chosen start-up entries, services and Windows settings on or off, then scans again. Each
-	// choice is (what kind of thing, which one, turn it on); nothing the user did not tick is touched.
-	public string ScanApply(IReadOnlyList<(string Kind, string Id, bool On)> choices)
-	{
-		string msg = SystemScanner.Apply(choices);
-		Scan = SystemScanner.Check();
-		ScanStale = false;
-		if (choices.Any(((string Kind, string Id, bool On) c) => c.Kind == "start"))
-		{
-			RefreshRazer(deep: false);
-		}
-		Notify();
-		return msg;
-	}
-
-	// Asks Microsoft Defender to scan one program's file.
-	public string DefenderScan(string path)
-	{
-		return SystemScanner.DefenderScan(path);
-	}
-
 	// Asks Windows how the devices' power management is set. This starts PowerShell for a WMI query, so it
 	// happens only when the Device page is open or a change was just made - never at start-up.
 	public void RefreshTuning()
@@ -977,37 +951,6 @@ internal sealed class Service
 		{
 			Cfg.Log("device tuning check: " + ex.Message);
 		}
-	}
-
-	// Keeps some devices awake and hands others back to Windows (one UAC prompt), and keeps the state the same
-	// elevated run read back.
-	public string TuneDevices(IReadOnlyList<string> awake, IReadOnlyList<string> allow)
-	{
-		string msg = DeviceTuning.Apply(awake, allow, out DeviceTuningState after);
-		if (after != null)
-		{
-			Tuning = after;
-		}
-		Notify();
-		return msg;
-	}
-
-	// Reads the settings only an administrator can see (boot settings, TCP auto-tuning), then scans again.
-	public string CheckSettingsAsAdmin()
-	{
-		string problem = SystemScanner.ReadAsAdmin();
-		Scan = SystemScanner.Check();
-		Notify();
-		return problem ?? "Read with administrator rights.";
-	}
-
-	// Reads the devices with administrator rights, for an account whose own read Windows refuses.
-	public string CheckDevicesAsAdmin()
-	{
-		string problem = DeviceTuning.ReadAsAdmin();
-		RefreshTuning();
-		Notify();
-		return problem ?? DeviceTuning.Summary(Tuning);
 	}
 
 	private void StartRazerCheck()

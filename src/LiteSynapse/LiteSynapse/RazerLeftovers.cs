@@ -547,7 +547,7 @@ public class RazerLeftovers
 
 	// The message once the step ran, from a check made afterwards. adminRan: the administrator part ran (false
 	// when there was none or the UAC prompt was declined). exitCode -2: it was still running.
-	internal static string ServicesOutcome(ServicesPlan p, RazerLeftovers before, RazerLeftovers after, int exitCode, bool adminRan)
+	internal static PerfResult ServicesOutcome(ServicesPlan p, RazerLeftovers before, RazerLeftovers after, int exitCode, bool adminRan)
 	{
 		List<string> off = new List<string>();
 		List<string> on = new List<string>();
@@ -635,7 +635,8 @@ public class RazerLeftovers
 		{
 			parts.Add("Razer Synapse may turn them back on: uninstall it in Windows Settings › Apps to keep them off.");
 		}
-		return (parts.Count == 0) ? "Nothing was changed." : string.Join(" ", parts);
+		return new PerfResult((parts.Count == 0) ? "Nothing was changed." : string.Join(" ", parts),
+			Problem: on.Count > 0 || exitCode != 0 || (p.NeedsAdmin && !adminRan));
 	}
 
 	// ---- Checking the PC (Windows) -------------------------------------------------------------------------
@@ -778,7 +779,7 @@ public class RazerLeftovers
 
 	// Runs one elevated fix (the user sees a UAC prompt) and returns a message for the UI. Blocks until the UAC
 	// prompt is answered and the step finished (at most ~30 s): call it off the UI thread.
-	public static string Cleanup(string action, RazerLeftovers current)
+	public static PerfResult Cleanup(string action, RazerLeftovers current)
 	{
 		try
 		{
@@ -795,21 +796,21 @@ public class RazerLeftovers
 			case "fixInput":
 				return FixInput(current);
 			default:
-				return "Unknown action \"" + action + "\".";
+				return new PerfResult("Unknown action \"" + action + "\".", Problem: true);
 			}
 		}
 		catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
 		{
-			return "Cancelled: Windows did not get administrator permission, so nothing was changed.";
+			return new PerfResult("Cancelled: Windows did not get administrator permission, so nothing was changed.", Problem: true);
 		}
 		catch (Exception ex2)
 		{
 			Cfg.Log("razer cleanup " + action + ": " + ex2.Message);
-			return "Could not run the step: " + ex2.Message;
+			return new PerfResult("Could not run the step: " + ex2.Message, Problem: true);
 		}
 	}
 
-	private static string DisableGameManager(RazerLeftovers current)
+	private static PerfResult DisableGameManager(RazerLeftovers current)
 	{
 		// Asked now, not from the last check: Synapse can turn it back on in between, and the button then said
 		// "already disabled" while the page showed it on.
@@ -833,15 +834,15 @@ public class RazerLeftovers
 		}
 		if (code == -2)
 		{
-			return "The step is still running. Check again in a moment.";
+			return new PerfResult("The step is still running. Check again in a moment.", Problem: true);
 		}
-		return $"{GmsServiceName} could not be disabled (now: {after}, exit code {code}).";
+		return new PerfResult($"{GmsServiceName} could not be disabled (now: {after}, exit code {code}).", Problem: true);
 	}
 
 	// Turns off Razer's sign-in autostart (no UAC), then with one UAC prompt: Game Manager and the other Razer
 	// services (Disabled, stopped), the CPUID driver (deleted), the upgrade task (disabled) and the cpuz RunOnce
 	// values (deleted). Works from a fresh check, not from what the window showed.
-	private static string DisableServices()
+	private static PerfResult DisableServices()
 	{
 		RazerLeftovers before = Check(deep: true);
 		ServicesPlan plan = PlanServices(before);
@@ -876,14 +877,14 @@ public class RazerLeftovers
 	// services LiteSynapse set to disabled and the upgrade task (one UAC prompt). It only restores what LiteSynapse
 	// turned off - it installs nothing and touches no drivers - so Razer Synapse has to be installed for the
 	// services to exist. Game Manager goes back to automatic, the rest to demand-start.
-	private static string EnableServices()
+	private static PerfResult EnableServices()
 	{
 		RazerLeftovers before = Check(deep: true);
 		string refusal = EnableRefusal(before);
 		if (refusal != null)
 		{
 			Cfg.Log("razer restore: refused: " + refusal);
-			return refusal;
+			return new PerfResult(refusal, Problem: true);
 		}
 		List<string> autostart = new List<string>();
 		foreach (string v in Win.RazerAutostart(includeDisabled: true))
@@ -937,8 +938,8 @@ public class RazerLeftovers
 			catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
 			{
 				Cfg.Log("razer restore: services not changed (UAC prompt declined)");
-				return "Cancelled: Windows did not get administrator permission" +
-					((autostart.Count > 0) ? ", so only the sign-in autostart was turned back on." : ", so nothing was changed.");
+				return new PerfResult("Cancelled: Windows did not get administrator permission" +
+					((autostart.Count > 0) ? ", so only the sign-in autostart was turned back on." : ", so nothing was changed."), Problem: true);
 			}
 		}
 		RazerLeftovers after = Check(deep: true);
@@ -968,7 +969,7 @@ public class RazerLeftovers
 		{
 			done += " Razer Synapse is not installed, so you will not see Synapse itself until you reinstall it.";
 		}
-		return done;
+		return new PerfResult(done, Problem: adminRan && code != 0);
 	}
 
 	// sc.exe to put each Razer service back to running (Game Manager automatic, the rest demand-start) and start
@@ -1072,19 +1073,19 @@ public class RazerLeftovers
 		return sb.ToString();
 	}
 
-	private static string DriverGuide(RazerLeftovers current)
+	private static PerfResult DriverGuide(RazerLeftovers current)
 	{
 		string path = FindDriverScript();
 		if (path == null)
 		{
-			return DriverScript + " was not found next to LiteSynapse.exe. Reinstall LiteSynapse to get it back.";
+			return new PerfResult(DriverScript + " was not found next to LiteSynapse.exe. Reinstall LiteSynapse to get it back.", Problem: true);
 		}
 		// It runs with administrator rights, now without a UAC prompt (LiteSynapse is elevated), from a folder this
 		// account can write to: only the copy built into LiteSynapse.exe is trusted.
 		if (!MatchesBuiltIn(path, DriverScript))
 		{
 			Cfg.Log("razer cleanup: " + path + " differs from the copy built into LiteSynapse.exe; not run");
-			return DriverScript + " has been changed since LiteSynapse was installed, so it was not run. Reinstall LiteSynapse to get the original back.";
+			return new PerfResult(DriverScript + " has been changed since LiteSynapse was installed, so it was not run. Reinstall LiteSynapse to get the original back.", Problem: true);
 		}
 		ProcessStartInfo psi = new ProcessStartInfo(PowerShellPath, "-NoProfile -ExecutionPolicy Bypass -NoExit -File \"" + path + "\"")
 		{
@@ -1111,17 +1112,17 @@ public class RazerLeftovers
 	// FIX DEAD RAZER DEVICES: runs the recovery script in a visible administrator PowerShell window (LiteSynapse is
 	// elevated, so no prompt). The script closes LiteSynapse itself - it holds the devices open - so Service leaves
 	// cleanly a few seconds after this returns FixStarted.
-	private static string FixInput(RazerLeftovers current)
+	private static PerfResult FixInput(RazerLeftovers current)
 	{
 		string path = FindFixScript();
 		if (path == null)
 		{
-			return FixScript + " was not found next to LiteSynapse.exe. Reinstall LiteSynapse to get it back, or run tools\\FixRazer2.bat from the repository.";
+			return new PerfResult(FixScript + " was not found next to LiteSynapse.exe. Reinstall LiteSynapse to get it back, or run tools\\FixRazer2.bat from the repository.", Problem: true);
 		}
 		if (!MatchesBuiltIn(path, FixScript))
 		{
 			Cfg.Log("razer fix: " + path + " differs from the copy built into LiteSynapse.exe; not run");
-			return FixScript + " has been changed since LiteSynapse was installed, so it was not run. Reinstall LiteSynapse to get the original back.";
+			return new PerfResult(FixScript + " has been changed since LiteSynapse was installed, so it was not run. Reinstall LiteSynapse to get the original back.", Problem: true);
 		}
 		ProcessStartInfo psi = new ProcessStartInfo(PowerShellPath, FixInputArguments(path))
 		{
