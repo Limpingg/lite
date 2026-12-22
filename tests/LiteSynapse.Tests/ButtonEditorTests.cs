@@ -162,4 +162,66 @@ public class ButtonEditorTests
 		Assert.Equal(720, p.Height);
 		Assert.True(UiPrefs.MinWidth <= UiPrefs.DefaultWidth);
 	}
+
+	private static readonly string[] None = new string[0];
+
+	[Fact]
+	public void AKeyPressedAloneDropsTheModifiersOfTheLastPress()
+	{
+		ModifierPick mods = new ModifierPick();
+		mods.Load(null);
+		mods.Press(new[] { "CTRL" });
+		Assert.Equal(new[] { "KEY_LEFT_CTRL" }, mods.Names);
+		mods.Press(None);
+		Assert.Empty(mods.Names);
+	}
+
+	[Fact]
+	public void AClickedModifierStaysForAKeyPressedAlone()
+	{
+		ModifierPick mods = new ModifierPick();
+		mods.Load(null);
+		mods.Click("CTRL");
+		mods.Press(None);
+		mods.Press(None);
+		Assert.Equal(new[] { "KEY_LEFT_CTRL" }, mods.Names);
+		mods.Click("CTRL");
+		Assert.Empty(mods.Names);
+	}
+
+	[Fact]
+	public void AClickedWinStaysWhenTheHeldModifiersGo()
+	{
+		ModifierPick mods = new ModifierPick();
+		mods.Load(null);
+		mods.Click("WIN");
+		mods.Press(new[] { "CTRL", "SHIFT" });
+		Assert.Equal(new[] { "KEY_LEFT_WIN", "KEY_LEFT_CTRL", "KEY_LEFT_SHIFT" }, mods.Names);
+		mods.Press(None);
+		Assert.Equal(new[] { "KEY_LEFT_WIN" }, mods.Names);
+	}
+
+	[Fact]
+	public void OpeningAnotherButtonForgetsTheLastPress()
+	{
+		ModifierPick mods = new ModifierPick();
+		mods.Press(new[] { "ALT" });
+		mods.Load(new[] { "KEY_RIGHT_CTRL" });
+		mods.Press(None);
+		Assert.Equal(new[] { "KEY_RIGHT_CTRL" }, mods.Names);
+		Assert.True(mods.Has("CTRL"));
+		mods.Press(new[] { "CTRL" });
+		Assert.Equal(new[] { "KEY_RIGHT_CTRL" }, mods.Names);
+	}
+
+	[Fact]
+	public void TheKeyListOffersEveryKeyOnceExceptTheMacroTriggers()
+	{
+		Assert.Equal(new[] { "KEY_TAB", "KEY_ESCAPE", "KEY_PRINT_SCREEN", "KEY_A" }, KeyLabels.Pickable.Take(4));
+		Assert.Equal(Keys2.AllNames.Count - 12, KeyLabels.Pickable.Count);
+		Assert.Contains("KEY_F12", KeyLabels.Pickable);
+		Assert.DoesNotContain("KEY_F13", KeyLabels.Pickable);
+		Assert.All(KeyLabels.Pickable, k => Assert.True(OnboardMemory.CanWrite(new KeyTarget { Key = k }), k));
+		Assert.Equal(KeyLabels.Pickable.Count, KeyLabels.Pickable.Select(KeyLabels.Pretty).Distinct().Count());
+	}
 }

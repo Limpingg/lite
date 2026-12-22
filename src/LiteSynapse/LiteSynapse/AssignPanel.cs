@@ -22,9 +22,9 @@ internal class AssignPanel : Panel
 
 	private static readonly string[] Modes = new string[5] { "Default", "A key", "A macro", "Ready-made", "Nothing" };
 
-	private static readonly (string Text, string Key, Keys Held)[] Modifiers = new (string, string, Keys)[4]
+	private static readonly (string Text, Keys Held)[] Modifiers = new (string, Keys)[4]
 	{
-		("CTRL", "KEY_LEFT_CTRL", Keys.Control), ("SHIFT", "KEY_LEFT_SHIFT", Keys.Shift), ("ALT", "KEY_LEFT_ALT", Keys.Alt), ("WIN", "KEY_LEFT_WIN", Keys.None)
+		("CTRL", Keys.Control), ("SHIFT", Keys.Shift), ("ALT", Keys.Alt), ("WIN", Keys.None)
 	};
 
 	private const int Pad = 20;
@@ -61,14 +61,14 @@ internal class AssignPanel : Panel
 
 	private readonly ChoiceButton[] modButtons;
 
-	// These move focus, close the panel or never reach the window as a key press, so they are picked with a button.
-	private readonly ChoiceButton[] keyButtons;
+	// Every key, for a hand on the mouse and for the keys the box cannot take (Tab, Esc).
+	private readonly DarkCombo keyList;
 
 	private readonly PillButton cancel = new PillButton { Text = "CANCEL" };
 
 	private readonly PillButton save = new PillButton { Text = "SAVE", Primary = true };
 
-	private readonly List<string> mods = new List<string>();
+	private readonly ModifierPick mods = new ModifierPick();
 
 	private string id;
 
@@ -95,27 +95,24 @@ internal class AssignPanel : Panel
 			b.Click += (object _, EventArgs _) => SetMode(i);
 			return b;
 		}).ToArray();
-		modButtons = Modifiers.Select(((string Text, string Key, Keys Held) m, int i) =>
+		modButtons = Modifiers.Select(((string Text, Keys Held) m, int i) =>
 		{
 			ChoiceButton b = new ChoiceButton { Text = m.Text, Bounds = new Rectangle(Pad + i * 72, BodyTop + 48, 64, 28) };
-			b.Click += (object _, EventArgs _) => ToggleModifier(i);
+			b.Click += (object _, EventArgs _) =>
+			{
+				mods.Click(m.Text);
+				Relayout();
+			};
 			return b;
 		}).ToArray();
-		keyButtons = new (string Text, Keys Key, int X, int Width)[3]
-		{
-			("TAB", Keys.Tab, 0, 64), ("ESC", Keys.Escape, 72, 64), ("PRINT SCREEN", Keys.PrintScreen, 144, 136)
-		}.Select(((string Text, Keys Key, int X, int Width) k) =>
-		{
-			ChoiceButton b = new ChoiceButton { Text = k.Text, Bounds = new Rectangle(Pad + k.X, BodyTop + 82, k.Width, 28) };
-			b.Click += (object _, EventArgs _) => cap.Set((int)k.Key);
-			return b;
-		}).ToArray();
+		keyList = cap.KeyList();
+		keyList.Bounds = new Rectangle(Pad, BodyTop + 84, width, 30);
 		cap.Bounds = new Rectangle(Pad, BodyTop, width, 40);
 		macros.Bounds = ready.Bounds = new Rectangle(Pad, BodyTop, width, 30);
 		base.Controls.AddRange(modeButtons);
 		base.Controls.Add(cap);
 		base.Controls.AddRange(modButtons);
-		base.Controls.AddRange(keyButtons);
+		base.Controls.Add(keyList);
 		base.Controls.Add(macros);
 		base.Controls.Add(ready);
 		base.Controls.Add(Ui.Fit(save));
@@ -145,11 +142,7 @@ internal class AssignPanel : Panel
 		ready.SelectedItem = action ?? actions[0];
 		bool key = Keys2.Vk(current?.Key) != 0;
 		cap.KeyName = key ? current.Key : null;
-		mods.Clear();
-		if (key && current.Mods != null)
-		{
-			mods.AddRange(current.Mods);
-		}
+		mods.Load(key ? current.Mods : null);
 		base.Visible = true;
 		base.BringToFront();
 		Relayout();
@@ -160,6 +153,18 @@ internal class AssignPanel : Panel
 	{
 		base.Hide();
 		Closed?.Invoke();
+	}
+
+	// An open list lies on the window, not in the panel, so it does not go away with it.
+	protected override void OnVisibleChanged(EventArgs e)
+	{
+		base.OnVisibleChanged(e);
+		if (!base.Visible)
+		{
+			keyList?.CloseList();
+			macros.CloseList();
+			ready.CloseList();
+		}
 	}
 
 	// Esc closes the panel from anywhere in it.
@@ -183,34 +188,9 @@ internal class AssignPanel : Panel
 		}
 	}
 
-	// Ctrl+C pressed in the box means Ctrl and C. A key pressed alone keeps the modifiers picked with the buttons, which
-	// is how one hand sets the same.
 	private void TakeHeldModifiers()
 	{
-		if (cap.HeldMods != Keys.None)
-		{
-			for (int i = 0; i < Modifiers.Length; i++)
-			{
-				if (Modifiers[i].Held != Keys.None && HasModifier(i) != cap.HeldMods.HasFlag(Modifiers[i].Held))
-				{
-					ToggleModifier(i);
-				}
-			}
-		}
-		Relayout();
-	}
-
-	private bool HasModifier(int i)
-	{
-		return mods.Any((string m) => m.EndsWith(Modifiers[i].Text, StringComparison.Ordinal));
-	}
-
-	private void ToggleModifier(int i)
-	{
-		if (mods.RemoveAll((string m) => m.EndsWith(Modifiers[i].Text, StringComparison.Ordinal)) == 0)
-		{
-			mods.Add(Modifiers[i].Key);
-		}
+		mods.Press(Modifiers.Where(((string Text, Keys Held) m) => (cap.HeldMods & m.Held) != 0).Select(((string Text, Keys Held) m) => m.Text).ToList());
 		Relayout();
 	}
 
@@ -218,7 +198,7 @@ internal class AssignPanel : Panel
 	{
 		return mode switch
 		{
-			ModeKey => (cap.KeyName == null) ? null : new KeyTarget { Key = cap.KeyName, Mods = mods.ToList() },
+			ModeKey => (cap.KeyName == null) ? null : new KeyTarget { Key = cap.KeyName, Mods = mods.Names.ToList() },
 			ModeMacro => (CanRunMacro && macros.SelectedItem != null) ? new KeyTarget { Key = KeyTarget.MacroPrefix + macros.SelectedItem } : null,
 			ModeReady => ((ReadyAction)ready.SelectedItem)?.Target(),
 			ModeOff => new KeyTarget { Key = KeyTarget.Disabled },
@@ -246,16 +226,15 @@ internal class AssignPanel : Panel
 			modeButtons[i].Invalidate();
 		}
 		cap.Visible = key;
+		cap.Shown = (key && cap.KeyName != null) ? KeyLabels.Combo(Target()) : null;
+		cap.Invalidate();
 		for (int i = 0; i < modButtons.Length; i++)
 		{
-			modButtons[i].Selected = HasModifier(i);
+			modButtons[i].Selected = mods.Has(Modifiers[i].Text);
 			modButtons[i].Visible = key;
 			modButtons[i].Invalidate();
 		}
-		foreach (ChoiceButton b in keyButtons)
-		{
-			b.Visible = key;
-		}
+		keyList.Visible = key;
 		macros.Visible = editable && mode == ModeMacro && CanRunMacro && macros.Items.Count > 0;
 		ready.Visible = editable && mode == ModeReady;
 		save.Visible = editable;

@@ -540,4 +540,24 @@ public class ProfileOpsTests
 		Assert.Equal(1400, q.Width);
 		Assert.Equal(900, q.Height);
 	}
+
+	[Fact]
+	public void AGameWithoutAProfileGetsACopyOfTheStartingOne()
+	{
+		ProfileStore s = new ProfileStore();
+		MouseProfile start = new MouseProfile { Name = "Desk", Dpi = 1600 };
+		start.Buttons["Side1"] = new KeyTarget { Key = "KEY_C", Mods = new List<string> { "KEY_LEFT_CTRL" } };
+		s.Mouse.Add(start);
+		List<GameRule> games = new List<GameRule>();
+		GameRule rule = ProfileOps.AddGameWithProfile(s, games, start, "Zelda.exe");
+		Assert.Equal("Zelda", rule.Profile);
+		Assert.Same(rule, Assert.Single(games));
+		MouseProfile added = ProfileOps.FindMouse(s, "Zelda");
+		Assert.Equal(1600, added.Dpi);
+		Assert.Equal("KEY_C", added.Buttons["Side1"].Key);
+		Assert.NotSame(start.Buttons["Side1"], added.Buttons["Side1"]);
+		Assert.Equal("Desk", start.Name);
+		// Same name again, in any case, and with no starting profile.
+		Assert.Equal("zelda (2)", ProfileOps.AddGameWithProfile(s, games, null, "zelda.exe").Profile);
+	}
 }

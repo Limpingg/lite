@@ -189,4 +189,30 @@ public class MacroEditTests
 		Assert.Equal('A', m.Steps[0].Vk);
 		Assert.Equal("B", copy.Name);
 	}
+
+	[Fact]
+	public void WaitsOnTheirOwnLinesPlayTheSame()
+	{
+		List<MacroStep> Steps()
+		{
+			List<MacroStep> s = MacroEdit.FromRecording(new List<MacroEdit.Recorded>
+			{
+				new MacroEdit.Recorded('W', false, 0, true, 0), new MacroEdit.Recorded(0, false, MacroEdit.MouseLeft, true, 0),
+				new MacroEdit.Recorded('W', false, 0, false, 120), new MacroEdit.Recorded(0, false, MacroEdit.MouseLeft, false, 150)
+			}, MacroEdit.DelaysRecorded, 0);
+			s.Add(MacroEdit.WaitStep(40));
+			s.AddRange(MacroEdit.Tap(MacroEdit.KeyStep('E', false, true), MacroEdit.TapHoldMs));
+			return s;
+		}
+		static string Plan(List<MacroStep> steps) => string.Join(" | ", new MacroPlan(steps).Segments
+			.Select(g => string.Join(",", g.Keys.Select(k => $"{k.Vk}/{k.Mouse}/{k.Down}")) + " " + g.DelayMs));
+
+		List<MacroStep> split = MacroEdit.SplitWaits(Steps());
+		Assert.Equal(new[] { "Press W", "Press Left click", "Wait 120 ms", "Release W", "Wait 30 ms", "Release Left click", "Wait 40 ms", "Press E", "Wait 20 ms", "Release E" },
+			split.Select(MacroEdit.Describe));
+		Assert.All(split, s => Assert.True(!s.IsEvent || s.DelayMs == 0));
+		Assert.Equal(MacroEdit.DurationMs(Steps()), MacroEdit.DurationMs(split));
+		Assert.Equal(Plan(Steps()), Plan(split));
+		Assert.Equal(split.Count, MacroEdit.SplitWaits(split).Count);
+	}
 }

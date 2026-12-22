@@ -227,4 +227,33 @@ public class MouseLightingTests
 		Assert.Equal(new byte[] { 0x00, 0x01, 0x04, 0x10, 0x11 }, mouse.Sent.Select(s => s.Args[1]));
 		Assert.Empty(MouseLighting.Probe(null));
 	}
+
+	[Fact]
+	public void SwitchingTheLightOffAndOnKeepsTheBrightness()
+	{
+		KbProfile kb = new KbProfile { Brightness = 35 };
+		MouseLightingSettings naga = new MouseLightingSettings { Brightness = 70 };
+		kb.SwitchLight(false);
+		naga.SwitchLight(false);
+		Assert.Equal((0, 0), (kb.Brightness, naga.Brightness));
+		// Off twice, and through the file: the level is still there.
+		kb.SwitchLight(false);
+		naga.SwitchLight(false);
+		kb = ProfileOps.Clone(kb);
+		naga = ProfileOps.Clone(naga).Snapshot();
+		kb.SwitchLight(true);
+		naga.SwitchLight(true);
+		Assert.Equal((35, 70), (kb.Brightness, naga.Brightness));
+	}
+
+	[Fact]
+	public void ALightThatWasNeverOnGetsADefaultBrightness()
+	{
+		KbProfile kb = new KbProfile { Brightness = 0 };
+		MouseLightingSettings naga = new MouseLightingSettings { Brightness = 0 };
+		Assert.DoesNotContain("LastBrightness", System.Text.Json.JsonSerializer.Serialize(kb) + System.Text.Json.JsonSerializer.Serialize(naga));
+		kb.SwitchLight(true);
+		naga.SwitchLight(true);
+		Assert.Equal((50, 100), (kb.Brightness, naga.Brightness));
+	}
 }

@@ -311,6 +311,22 @@ internal static class MacroEdit
 		return steps;
 	}
 
+	// The same steps with every wait on a line of its own, so the list shows it and it can be changed. Plays the same.
+	public static List<MacroStep> SplitWaits(IEnumerable<MacroStep> steps)
+	{
+		List<MacroStep> split = new List<MacroStep>();
+		foreach (MacroStep s in steps)
+		{
+			split.Add(s);
+			if (s.IsEvent && s.DelayMs > 0)
+			{
+				split.Add(WaitStep(s.DelayMs));
+				s.DelayMs = 0;
+			}
+		}
+		return split;
+	}
+
 	// A name not in use: wanted, else "wanted (2)", "wanted (3)", ...
 	public static string UniqueName(IEnumerable<string> existing, string wanted)
 	{

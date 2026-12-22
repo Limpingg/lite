@@ -104,6 +104,8 @@ internal class MainForm : Form
 
 	private readonly FlowLayoutPanel gamesList;
 
+	private readonly Label gamesEmpty = Lbl("", Theme.Dim, 10.5f);
+
 	private readonly TextBox txtSearch;
 
 	private MacroPage macroPage;
@@ -974,27 +976,29 @@ internal class MainForm : Form
 		};
 		((Control)txtSearch).Location = new Point(40, 8);
 		((Control)txtSearch).Width = 270;
+		gamesEmpty.Margin = new Padding(24, 24, 0, 0);
 		txtSearch.PlaceholderText = "Search games";
-		((Control)txtSearch).TextChanged += (object? _, EventArgs _) =>
-		{
-			FillGames();
-		};
+		((Control)txtSearch).TextChanged += (object? _, EventArgs _) => FilterGames();
 		((Control)searchBox).Controls.Add((Control)(object)txtSearch);
 		PillButton addGame = Ui.Fit(new PillButton { Text = "+  ADD GAME", Primary = true });
 		addGame.Click += (object _, EventArgs _) => AddGame(addGame);
 		Label hint = Lbl("When a game here starts, its profile loads by itself.", Theme.Dim, 9.5f);
 		bar2.Controls.AddRange(new Control[3] { searchBox, addGame, hint });
 		hint.Location = new Point(Ui.Line(336, 13, 18, addGame), 22);
+		gamesList.Controls.Add(gamesEmpty);
 		((Control)pGames).Controls.Add((Control)(object)gamesList);
 		((Control)pGames).Controls.Add((Control)(object)bar2);
 		DarkScroll.Apply((Control)(object)gamesList);
 		DarkScroll.Apply((Control)(object)txtLog);
 		((Control)pGames).Resize += (object? _, EventArgs _) =>
 		{
-			foreach (Control item in (ArrangedElementCollection)((Control)gamesList).Controls)
+			int width = RowWidth();
+			gamesList.SuspendLayout();
+			foreach (Control row in GameRows())
 			{
-				item.Width = RowWidth();
+				row.Width = width;
 			}
+			gamesList.ResumeLayout();
 		};
 	}
 
@@ -1009,12 +1013,13 @@ internal class MainForm : Form
 		{
 			Height = 94,
 			Width = RowWidth(),
+			Tag = g,
 			BackColor = Color.FromArgb(24, 24, 24),
 			Margin = new Padding(0, 0, 0, 8)
 		};
 		string name = g.Profile ?? "?";
 		bool hasExe = g.Exes.Count > 0;
-		string exes = hasExe ? string.Join("   •   ", g.Exes) : "No program yet: start the game, then press RUNNING";
+		string exes = hasExe ? string.Join("   •   ", g.Exes) : "No program yet: start the game, then press PICK GAME";
 		DarkCombo kb = new DarkCombo { Width = 200, Height = 30, BackColor = row.BackColor };
 		kb.Items.Add("(none)");
 		kb.Items.AddRange(app.Store.Keyboard.Select((KbProfile p) => p.Name));
@@ -1028,7 +1033,7 @@ internal class MainForm : Form
 				app.ForceRecheck();
 			}
 		};
-		PillButton pick = Ui.Fit(new PillButton { Text = "RUNNING" }, 24);
+		PillButton pick = Ui.Fit(new PillButton { Text = "PICK GAME" }, 24);
 		PillButton edit = Ui.Fit(new PillButton { Text = "EDIT" }, 24);
 		PillButton del = Ui.Fit(new PillButton { Text = "REMOVE" }, 24);
 		ToolTip tip = new ToolTip();
@@ -1042,9 +1047,7 @@ internal class MainForm : Form
 		{
 			if (MessageBox.Show(this, "Stop auto-switching to \"" + name + "\"?", "LiteSynapse", MessageBoxButtons.OKCancel) == DialogResult.OK)
 			{
-				app.Edit(() => app.Games.Remove(g));
-				app.SaveGames();
-				FillGames();
+				RemoveGame(g);
 			}
 		};
 		// Offered only while a program here is not one LiteSynapse already protects; those are always protected.
@@ -1092,6 +1095,23 @@ internal class MainForm : Form
 			kb.Location = new Point(x - 220, 28);
 			row.Invalidate();
 		}
+	}
+
+	// Only its row goes, and the focus moves to the next one: with a long list the user stays where they were.
+	private void RemoveGame(GameRule g)
+	{
+		List<Control> rows = GameRows().Where((Control r) => MatchesSearch((GameRule)r.Tag)).ToList();
+		int i = rows.FindIndex((Control r) => r.Tag == g);
+		app.Edit(() => app.Games.Remove(g));
+		app.SaveGames();
+		if (i >= 0)
+		{
+			Control next = (i + 1 < rows.Count) ? rows[i + 1] : (i > 0) ? rows[i - 1] : null;
+			(next?.Controls.OfType<PillButton>().First() ?? (Control)txtSearch).Focus();
+			gamesList.Controls.Remove(rows[i]);
+			rows[i].Dispose();
+		}
+		FilterGames();
 	}
 
 	private void PickProgram(GameRule g)
@@ -1152,6 +1172,7 @@ internal class MainForm : Form
 	{
 		HashSet<string> used = app.Games.Select((GameRule x) => x.Profile).ToHashSet();
 		ContextMenuStrip menu = Ui.Menu();
+		menu.Items.Add("New profile for a running game...", null, (object _, EventArgs _) => AddRunningGame());
 		foreach (MouseProfile p in app.Store.Mouse.Where((MouseProfile mouseProfile) => !used.Contains(mouseProfile.Name)))
 		{
 			string name = p.Name;
@@ -1168,15 +1189,33 @@ internal class MainForm : Form
 				FillGames(item);
 			}));
 		}
-		if (((ArrangedElementCollection)((ToolStrip)menu).Items).Count == 0)
+		if (menu.Items.Count > 1)
 		{
-			((ToolStrip)menu).Items.Add((ToolStripItem)new ToolStripMenuItem("Every mouse profile is already linked")
-			{
-				Enabled = false
-			});
+			menu.Items.Insert(1, new ToolStripSeparator());
 		}
 		menu.Closed += (object? _, ToolStripDropDownClosedEventArgs _) => BeginInvoke((Action)menu.Dispose);
 		((ToolStripDropDown)menu).Show(anchor, new Point(0, anchor.Height));
+	}
+
+	private void AddRunningGame()
+	{
+		string exe = PickRunning();
+		if (exe == null)
+		{
+			return;
+		}
+		txtSearch.Text = "";
+		// A game that is here already keeps its profile.
+		GameRule rule = app.Games.FirstOrDefault((GameRule g) => g.Exes.Contains(exe, StringComparer.OrdinalIgnoreCase));
+		if (rule != null)
+		{
+			FillGames(rule);
+			MessageBox.Show(this, $"{exe} is already in the list, with the profile \"{rule.Profile}\".", "LiteSynapse");
+			return;
+		}
+		app.Edit(() => rule = ProfileOps.AddGameWithProfile(app.Store, app.Games, app.Store.Mouse.FirstOrDefault((MouseProfile p) => p.Name == app.DefaultMouse), exe));
+		SaveProfiles();
+		LinkPrograms(rule, new string[1] { exe });
 	}
 
 	private const string AntiCheatNote = "In CS2 and other anti-cheat games LiteSynapse sends and intercepts no keys at all: " +
@@ -1694,7 +1733,7 @@ internal class MainForm : Form
 		{
 			if (!loading)
 			{
-				EditNagaLighting((MouseLightingSettings s) => s.Brightness = nagaBrightOn.Checked ? 100 : 0, zones: true);
+				EditNagaLighting((MouseLightingSettings s) => s.SwitchLight(nagaBrightOn.Checked), zones: true);
 			}
 		};
 		((Control)pNagaLight).Controls.AddRange(new Control[3] { effect, color, bright });
@@ -1886,16 +1925,8 @@ internal class MainForm : Form
 				KbProfile p = KP;
 				if (p != null)
 				{
-					if (!kbBrightOn.Checked)
-					{
-						p.Brightness = 0;
-						kbBright.Value = 0;
-					}
-					else if (p.Brightness == 0)
-					{
-						p.Brightness = 50;
-						kbBright.Value = 50;
-					}
+					p.SwitchLight(kbBrightOn.Checked);
+					kbBright.Value = p.Brightness;
 					SaveProfiles();
 					app.ApplyKbBrightness();
 				}
@@ -2557,6 +2588,10 @@ internal class MainForm : Form
 				}));
 			}
 		}
+		catch (Exception ex)
+		{
+			MessageBox.Show(this, "Export failed: " + ex.Message, "LiteSynapse");
+		}
 		finally
 		{
 			((IDisposable)dlg)?.Dispose();
@@ -2674,6 +2709,28 @@ internal class MainForm : Form
 			lblCalibWarn.Text = LiveLine();
 			ShowStatus();
 			ShowAutoOff();
+			if (top.Selected == 5)
+			{
+				ShowSettingsState();
+			}
+		}
+	}
+
+	// The switches the tray can change too, or that cost nothing to read.
+	private void ShowSettingsState()
+	{
+		bool was = loading;
+		loading = true;
+		try
+		{
+			tgAuto.Checked = app.Auto;
+			tgLive.Checked = app.LiveWrite;
+			tgCloseOnGame.Checked = prefs.CloseOnGame;
+			tgMacrosEverywhere.Checked = app.MacrosEverywhere;
+		}
+		finally
+		{
+			loading = was;
 		}
 	}
 
@@ -2776,11 +2833,8 @@ internal class MainForm : Form
 			}
 			if (top.Selected == 5)
 			{
-				tgAuto.Checked = app.Auto;
+				ShowSettingsState();
 				tgStartup.Checked = Service.IsStartup();
-				tgLive.Checked = app.LiveWrite;
-				tgCloseOnGame.Checked = prefs.CloseOnGame;
-				tgMacrosEverywhere.Checked = app.MacrosEverywhere;
 				LoadLog();
 			}
 			if (top.Selected == 2)
@@ -2802,15 +2856,14 @@ internal class MainForm : Form
 	// focus: the game whose row gets the focus, which also scrolls it into view.
 	private void FillGames(GameRule focus = null)
 	{
-		string q = txtSearch.Text.Trim();
 		gamesList.SuspendLayout();
-		foreach (Control c in gamesList.Controls.Cast<Control>().ToList())
+		foreach (Control c in GameRows().ToList())
 		{
 			gamesList.Controls.Remove(c);
 			c.Dispose();
 		}
 		Control focusRow = null;
-		foreach (GameRule g in app.Games.Where((GameRule x) => q.Length == 0 || (x.Profile ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) || x.Exes.Any((string e) => e.Contains(q, StringComparison.OrdinalIgnoreCase))))
+		foreach (GameRule g in app.Games)
 		{
 			Control row = GameRow(g);
 			gamesList.Controls.Add(row);
@@ -2819,17 +2872,45 @@ internal class MainForm : Form
 				focusRow = row;
 			}
 		}
-		// Blank space reads as broken on a fresh install or an empty search: say what to do instead.
-		if (gamesList.Controls.Count == 0)
-		{
-			Label empty = Lbl(q.Length == 0
-				? "No games linked yet - click + ADD GAME to map a profile to a game."
-				: "No games match your search.", Theme.Dim, 10.5f);
-			empty.Margin = new Padding(24, 24, 0, 0);
-			gamesList.Controls.Add(empty);
-		}
+		FilterGames();
 		gamesList.ResumeLayout();
-		focusRow?.Controls.OfType<PillButton>().First().Focus();
+		if (focusRow != null)
+		{
+			focusRow.Controls.OfType<PillButton>().First().Focus();
+			// The whole row, not just the button.
+			gamesList.ScrollControlIntoView(focusRow);
+		}
+	}
+
+	// One per game; the list also holds gamesEmpty.
+	private IEnumerable<Control> GameRows()
+	{
+		return gamesList.Controls.OfType<Panel>();
+	}
+
+	private bool MatchesSearch(GameRule g)
+	{
+		string q = txtSearch.Text.Trim();
+		return q.Length == 0 || (g.Profile ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) || g.Exes.Any((string e) => e.Contains(q, StringComparison.OrdinalIgnoreCase));
+	}
+
+	// Shows the rows the search matches.
+	private void FilterGames()
+	{
+		gamesList.SuspendLayout();
+		int shown = 0;
+		foreach (Control row in GameRows())
+		{
+			bool match = MatchesSearch((GameRule)row.Tag);
+			row.Visible = match;
+			shown += match ? 1 : 0;
+		}
+		// Blank space reads as broken on a fresh install or an empty search: say what to do instead.
+		gamesEmpty.Text = (app.Games.Count == 0) ? "No games linked yet - click + ADD GAME to map a profile to a game." : "No games match your search.";
+		gamesEmpty.Visible = shown == 0;
+		gamesList.ResumeLayout();
+		// Rows that moved up can keep pixels of the row that was there.
+		gamesList.Invalidate(invalidateChildren: true);
 	}
 
 	private void LoadLog()
@@ -2891,8 +2972,13 @@ internal class MainForm : Form
 		note.Dock = DockStyle.Top;
 		note.Height = 34;
 		note.TextAlign = ContentAlignment.MiddleLeft;
-		PillButton add = new PillButton { Text = "ADD", Dock = DockStyle.Bottom, Height = 44, Primary = true, Enabled = false };
-		dlg.Controls.AddRange(new Control[3] { list, note, add });
+		PillButton add = Ui.Fit(new PillButton { Text = "ADD", Primary = true, Enabled = false }, 60);
+		PillButton cancel = Ui.Fit(new PillButton { Text = "CANCEL" });
+		cancel.Click += (object _, EventArgs _) => dlg.DialogResult = DialogResult.Cancel;
+		Panel buttons = new Panel { Dock = DockStyle.Bottom, Height = 46 };
+		buttons.Controls.AddRange(new Control[2] { add, cancel });
+		Ui.Line(488 - add.Width - cancel.Width - 8, 12, 8, add, cancel);
+		dlg.Controls.AddRange(new Control[3] { list, note, buttons });
 		dlg.Padding = new Padding(16, 6, 16, 12);
 		void Pick()
 		{

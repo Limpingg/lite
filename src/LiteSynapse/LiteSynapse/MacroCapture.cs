@@ -18,10 +18,10 @@ internal static class MacroCapture
 	{
 		vk = 0;
 		ext = false;
-		Form dlg = Dialog("Add a key", 380, 250);
+		Form dlg = Dialog("Add a key", 380, 260);
 		Label help = new Label
 		{
-			Text = "Click the box, then press the key to add. It is added as a press and a release.",
+			Text = "Press the key to add. It is added as a press and a release.",
 			AutoSize = false,
 			Location = new Point(24, 54),
 			Size = new Size(332, 40),
@@ -34,17 +34,11 @@ internal static class MacroCapture
 			Location = new Point(24, 100),
 			Width = 332
 		};
-		// These two move focus and close the window, so they are added with a button.
-		PillButton tab = Button("TAB", 0, 0);
-		PillButton esc = Button("ESC", 0, 0);
-		((Control)tab).Click += (object _, EventArgs _) => cap.Set((int)Keys.Tab);
-		((Control)esc).Click += (object _, EventArgs _) => cap.Set((int)Keys.Escape);
-		Ui.Line(24, 152, 8, tab, esc);
-		((Control)dlg).Controls.Add((Control)(object)tab);
-		((Control)dlg).Controls.Add((Control)(object)esc);
+		DarkCombo keys = cap.KeyList();
+		keys.Bounds = new Rectangle(24, 154, 332, 30);
 		PillButton ok = Button("ADD", 0, 0, primary: true);
 		PillButton cancel = Button("CANCEL", 0, 0);
-		Ui.Line(356 - ok.Width - cancel.Width - 8, 200, 8, ok, cancel);
+		Ui.Line(356 - ok.Width - cancel.Width - 8, 206, 8, ok, cancel);
 		((Control)ok).Enabled = false;
 		cap.Captured += () => { ((Control)ok).Enabled = cap.Vk != 0; };
 		int capturedVk = 0;
@@ -53,8 +47,10 @@ internal static class MacroCapture
 		((Control)cancel).Click += (object _, EventArgs _) => { dlg.DialogResult = (DialogResult)2; };
 		((Control)dlg).Controls.Add((Control)(object)help);
 		((Control)dlg).Controls.Add((Control)(object)cap);
+		dlg.Controls.Add(keys);
 		((Control)dlg).Controls.Add((Control)(object)ok);
 		((Control)dlg).Controls.Add((Control)(object)cancel);
+		dlg.Shown += (object _, EventArgs _) => cap.Focus();
 		bool done = (int)dlg.ShowDialog(owner) == 1 && capturedVk != 0;
 		dlg.Dispose();
 		vk = capturedVk;
@@ -90,6 +86,40 @@ internal static class MacroCapture
 		dlg.Dispose();
 		button = picked[0];
 		return done;
+	}
+
+	// What to do with a recording when the macro already has steps: Yes = add it to the end, No = replace them, Cancel =
+	// discard it.
+	public static DialogResult AskRecording(IWin32Window owner, string macro)
+	{
+		using Form dlg = Dialog("Recording done", 360, 210);
+		dlg.Controls.Add(new Label
+		{
+			Text = "\"" + macro + "\" already has steps.",
+			AutoSize = false,
+			AutoEllipsis = true,
+			Location = new Point(24, 24),
+			Size = new Size(312, 24),
+			ForeColor = Theme.Dim,
+			BackColor = Color.Transparent,
+			Font = Theme.P(9.5f, (FontStyle)0)
+		});
+		(DialogResult Answer, string Text)[] choices = new (DialogResult, string)[3]
+		{
+			(DialogResult.Yes, "Add to the end"),
+			(DialogResult.No, "Replace the steps"),
+			(DialogResult.Cancel, "Discard recording")
+		};
+		int y = 64;
+		foreach ((DialogResult answer, string text) in choices)
+		{
+			PillButton b = Button(text, 24, y);
+			b.Width = 312;
+			b.Click += (object _, EventArgs _) => dlg.DialogResult = answer;
+			dlg.Controls.Add(b);
+			y += 44;
+		}
+		return dlg.ShowDialog(owner);
 	}
 
 	// Records key and mouse events in a focused window. Returns the events (empty/null when cancelled) and how the

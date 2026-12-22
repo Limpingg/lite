@@ -236,6 +236,18 @@ internal static class UiTests
 			Pump(100);
 		}
 		Check("Esc closes the list", !m.IsOpen && ((Control)fly).Visible);
+		ClickCombo(m);
+		if (m.TestList != null)
+		{
+			PostMessage(m.TestList.Handle, 256, 9, IntPtr.Zero);
+			Pump(100);
+		}
+		Check("Tab closes the list and goes on to the next control", !m.IsOpen && k.Focused && fly.Visible);
+		ClickCombo(m);
+		bool wasOpen = m.IsOpen;
+		k.Focus();
+		Pump(100);
+		Check("the list closes when the focus moves away", wasOpen && !m.IsOpen && k.Focused, $"was open {wasOpen}, open {m.IsOpen}, focus moved {k.Focused}");
 		svc.ApplyNames("Overwatch", "", inGame: true);
 		Pump(250);
 		Check("boxes follow a change made elsewhere", (string)m.SelectedItem == "Overwatch" && (string)k.SelectedItem == "(none)", $"{m.SelectedItem} / {k.SelectedItem}");

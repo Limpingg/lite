@@ -47,6 +47,17 @@ internal abstract class PressControl : Control
 		OnClick(EventArgs.Empty);
 	}
 
+	// Windows reports a click for every mouse button. The wheel and the side buttons get pressed here to find them on the
+	// drawing, and must not press what is under the pointer.
+	protected override void OnClick(EventArgs e)
+	{
+		if (e is MouseEventArgs m && m.Button != MouseButtons.Left)
+		{
+			return;
+		}
+		base.OnClick(e);
+	}
+
 	protected static bool IsPressKey(Keys key)
 	{
 		return key == Keys.Space || key == Keys.Enter;
@@ -106,7 +117,7 @@ internal abstract class PressControl : Control
 	protected override void OnMouseDown(MouseEventArgs e)
 	{
 		base.OnMouseDown(e);
-		if (base.Enabled && base.CanFocus)
+		if (e.Button == MouseButtons.Left && base.Enabled && base.CanFocus)
 		{
 			Focus();
 		}

@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace LiteSynapse;
 
 // The MACRO page: pick a macro on the left, edit its steps on the right. NEW / DUPLICATE / RENAME / DELETE /
-// IMPORT / EXPORT for the macro; RECORD / ADD KEY / ADD MOUSE / ADD DELAY / ADD TEXT / MOVE / REMOVE / SAVE /
+// IMPORT / EXPORT for the macro; RECORD / ADD KEY / ADD MOUSE / ADD DELAY / ADD TEXT / MOVE / EDIT / REMOVE / SAVE /
 // REVERT for its steps. All the decisions live in MacroEdit (tested); this draws and wires.
 //
 // Editing works on a copy, so REVERT goes back to what is stored and SAVE is a deliberate step. SAVE writes
@@ -107,6 +107,14 @@ internal sealed class MacroPage : Panel
 
 		StyleList(lstSteps, nameList: false);
 		lstSteps.DoubleClick += (object _, EventArgs _) => ToggleStep();
+		lstSteps.KeyDown += (object _, KeyEventArgs k) =>
+		{
+			if (k.KeyCode == Keys.Enter)
+			{
+				k.SuppressKeyPress = true;
+				ToggleStep();
+			}
+		};
 
 		FlowLayoutPanel stepBtns = ButtonRow();
 		((Control)stepBtns).Dock = (DockStyle)2; // Bottom
@@ -117,6 +125,7 @@ internal sealed class MacroPage : Panel
 		stepButtons.Add(Add(stepBtns, "ADD TEXT", AddText));
 		stepButtons.Add(Add(stepBtns, "MOVE UP", () => MoveStep(-1)));
 		stepButtons.Add(Add(stepBtns, "MOVE DOWN", () => MoveStep(1)));
+		stepButtons.Add(Add(stepBtns, "EDIT", ToggleStep));
 		stepButtons.Add(Add(stepBtns, "REMOVE", RemoveStep));
 		btnSave = Add(stepBtns, "SAVE", Save, primary: true);
 		btnRevert = Add(stepBtns, "REVERT", Revert);
@@ -196,9 +205,16 @@ internal sealed class MacroPage : Panel
 			return;
 		}
 		editingStored = stored.Name;
-		editing = MacroEdit.Copy(stored);
+		editing = ForEditing(stored);
 		dirty = false;
 		ShowEditing();
+	}
+
+	private static Macro ForEditing(Macro stored)
+	{
+		Macro m = MacroEdit.Copy(stored);
+		m.Steps = MacroEdit.SplitWaits(m.Steps);
+		return m;
 	}
 
 	private void ShowEditing()
@@ -487,6 +503,8 @@ internal sealed class MacroPage : Panel
 		}
 	}
 
+	private const string WaitProblem = "Enter a whole number of milliseconds (0 or more).";
+
 	private void AddDelay()
 	{
 		if (editing == null)
@@ -500,7 +518,7 @@ internal sealed class MacroPage : Panel
 		}
 		if (!int.TryParse(text.Trim(), out int ms) || ms < 0)
 		{
-			MessageBox.Show((IWin32Window)(object)owner, "Enter a whole number of milliseconds (0 or more).", "LiteSynapse");
+			MessageBox.Show(owner, WaitProblem, "LiteSynapse");
 			return;
 		}
 		InsertSteps(new List<MacroStep> { MacroEdit.WaitStep(ms) });
@@ -537,11 +555,8 @@ internal sealed class MacroPage : Panel
 		{
 			return;
 		}
-		List<MacroStep> steps = MacroEdit.FromRecording(rec, delays, fixedMs);
-		// Yes = add to the end, No = replace what is there, Cancel = keep the recording out.
-		DialogResult answer = MessageBox.Show((IWin32Window)(object)owner,
-			"Recorded " + steps.Count + " step(s).\n\nYes = add them to the end of \"" + editing.Name + "\".\nNo = replace what is there.\nCancel = discard this recording.",
-			"LiteSynapse", (MessageBoxButtons)3);
+		List<MacroStep> steps = MacroEdit.SplitWaits(MacroEdit.FromRecording(rec, delays, fixedMs));
+		DialogResult answer = (editing.Steps.Count == 0) ? DialogResult.Yes : MacroCapture.AskRecording(owner, editing.Name);
 		if (answer == DialogResult.Cancel)
 		{
 			return;
@@ -556,6 +571,7 @@ internal sealed class MacroPage : Panel
 
 	private void InsertSteps(List<MacroStep> steps)
 	{
+		steps = MacroEdit.SplitWaits(steps);
 		int at = (lstSteps.SelectedIndex >= 0) ? lstSteps.SelectedIndex + 1 : editing.Steps.Count;
 		editing.Steps.InsertRange(at, steps);
 		MarkDirty();
@@ -597,7 +613,7 @@ internal sealed class MacroPage : Panel
 		lstSteps.SelectedIndex = j;
 	}
 
-	// Double-click a key or mouse step to flip it between press and release, or a wait to change its time.
+	// EDIT, Enter or a double-click on a key or mouse step: flip it between press and release, or a wait to change its time.
 	private void ToggleStep()
 	{
 		int i = lstSteps.SelectedIndex;
@@ -609,17 +625,23 @@ internal sealed class MacroPage : Panel
 		if (s.IsEvent)
 		{
 			s.Down = !s.Down;
-			MarkDirty();
 		}
 		else
 		{
 			string text = Ui.Prompt((IWin32Window)(object)owner, "Change the wait", "Milliseconds", s.DelayMs.ToString());
-			if (text != null && int.TryParse(text.Trim(), out int ms) && ms >= 0)
+			if (text == null)
 			{
-				s.DelayMs = ms;
-				MarkDirty();
+				return;
 			}
+			if (!int.TryParse(text, out int ms) || ms < 0)
+			{
+				MessageBox.Show(owner, WaitProblem, "LiteSynapse");
+				return;
+			}
+			s.DelayMs = ms;
 		}
+		MarkDirty();
+		lstSteps.SelectedIndex = i;
 	}
 
 	public bool HasUnsavedChanges => dirty && editing != null;
@@ -684,7 +706,7 @@ internal sealed class MacroPage : Panel
 			return;
 		}
 		Macro stored = app.Store.Macros.FirstOrDefault((Macro m) => m.Name == editingStored);
-		editing = (stored != null) ? MacroEdit.Copy(stored) : null;
+		editing = (stored != null) ? ForEditing(stored) : null;
 		dirty = false;
 		ShowEditing();
 	}

@@ -536,6 +536,16 @@ internal static class ProfileOps
 		return rule;
 	}
 
+	// A new game with a profile of its own: a copy of 'start' (its buttons come along) named after the program. The program
+	// itself is not linked yet.
+	public static GameRule AddGameWithProfile(ProfileStore s, List<GameRule> games, MouseProfile start, string exe)
+	{
+		MouseProfile copy = Clone(start) ?? new MouseProfile();
+		copy.Name = MacroEdit.UniqueName(s.Mouse.Select(p => p?.Name).Concat(games.Select(g => g?.Profile)), System.IO.Path.GetFileNameWithoutExtension(exe));
+		s.Mouse = new List<MouseProfile>(s.Mouse) { copy };
+		return AddGame(s, games, copy.Name);
+	}
+
 	// Sets the programs of the profile's game rule, creating the rule if the profile has none.
 	public static GameRule SetGameExes(ProfileStore s, List<GameRule> games, string profile, IEnumerable<string> exes)
 	{

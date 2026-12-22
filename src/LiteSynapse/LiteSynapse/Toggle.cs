@@ -73,7 +73,7 @@ internal class Toggle : PressControl
 	protected override void OnMouseClick(MouseEventArgs e)
 	{
 		base.OnMouseClick(e);
-		if (base.Enabled)
+		if (base.Enabled && e.Button == MouseButtons.Left)
 		{
 			Press();
 		}
