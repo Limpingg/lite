@@ -404,6 +404,8 @@ internal sealed class SwitchList : Control
 
 	private void Measure(Row r, int width, int titleLine, Font small)
 	{
+		// The switch keeps its column to itself.
+		width -= r.Can ? RightW : 0;
 		r.TitleH = titleLine;
 		r.TitleW = Tx.Measure(r.Title, Theme.P(10.5f)).Width;
 		r.DescH = (r.Desc.Length > 0) ? Lines(r.Desc, small, width) : 0;
@@ -557,7 +559,7 @@ internal sealed class SwitchList : Control
 			PaintSwitch(g, r, width - Pad - SwitchW, y + Theme.Px(10));
 		}
 		int ty = y + Theme.Px(10) + r.TitleH;
-		int descWidth = width - Pad - tx;
+		int descWidth = textRight - tx;
 		if (r.DescH > 0)
 		{
 			Tx.Wrap(g, r.Desc, small, Theme.Dim, new RectangleF(tx, ty, descWidth, r.DescH));

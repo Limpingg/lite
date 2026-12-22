@@ -1,5 +1,15 @@
 # Testing LiteSynapse
 
+## Build 40 (1.2.29): the interface follows Windows display scaling
+
+- At 125 % and 150 % the text grew but the spacing, buttons and pictures did not, so pages looked cramped. Everything goes
+  through one factor now (`Theme.Px`), read once at start. At 100 % every page is pixel for pixel what build 39 showed.
+- The app uses the main monitor's scaling. On a monitor with another scaling Windows stretches it, so it can look soft there.
+- Performance: a row's text no longer runs under its switch.
+- After changing the scaling in Windows, exit LiteSynapse from the tray and start it again (or sign out and in).
+
+Check on the real PC: the window, the tray panel, the profile menu and + ADD GAME menu at the scaling in use.
+
 ## Build 39 (1.2.28): five review rounds - interface, Performance pages, background service
 
 **Try these on the real PC first** (they could not be tried in the build container):
