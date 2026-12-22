@@ -12,10 +12,10 @@ namespace LiteSynapse;
 // Every row on every page reads the same way: a badge that says whether the thing is ON or OFF and whether
 // that is HELPING or HURTING performance, and a switch showing the side it is on. Flip the switch to the side
 // you want - the row then says what will happen and whether that helps - and press APPLY. FIX ALL HURTING
-// flips every row that is costing performance (never a security trade-off) so the whole page can be fixed in
-// two clicks. Nothing changes until APPLY, and every row can go back the other way the same way.
+// flips every hurting row that is safe to flip (never one that is the user's choice or a security trade-off), so
+// a page can be fixed in two clicks. Nothing changes until APPLY, and a row can go back the same way.
 //
-//   Razer        what Razer's own software left behind (reported; three clean-up buttons)
+//   Razer        what Razer's own software left behind (reported; clean-up buttons)
 //   Device       whether Windows may power the mouse and keyboard down
 //   Windows      the settings catalog, grouped
 //   Services     Windows services worth turning off on a gaming PC
@@ -26,7 +26,8 @@ internal sealed class PerfPage
 	public static readonly string[] Pills = new string[5] { "RAZER", "DEVICE", "WINDOWS", "SERVICES", "START-UP" };
 
 	private const string Legend = "Each row says whether it is ON or OFF, and whether that is HELPING or HURTING performance. " +
-		"Flip a switch to the side you want, then press APPLY. FIX ALL HURTING flips everything that is costing you.";
+		"Flip a switch to the side you want, then press APPLY. FIX ALL HURTING flips the ones that are safe to flip; " +
+		"YOUR CHOICE rows give something up, so read them first.";
 
 	private readonly Service app;
 
@@ -41,6 +42,17 @@ internal sealed class PerfPage
 	private readonly Label[] totals = new Label[5];
 
 	private readonly List<PillButton> buttons = new List<PillButton>();
+
+	// Buttons left out of their page's layout. Not read from Visible, which is false for every button of a page that
+	// is not on screen.
+	private readonly HashSet<PillButton> hidden = new HashSet<PillButton>();
+
+	// The Razer page's buttons that depend on what the check found.
+	private PillButton razerOff;
+
+	private PillButton razerFix;
+
+	private PillButton razerTools;
 
 	// Buttons whose caption carries a count: (page, button, caption with {0}, caption with nothing to count,
 	// which count). A button that says how many rows it will change is the difference between "I meant that"
@@ -296,7 +308,7 @@ internal sealed class PerfPage
 				text.SetBounds(18, 64, room, textH + 4);
 				int x = 18;
 				int y = text.Bottom + 10;
-				foreach (PillButton b in row)
+				foreach (PillButton b in row.Where((PillButton p) => !hidden.Contains(p)))
 				{
 					if (x > 18 && x + b.Width > 18 + room)
 					{
@@ -391,13 +403,16 @@ internal sealed class PerfPage
 		if (total != null && !total.IsDisposed)
 		{
 			int hurt = list.Items.Count((SwitchList.Row r) => !r.Header && r.Verdict == PerfModel.Hurting);
+			int choice = list.Items.Count((SwitchList.Row r) => !r.Header && r.Verdict == PerfModel.Choice);
 			int help = list.Items.Count((SwitchList.Row r) => !r.Header && r.Verdict == PerfModel.Helping);
 			total.ForeColor = (hurt > 0) ? Color.FromArgb(240, 150, 60) : Theme.Green;
 			int unknown = list.Items.Count((SwitchList.Row r) => !r.Header && r.Verdict == PerfModel.Unknown);
-			string tail = (unknown > 0) ? $"  ·  {unknown} can't tell" : "";
-			total.Text = (hurt + help + unknown == 0) ? "" : ((hurt > 0)
-				? $"{hurt} hurting performance  ·  {help} helping" + tail
-				: $"Nothing here is hurting performance  ·  {help} helping" + tail);
+			total.Text = (hurt + choice + help + unknown == 0) ? "" : string.Join("  ·  ", new[]
+			{
+				(hurt > 0) ? "" : "Nothing here is hurting performance",
+				PerfModel.Counts(hurt, choice, help),
+				(unknown > 0) ? $"{unknown} can't tell" : ""
+			}.Where((string s) => s.Length > 0));
 		}
 	}
 
@@ -498,11 +513,16 @@ internal sealed class PerfPage
 			int n = list.FixAll();
 			List<SwitchList.Row> rows = list.Items.Where((SwitchList.Row r) => !r.Header).ToList();
 			int left = rows.Count((SwitchList.Row r) => r.Verdict == PerfModel.Hurting && !r.Pending);
+			int choice = rows.Count((SwitchList.Row r) => r.Verdict == PerfModel.Choice && !r.Pending);
 			int unknown = rows.Count((SwitchList.Row r) => r.Verdict == PerfModel.Unknown && r.Can && !r.Pending);
 			int pending = list.PendingCount;
 			string rest = (left > 0)
-				? $" {left} more hurting row(s) are marked 'use with care' or cannot be switched here - read them and switch them yourself."
+				? $" {left} more hurting row(s) need you: read what each one says."
 				: "";
+			if (choice > 0)
+			{
+				rest += $" {choice} row(s) are your choice: read them and switch them yourself.";
+			}
 			if (unknown > 0)
 			{
 				rest += $" {unknown} row(s) can't be read" + ((index == 1 || index == 2) ? " - press CHECK AS ADMIN." : ".");
@@ -515,7 +535,7 @@ internal sealed class PerfPage
 			{
 				Say(index, $"{pending} change(s) are waiting - press APPLY." + rest);
 			}
-			else if (left > 0 || unknown > 0)
+			else if (left > 0 || choice > 0 || unknown > 0)
 			{
 				Say(index, "Nothing safe to flip for you." + rest);
 			}
@@ -630,14 +650,8 @@ internal sealed class PerfPage
 
 	private Panel BuildRazer()
 	{
-		return Shell(0, "Razer software left on this PC",
-			"What Razer's own software installed and still runs. LiteSynapse talks to the devices directly, so none of it " +
-			"is needed. Anything ON here is HURTING: it runs alongside your game. TURN ON RAZER SERVICES puts back what " +
-			"TURN OFF turned off, but only while Razer's own drivers are still in place: Razer's services install those " +
-			"drivers when they start, and on this PC that once left the mouse and keyboard dead at sign-in. FIX DEAD " +
-			"RAZER DEVICES is the cure for that: it clears the Razer driver and the stuck device entries so Windows sets " +
-			"the mouse and keyboard up again on its own drivers. The filter drivers are otherwise left alone unless you " +
-			"say so, because removing the wrong one takes the mouse with it.",
+		Panel page = Shell(0, "Razer software left on this PC",
+			"LiteSynapse does not need any Razer software. Anything found below can be turned off.",
 			false,
 			Plain("CHECK AGAIN", false, () => Work(0, "Checking...", () =>
 			{
@@ -646,43 +660,84 @@ internal sealed class PerfPage
 			})),
 			Plain("TURN OFF RAZER SERVICES", true, () => Work(0, "Waiting for Windows to ask permission...",
 				() => app.RazerCleanup("disableServices"))),
-			Plain("TURN ON RAZER SERVICES", false, () =>
-			{
-				DialogResult answer = MessageBox.Show(owner,
-					"Razer's services install Razer's driver when they start. On this PC that left the mouse and keyboard " +
-					"dead at sign-in until the driver was removed again.\n\nLiteSynapse only turns them on while Razer's own " +
-					"drivers are still in place, and refuses otherwise. Turn them on?",
-					"LiteSynapse", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-				if (answer != DialogResult.Yes)
-				{
-					Say(0, "Nothing was changed.");
-					return;
-				}
-				Work(0, "Waiting for Windows to ask permission...", () => app.RazerCleanup("enableServices"));
-			}),
-			Plain("FIX DEAD RAZER DEVICES", false, () =>
-			{
-				DialogResult answer = MessageBox.Show(owner,
-					"For a Naga or BlackWidow Lite that Windows no longer starts: dead at sign-in, lights up at boot and then " +
-					"goes dark.\n\nThis closes LiteSynapse, turns Razer's services off, removes Razer's driver and the stuck " +
-					"device entries, and lets Windows set the mouse and keyboard up again on its own drivers. It shows " +
-					"everything it does in a PowerShell window and leaves a log on your Desktop (FixRazer2-log.txt).\n\n" +
-					"Keep a spare keyboard and mouse at hand. Continue?",
-					"LiteSynapse", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-				if (answer != DialogResult.Yes)
-				{
-					Say(0, "Nothing was changed.");
-					return;
-				}
-				Work(0, "Starting the fix...", () => app.RazerCleanup("fixInput"));
-			}),
-			Plain("TURN OFF GAME MANAGER", false, () => Work(0, "Waiting for Windows to ask permission...",
+			Plain("FIX DEAD RAZER DEVICES", false, FixDeadDevices),
+			Plain("REPAIR TOOLS...", false, ShowRepairTools));
+		razerOff = buttons.Find((PillButton b) => b.Text == "TURN OFF RAZER SERVICES");
+		razerFix = buttons.Find((PillButton b) => b.Text == "FIX DEAD RAZER DEVICES");
+		razerTools = buttons.Find((PillButton b) => b.Text == "REPAIR TOOLS...");
+		ShowRazerButtons();
+		return page;
+	}
+
+	// The steps few people need, each with what it is for.
+	private void ShowRepairTools()
+	{
+		ContextMenuStrip menu = Ui.Menu();
+		// Disposed once closed, after its item's click has run.
+		menu.Closed += (object _1, ToolStripDropDownClosedEventArgs _2) => razerTools.BeginInvoke((Action)menu.Dispose);
+		foreach ((string text, Action work) in new (string, Action)[]
+		{
+			("TURN ON RAZER SERVICES  -  puts back what TURN OFF turned off", TurnOnServices),
+			("FIX DEAD RAZER DEVICES  -  the mouse or keyboard no longer works after a Razer driver install", FixDeadDevices),
+			("TURN OFF GAME MANAGER  -  only Razer's service that watches your games", () => Work(0, "Waiting for Windows to ask permission...",
 				() => app.RazerCleanup("disableGameManager"))),
-			Plain("FILTER DRIVERS", false, () => Work(0, "Working...", () => app.RazerCleanup("driverGuide"))));
+			("FILTER DRIVERS  -  how to remove Razer's drivers by hand", () => Work(0, "Working...", () => app.RazerCleanup("driverGuide")))
+		})
+		{
+			menu.Items.Add(text, null, (object _1, EventArgs _2) => Guarded(0, work));
+		}
+		menu.Show(razerTools, new Point(0, razerTools.Height));
+	}
+
+	// FIX DEAD RAZER DEVICES has its own button only when there is a dead device, and TURN OFF is off only when a full
+	// check found nothing it would change.
+	private void ShowRazerButtons()
+	{
+		RazerLeftovers r = app.Razer;
+		bool dead = r.DeadDevices?.Count > 0;
+		razerFix.Visible = dead;
+		if (dead ? hidden.Remove(razerFix) : hidden.Add(razerFix))
+		{
+			layouts[0]();
+		}
+		razerOff.Enabled = !busy && !(r.Checked && r.Deep && RazerLeftovers.PlanServices(r).IsEmpty);
+	}
+
+	private void TurnOnServices()
+	{
+		DialogResult answer = MessageBox.Show(owner,
+			"Razer's services install Razer's driver when they start. On this PC that left the mouse and keyboard " +
+			"dead at sign-in until the driver was removed again.\n\nLiteSynapse only turns them on while Razer's own " +
+			"drivers are still in place, and refuses otherwise. Turn them on?",
+			"LiteSynapse", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+		if (answer != DialogResult.Yes)
+		{
+			Say(0, "Nothing was changed.");
+			return;
+		}
+		Work(0, "Waiting for Windows to ask permission...", () => app.RazerCleanup("enableServices"));
+	}
+
+	private void FixDeadDevices()
+	{
+		DialogResult answer = MessageBox.Show(owner,
+			"For a Naga or BlackWidow Lite that Windows no longer starts: dead at sign-in, lights up at boot and then " +
+			"goes dark.\n\nThis closes LiteSynapse, turns Razer's services off, removes Razer's driver and the stuck " +
+			"device entries, and lets Windows set the mouse and keyboard up again on its own drivers. It shows " +
+			"everything it does in a PowerShell window and leaves a log on your Desktop (FixRazer2-log.txt).\n\n" +
+			"Keep a spare keyboard and mouse at hand. Continue?",
+			"LiteSynapse", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+		if (answer != DialogResult.Yes)
+		{
+			Say(0, "Nothing was changed.");
+			return;
+		}
+		Work(0, "Starting the fix...", () => app.RazerCleanup("fixInput"));
 	}
 
 	private void FillRazer()
 	{
+		ShowRazerButtons();
 		RazerLeftovers r = app.Razer;
 		List<SwitchList.Row> rows = new List<SwitchList.Row>();
 		if (!r.Checked)
@@ -775,7 +830,7 @@ internal sealed class PerfPage
 			{
 				rows.Add(Info(d,
 					"A Razer filter driver sits between Windows and the device. LiteSynapse does not need it. Removing it is " +
-					"done by a script you run yourself (FILTER DRIVERS), because a mistake here leaves you without a mouse.",
+					"done by a script you run yourself (REPAIR TOOLS, FILTER DRIVERS), because a mistake here leaves you without a mouse.",
 					"on", Tweaks.Caution, "Remove by hand"));
 			}
 		}
@@ -914,6 +969,7 @@ internal sealed class PerfPage
 			{
 				string thing = PerfModel.ThingState(t.State, t.AppliedOn);
 				bool helping = PerfModel.Verdict(thing, t.PerfOn, t.Risk) == PerfModel.Helping;
+				bool can = !t.ReportOnly && !(t.OneWay && helping);
 				rows.Add(new SwitchList.Row
 				{
 					Id = "tweak:" + t.Id,
@@ -923,23 +979,29 @@ internal sealed class PerfPage
 					Note = t.ReportOnly
 						? ReportOnlyNote(t)
 						: ((t.OneWay && helping)
-							? "Already right, so there is no switch: this one has no other value worth setting from here."
-							: HowKnown(t)),
+							? ("Already right, so there is no switch: this one has no other value worth setting from here. " + t.Note).Trim()
+							: (t.Note.Length > 0 ? t.Note : HowKnown(t))),
 					State = thing,
 					HelpsWhenOn = t.PerfOn,
 					AppliedOn = t.AppliedOn,
 					Risk = t.Risk,
+					Neutral = PerfModel.NeutralFor(t.Either, can, t.Risk),
+					OneWay = t.OneWay,
 					// A one-way setting has nothing to switch back to once it is applied; a report-only one is never switched.
-					Can = !t.ReportOnly && !(t.OneWay && helping)
+					Can = can
 				});
 			}
 		}
 		SetItems(2, rows);
 	}
 
-	// A row that is only read (the power plan): nothing about switching, since there is no switch.
+	// A row that is only read (the power plan, AMD's V-Cache service): nothing about switching, since there is no switch.
 	private static string ReportOnlyNote(TweakRow t)
 	{
+		if (t.Id == "vcache")
+		{
+			return ("Read only. " + (t.State == "unknown" ? "Windows did not say whether it is running. " : "") + t.Note).Trim();
+		}
 		string note = "Read only: LiteSynapse never changes your power plan.";
 		return (t.State == "unknown" || t.State == "other")
 			? note + " Windows did not say what the active plan sets, so this cannot tell whether it helps."
@@ -966,6 +1028,10 @@ internal sealed class PerfPage
 		{
 			return "Set to a value of its own by something else (another tweak tool, or a policy). Switching it puts ours or Windows' back.";
 		}
+		if (t.State == "unknown" && Tweaks.Find(t.Id).Values.Length > 0)
+		{
+			return "Not set on this PC, so Windows decides. Switch it to set it.";
+		}
 		if (t.State == "unknown")
 		{
 			return "Windows only shows this one to an administrator. Press CHECK AS ADMIN to read it, or switch it to set it.";
@@ -973,7 +1039,7 @@ internal sealed class PerfPage
 		if (t.State == "part")
 		{
 			return "Partly set: some of what it covers is not (a network adapter added since, or another tool set only part). " +
-				"Switching it ON sets all of it.";
+				"Switching it " + (t.AppliedOn ? "ON" : "OFF") + " sets all of it.";
 		}
 		return "";
 	}
@@ -1024,7 +1090,7 @@ internal sealed class PerfPage
 		List<ScanItem> services = scan.Items.Where((ScanItem i) => i.Kind == "service").ToList();
 		foreach ((string risk, string title, string blurb) in new[]
 		{
-			(Tweaks.Safe, "Safe to turn off", "Nothing you use on a gaming PC stops working."),
+			(Tweaks.Safe, "Safe to turn off", "Few gaming PCs use any of these. Each row says what stops working."),
 			(Tweaks.Caution, "Turns a feature off", "Each row says which feature. Read it before switching it."),
 			(Tweaks.Risky, "Security, updates or networking",
 				"On the list because the guides include them. ON is the safe default here, and FIX ALL HURTING leaves them alone.")
@@ -1049,6 +1115,7 @@ internal sealed class PerfPage
 					Note = ServiceNote(i, can),
 					State = PerfModel.ServiceState(i.State),
 					HelpsWhenOn = i.KeepOn,
+					Neutral = PerfModel.NeutralFor(i.Idle, can, i.Risk),
 					Badge = i.Network ? "Uses the network" : (i.KeepOn ? "Keep on" : ""),
 					Risk = i.Risk,
 					Can = can
@@ -1076,9 +1143,9 @@ internal sealed class PerfPage
 		{
 			return "Disabled, but still running until the next restart.";
 		}
-		if (i.State == "manual" && !i.Running)
+		if (i.Idle)
 		{
-			return "Not running now: it starts only when something asks for it.";
+			return "Idle - costs nothing right now. It starts only when something asks for it.";
 		}
 		if (!can)
 		{

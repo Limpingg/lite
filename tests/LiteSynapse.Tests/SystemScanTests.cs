@@ -192,6 +192,39 @@ public class ServiceCatalogTests
 		Assert.DoesNotContain("sc.exe start 'Fax'", script);
 	}
 
+	[Theory]
+	[InlineData("DiagTrack", "2", "1", "delayed-auto")]
+	[InlineData("DiagTrack", "2", "0", "auto")]
+	[InlineData("DiagTrack", "3", "0", "demand")]
+	[InlineData("Fax", "2", "0", "auto")]
+	// Windows ships it disabled, but this PC had it on.
+	[InlineData("RemoteRegistry", "3", "0", "demand")]
+	// Nothing recorded, or something that is not a start type to go back to.
+	[InlineData("DiagTrack", null, null, "auto")]
+	[InlineData("DiagTrack", "4", "0", "auto")]
+	[InlineData("DiagTrack", "2; evil", "0", "auto")]
+	// A security service only ever goes back to the type Windows ships.
+	[InlineData("mpssvc", "3", "0", "auto")]
+	[InlineData("wscsvc", "2", "1", "delayed-auto")]
+	public void AServiceGoesBackToTheStartTypeItHad(string service, string start, string delayed, string expected)
+	{
+		Dictionary<string, string> was = (start == null) ? null
+			: new Dictionary<string, string> { ["Start"] = start, ["DelayedAutostart"] = delayed };
+		string script = ServiceCatalog.Script(new[] { (service, true) }, before: (string _) => was);
+		Assert.Contains($"sc.exe config '{service}' start= {expected} |", script);
+		Assert.Equal(expected.Contains("auto"), script.Contains("sc.exe start"));
+		Assert.DoesNotContain("evil", script);
+	}
+
+	[Fact]
+	public void ServicesPeopleUseAreNotSafeToFlipForThem()
+	{
+		foreach (string name in new[] { "Spooler", "WpnService", "WSearch", "lfsvc", "CDPSvc", "CDPUserSvc", "stisvc", "DPS", "SysMain" })
+		{
+			Assert.Equal(Tweaks.Caution, ServiceCatalog.Find(name).Risk);
+		}
+	}
+
 	[Fact]
 	public void TheScriptOnlyEverNamesTheCatalogsOwnSpelling()
 	{
@@ -296,7 +329,9 @@ public class TweaksTests
 				return;
 			}
 			Assert.True(t.Values.Length > 0 || t.OnCommands.Length > 0, t.Id + " does nothing when turned on");
-			Assert.True(t.Values.Length > 0 || t.OffCommands.Length > 0, t.Id + " cannot be turned off again");
+			Assert.True(t.Values.Length > 0 || t.OffCommands.Length > 0 || t.OneWay, t.Id + " cannot be turned off again");
+			// What was there before is recorded by value name (PerfLedger), so a name may appear once per entry.
+			Assert.Equal(t.Values.Length, t.Values.Select((Tweaks.Reg r) => r.Name).Distinct().Count());
 			foreach (Tweaks.Reg r in t.Values)
 			{
 				Assert.Contains(r.Hive, new[] { "HKLM", "HKCU" });
@@ -318,13 +353,13 @@ public class TweaksTests
 		// DirectXUserGlobalSettings is one REG_SZ holding a key=value list that Windows manages too - it also
 		// carries the user's global Auto HDR preference. Writing the whole string threw that away, and
 		// nothing put it back.
-		string on = Both(("flip", true));
+		string on = Both(("windowed", true));
 		Assert.Contains("Get-ItemProperty", on);
-		Assert.Contains("$map[", on);
-		Assert.Contains("'SwapEffectUpgradeEnable'", on);
-		Assert.Contains("'VRROptimizeEnable'", on);
-		// The old whole-value write must be gone.
-		Assert.DoesNotContain("-Value 'VRROptimizeEnable=0;SwapEffectUpgradeEnable=0;'", on);
+		Assert.Contains("$map['SwapEffectUpgradeEnable'] = '1'", on);
+		Assert.Contains("$map['SwapEffectUpgradeEnable'] = '0'", Both(("windowed", false)));
+		// Variable refresh is the user's own setting, and the whole value is never written over.
+		Assert.DoesNotContain("VRROptimizeEnable", on);
+		Assert.DoesNotContain("-Value 'SwapEffectUpgradeEnable", on);
 	}
 
 	[Fact]
@@ -348,15 +383,17 @@ public class TweaksTests
 	{
 		// An entry owning both hives has to be split: an elevated PowerShell's HKCU: is the elevating
 		// administrator's profile, which on a standard-user account is somebody else's.
-		string user = Tweaks.Script(new[] { ("gamedvr", true) }, Tweaks.UserScope);
-		string machine = Tweaks.Script(new[] { ("gamedvr", true) }, Tweaks.MachineScope);
+		string user = Tweaks.Script(new[] { ("gamedvrpolicy", true) }, Tweaks.UserScope);
+		string machine = Tweaks.Script(new[] { ("gamedvrpolicy", true) }, Tweaks.MachineScope);
 		Assert.Contains("HKCU:", user);
 		Assert.DoesNotContain("HKLM:", user);
 		Assert.Contains("HKLM:", machine);
 		Assert.DoesNotContain("HKCU:", machine);
 		// And HasWork agrees with what each half actually emits.
-		Assert.True(Tweaks.HasWork(new[] { ("gamedvr", true) }, Tweaks.UserScope));
-		Assert.True(Tweaks.HasWork(new[] { ("gamedvr", true) }, Tweaks.MachineScope));
+		Assert.True(Tweaks.HasWork(new[] { ("gamedvrpolicy", true) }, Tweaks.UserScope));
+		Assert.True(Tweaks.HasWork(new[] { ("gamedvrpolicy", true) }, Tweaks.MachineScope));
+		// Background recording is this account's own switch: no consent prompt.
+		Assert.False(Tweaks.HasWork(new[] { ("gamedvr", true) }, Tweaks.MachineScope));
 		// A machine-only entry has nothing for the unelevated half, so no PowerShell is started for it.
 		Assert.False(Tweaks.HasWork(new[] { ("priority", true) }, Tweaks.UserScope));
 		Assert.True(Tweaks.HasWork(new[] { ("priority", true) }, Tweaks.MachineScope));
@@ -432,7 +469,7 @@ public class TweaksTests
 			}
 		}
 		// And the one value under Control Panel\Mouse that genuinely is a DWord stays one.
-		Assert.Equal("dword", Tweaks.Find("rawthrottle").Values.Single().Kind);
+		Assert.Equal("dword", Tweaks.Find("rawcap").Values.Single().Kind);
 	}
 
 	[Fact]
@@ -622,13 +659,13 @@ public class TweaksTests
 		// Set to something that is neither state: reported as its own thing, because for an entry with one
 		// value "half set" would be plainly wrong.
 		Assert.Equal("other", Tweaks.StateOf(accel, (Tweaks.Reg r) => "99"));
-		// A key list is ours or not: anything without our keys at our values is the Windows side, including
-		// Windows' own toggle for the same keys and its Auto HDR key in the same value.
-		Assert.Equal("off", Tweaks.StateOf(Tweaks.Find("flip"), (Tweaks.Reg r) => "something else entirely"));
-		Assert.Equal("off", Tweaks.StateOf(Tweaks.Find("flip"), (Tweaks.Reg r) => "SwapEffectUpgradeEnable=1;"));
-		Assert.Equal("on", Tweaks.StateOf(Tweaks.Find("flip"), (Tweaks.Reg r) =>
-			"AutoHDREnable=1;VRROptimizeEnable=0;SwapEffectUpgradeEnable=0;"));
-		Assert.Equal("off", Tweaks.StateOf(Tweaks.Find("flip"), (Tweaks.Reg r) => null));
+		// A key list is read by our key alone, whatever Windows keeps beside it; without that key it says nothing.
+		Tweaks.Tweak windowed = Tweaks.Find("windowed");
+		Assert.Equal("on", Tweaks.StateOf(windowed, (Tweaks.Reg r) => "AutoHDREnable=1;SwapEffectUpgradeEnable=1;"));
+		Assert.Equal("off", Tweaks.StateOf(windowed, (Tweaks.Reg r) => "VRROptimizeEnable=0;SwapEffectUpgradeEnable=0;"));
+		Assert.Equal("unknown", Tweaks.StateOf(windowed, (Tweaks.Reg r) => "AutoHDREnable=1;"));
+		Assert.Equal("unknown", Tweaks.StateOf(windowed, (Tweaks.Reg r) => "something else entirely"));
+		Assert.Equal("unknown", Tweaks.StateOf(windowed, (Tweaks.Reg r) => null));
 		// An entry with no registry values of its own cannot be read this way.
 		Assert.Equal("unknown", Tweaks.StateOf(Tweaks.Find("dynamictick"), (Tweaks.Reg r) => null));
 		Assert.Equal("unknown", Tweaks.StateOf(null, (Tweaks.Reg r) => null));
@@ -658,11 +695,109 @@ public class TweaksTests
 		Assert.Equal("off", Tweaks.StateOf(Tweaks.Find("priority"), (Tweaks.Reg r) => 0x18));
 		Assert.Equal("off", Tweaks.StateOf(Tweaks.Find("priority"), (Tweaks.Reg r) => 0x28));
 		Assert.True(Tweaks.Find("priority").OneWay);
-		Assert.Equal("on", Tweaks.StateOf(Tweaks.Find("mousequeue"), (Tweaks.Reg r) => 20));
-		Assert.Equal("off", Tweaks.StateOf(Tweaks.Find("mousequeue"), (Tweaks.Reg r) => 100));
-		Assert.Equal("on", Tweaks.StateOf(Tweaks.Find("responsiveness"), (Tweaks.Reg r) => 0));
-		Assert.Equal("off", Tweaks.StateOf(Tweaks.Find("responsiveness"), (Tweaks.Reg r) => 20));
-		Assert.Equal("other", Tweaks.StateOf(Tweaks.Find("responsiveness"), (Tweaks.Reg r) => 14));
+		// Windows rounds down to a multiple of 10, and uses its default of 20 for anything under 10.
+		foreach ((int value, string state) in new[] { (0, "off"), (9, "off"), (10, "on"), (14, "on"), (19, "on"), (20, "off") })
+		{
+			Assert.Equal(state, Tweaks.StateOf(Tweaks.Find("responsiveness"), (Tweaks.Reg r) => value));
+		}
+	}
+
+	[Theory]
+	[InlineData("mousebuffer")]
+	[InlineData("kbdbuffer")]
+	public void OnlyABufferThatLosesInputIsAProblem(string id)
+	{
+		Tweaks.Tweak t = Tweaks.Find(id);
+		foreach ((object value, string state) in new (object, string)[] { (null, "on"), (100, "on"), (20, "on"), (16, "on"), (15, "off"), (1, "off") })
+		{
+			Assert.Equal(state, Tweaks.StateOf(t, (Tweaks.Reg r) => value));
+		}
+		// Safe, so FIX ALL puts Windows' 100 back, and there is no way to make it smaller from here.
+		Assert.Equal(Tweaks.Safe, t.Risk);
+		Assert.Contains("DataQueueSize' -PropertyType DWord -Value 100 ", Both((id, true)));
+		Assert.DoesNotContain("DataQueueSize", Both((id, false)));
+	}
+
+	[Fact]
+	public void TheBackgroundMouseCapHelpsAndFixAllPutsItBack()
+	{
+		Tweaks.Tweak t = Tweaks.Find("rawcap");
+		Assert.True(t.PerfOn);
+		Assert.Equal("on", Tweaks.StateOf(t, (Tweaks.Reg r) => null));
+		Assert.Equal("on", Tweaks.StateOf(t, (Tweaks.Reg r) => 1));
+		Assert.Equal("off", Tweaks.StateOf(t, (Tweaks.Reg r) => 0));
+		Assert.Equal(Tweaks.Safe, t.Risk);
+		Assert.Contains("Remove-ItemProperty", Both(("rawcap", true)));
+	}
+
+	[Fact]
+	public void BackgroundRecordingIsOnlyAProblemWhenItIsOn()
+	{
+		Tweaks.Tweak t = Tweaks.Find("gamedvr");
+		// Windows ships with it off.
+		Assert.Equal("on", Tweaks.StateOf(t, (Tweaks.Reg r) => null));
+		Assert.Equal("off", Tweaks.StateOf(t, (Tweaks.Reg r) => 1));
+		// All recording off, by policy or in Settings, is background recording off too.
+		Assert.Equal("on", SystemScanner.RecordingState("off", 0, null));
+		Assert.Equal("on", SystemScanner.RecordingState("off", null, 0));
+		Assert.Equal("off", SystemScanner.RecordingState("off", null, 1));
+		Assert.Equal("on", SystemScanner.RecordingState("on", null, null));
+		// The way back from the policy older versions wrote: removed, never set again, and never in FIX ALL.
+		Tweaks.Tweak policy = Tweaks.Find("gamedvrpolicy");
+		Assert.True(policy.OneWay);
+		Assert.Equal(Tweaks.Caution, policy.Risk);
+		string on = Both(("gamedvrpolicy", true));
+		Assert.Contains("Remove-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR' -Name 'AllowGameDVR'", on);
+		Assert.Contains("-Name 'AppCaptureEnabled' -PropertyType DWord -Value 1 ", on);
+		Assert.DoesNotContain("AllowGameDVR", Both(("gamedvrpolicy", false)));
+	}
+
+	[Fact]
+	public void DraggingWindowsAsAnOutlineIsPutRightEitherWay()
+	{
+		foreach (bool side in new[] { true, false })
+		{
+			string script = Tweaks.Script(new[] { ("visualfx", side) }, Tweaks.UserScope);
+			Assert.Contains("-Name 'DragFullWindows' -PropertyType String -Value '1'", script);
+			Assert.Contains("public static class Pointer", script);
+			Assert.Contains("[LiteSynapse.Pointer]::Animations($" + (side ? "false" : "true") + ")", script);
+		}
+	}
+
+	[Theory]
+	[InlineData("useplatformtick         Yes", "off")]
+	[InlineData("tscsyncpolicy           Enhanced", "off")]
+	[InlineData("useplatformtick         No", "on")]
+	[InlineData("nx                      OptIn", "on")]
+	public void LeftoverTimerSettingsAreFound(string line, string extra)
+	{
+		Dictionary<string, string> read = Tweaks.ParseAdminRead("BCD\nidentifier              {current}\n" + line + "\n");
+		Assert.Equal(extra, read["platformclock-extra"]);
+		Assert.Equal("on", read["platformclock"]);
+	}
+
+	[Theory]
+	[InlineData("Realtek", "{id}", 0x84, true)]
+	// A VPN's or virtual machine's adapter (NCF_VIRTUAL), and an entry that is not a whole adapter.
+	[InlineData("WireGuard", "{id}", 0x1, false)]
+	[InlineData(null, "{id}", 0x84, false)]
+	[InlineData("Realtek", null, 0x84, false)]
+	[InlineData("Realtek", "{id}", null, false)]
+	public void OnlyRealNetworkAdaptersCount(object desc, object id, object characteristics, bool expected)
+	{
+		Assert.Equal(expected, SystemScanner.PhysicalNic(desc, id, characteristics));
+	}
+
+	[Fact]
+	public void AdapterPowerSavingSavesTheAdaptersOwnValuesFirst()
+	{
+		string off = Both(("nicpower", true));
+		Assert.Equal(Tweaks.Caution, Tweaks.Find("nicpower").Risk);
+		Assert.Contains("NicBackup", off);
+		Assert.True(off.IndexOf("            Save(k, id);", StringComparison.Ordinal)
+			< off.IndexOf("k.SetValue(w, \"0\", RegistryValueKind.String)", StringComparison.Ordinal));
+		Assert.DoesNotContain("SetValue(\"EnhancedPowerManagementEnabled\"", off);
+		Assert.Contains("DeleteValue(\"EnhancedPowerManagementEnabled\"", off);
 	}
 
 	[Fact]
@@ -680,13 +815,16 @@ public class TweaksTests
 	}
 
 	[Fact]
-	public void TurningWindowedOptimizationsBackOnKeepsWindowsOwnKeys()
+	public void TheVariableRefreshLeftoverGoesOnlyWhenLiteSynapsePutItThere()
 	{
-		// Only our two keys come out; Auto HDR and anything else Windows keeps in the value stays.
-		string off = Tweaks.Script(new[] { ("flip", false) }, Tweaks.UserScope);
-		Assert.Contains("$map.Remove('VRROptimizeEnable')", off);
-		Assert.Contains("$map.Remove('SwapEffectUpgradeEnable')", off);
-		Assert.DoesNotContain("$map['AutoHDREnable']", off);
+		// Before 1.2.28 the row also wrote VRROptimizeEnable=0, which nothing in the app could undo any more.
+		foreach (bool side in new[] { true, false })
+		{
+			string fix = Tweaks.Script(new[] { ("windowed", side) }, Tweaks.UserScope, dropOldVrr: true);
+			Assert.Contains("if ($map['VRROptimizeEnable'] -eq '0') { $map.Remove('VRROptimizeEnable') }", fix);
+			Assert.DoesNotContain("AutoHDREnable", fix);
+			Assert.DoesNotContain("VRROptimizeEnable", Tweaks.Script(new[] { ("windowed", side) }, Tweaks.UserScope));
+		}
 	}
 
 	[Fact]
@@ -724,7 +862,9 @@ public class TweaksTests
 		{
 			Tweaks.Tweak t = Tweaks.Find(id);
 			Assert.NotEmpty(t.OnCommands);
-			Assert.NotEmpty(t.OffCommands);
+			// Forcing HPET on is never offered: that row only removes what another tool set.
+			Assert.Equal(id == "platformclock", t.OneWay);
+			Assert.Equal(id == "platformclock", t.OffCommands.Length == 0);
 			Assert.True(t.NeedsReboot, id + " is a boot setting and must say it needs a restart");
 			Assert.True(t.NeedsAdmin);
 		}
@@ -732,7 +872,7 @@ public class TweaksTests
 		string on = Both(("platformclock", true));
 		Assert.Contains("bcdedit.exe /deletevalue useplatformclock", on);
 		Assert.Contains("bcdedit.exe /deletevalue tscsyncpolicy", on);
-		Assert.DoesNotContain("/set useplatformclock", on);
+		Assert.DoesNotContain("/set useplatformclock", on + Both(("platformclock", false)));
 	}
 
 	[Fact]
@@ -769,7 +909,7 @@ public class TweaksTests
 		}
 		// And the mouse settings, which the user will flip most often, must not need it.
 		Assert.False(Tweaks.Find("accel").NeedsAdmin);
-		Assert.False(Tweaks.Find("rawthrottle").NeedsAdmin);
+		Assert.False(Tweaks.Find("rawcap").NeedsAdmin);
 		Assert.False(Tweaks.Find("gamemode").NeedsAdmin);
 	}
 }

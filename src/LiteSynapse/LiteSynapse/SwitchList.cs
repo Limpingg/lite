@@ -51,6 +51,12 @@ internal sealed class SwitchList : Control
 		// safe | caution | risky.
 		public string Risk = Tweaks.Safe;
 
+		// PerfModel.Choice or Either when the row's costing side is not simply "hurting" (PerfModel.NeutralFor).
+		public string Neutral = "";
+
+		// Only the helping side can be set from here (Tweaks.Tweak.OneWay).
+		public bool OneWay;
+
 		// A short tag after the title ("Uses the network", "Worth a look").
 		public string Badge = "";
 
@@ -63,12 +69,15 @@ internal sealed class SwitchList : Control
 		// A group title rather than a thing.
 		public bool Header;
 
-		// For a header: "3 hurting · 5 helping", filled in by the list.
+		// For a header: "3 hurting · 2 your choice · 5 helping", filled in by the list.
 		internal string Summary = "";
 
 		public bool? Current => PerfModel.AsBool(State);
 
-		public string Verdict => (State.Length == 0) ? "" : PerfModel.Verdict(State, HelpsWhenOn, Risk);
+		public string Verdict => (State.Length == 0) ? "" : PerfModel.Verdict(State, HelpsWhenOn, Risk, Neutral);
+
+		// The verdict of a side the row is not on (yet).
+		internal string VerdictOf(bool on) => PerfModel.Verdict(on ? "on" : "off", HelpsWhenOn, Risk, Neutral);
 
 		public bool Pending => Can && PerfModel.IsChange(Current, Want);
 
@@ -115,6 +124,8 @@ internal sealed class SwitchList : Control
 	private static readonly Color HurtColor = Color.FromArgb(240, 150, 60);
 
 	private static readonly Color SafeColor = Color.FromArgb(120, 170, 230);
+
+	private static readonly Color NeutralColor = Color.FromArgb(185, 185, 192);
 
 	private static readonly Color UnknownColor = Color.FromArgb(140, 140, 146);
 
@@ -279,27 +290,33 @@ internal sealed class SwitchList : Control
 		// Header counts first, so a header's summary is current when it is drawn.
 		Row head = null;
 		int hurt = 0;
+		int choice = 0;
 		int help = 0;
 		foreach (Row r in items)
 		{
 			if (r.Header)
 			{
-				Summarise(head, hurt, help);
+				Summarise(head, hurt, choice, help);
 				head = r;
 				hurt = 0;
+				choice = 0;
 				help = 0;
 				continue;
 			}
-			if (r.Verdict == PerfModel.Hurting)
+			switch (r.Verdict)
 			{
+			case PerfModel.Hurting:
 				hurt++;
-			}
-			else if (r.Verdict == PerfModel.Helping)
-			{
+				break;
+			case PerfModel.Choice:
+				choice++;
+				break;
+			case PerfModel.Helping:
 				help++;
+				break;
 			}
 		}
-		Summarise(head, hurt, help);
+		Summarise(head, hurt, choice, help);
 		int y = 0;
 		foreach (Row r in items)
 		{
@@ -361,22 +378,12 @@ internal sealed class SwitchList : Control
 		Invalidate();
 	}
 
-	private static void Summarise(Row head, int hurt, int help)
+	private static void Summarise(Row head, int hurt, int choice, int help)
 	{
-		if (head == null)
+		if (head != null)
 		{
-			return;
+			head.Summary = PerfModel.Counts(hurt, choice, help);
 		}
-		List<string> parts = new List<string>();
-		if (hurt > 0)
-		{
-			parts.Add(hurt + " hurting");
-		}
-		if (help > 0)
-		{
-			parts.Add(help + " helping");
-		}
-		head.Summary = string.Join("  ·  ", parts);
 	}
 
 	private void Measure(Row r, int width, int titleLine, Font small)
@@ -409,15 +416,8 @@ internal sealed class SwitchList : Control
 		{
 			return "";
 		}
-		string side = r.Want.Value ? "ON" : "OFF";
-		string verdict = PerfModel.Verdict(r.Want.Value ? "on" : "off", r.HelpsWhenOn, r.Risk);
-		string effect = verdict switch
-		{
-			PerfModel.Helping => "that helps performance.",
-			PerfModel.Hurting => "that costs performance.",
-			_ => "that puts the safe default back."
-		};
-		return "Will turn " + side + " when you press Apply - " + effect;
+		return "Will turn " + (r.Want.Value ? "ON" : "OFF") + " when you press Apply - " +
+			PerfModel.Effect(r.VerdictOf(r.Want.Value));
 	}
 
 	private static Color VerdictColor(string verdict)
@@ -427,6 +427,7 @@ internal sealed class SwitchList : Control
 			PerfModel.Helping => Theme.Green,
 			PerfModel.Hurting => HurtColor,
 			PerfModel.SafeDefault => SafeColor,
+			PerfModel.Choice or PerfModel.Either => NeutralColor,
 			_ => UnknownColor
 		};
 	}
@@ -476,10 +477,11 @@ internal sealed class SwitchList : Control
 	{
 		Font head = Theme.P(9f, FontStyle.Bold);
 		Font small = Theme.P(9f);
-		Tx.Left(g, r.Title.ToUpperInvariant(), head, Theme.Green, new RectangleF(Pad, y + 14f, width - Pad * 2 - 220, 18f));
-		if (r.Summary.Length > 0)
+		int side = (r.Summary.Length > 0) ? 300 : 0;
+		Tx.Left(g, r.Title.ToUpperInvariant(), head, Theme.Green, new RectangleF(Pad, y + 14f, width - Pad * 2 - side, 18f));
+		if (side > 0)
 		{
-			Tx.Right(g, r.Summary, small, Theme.Dim, new RectangleF(width - Pad - 220, y + 14f, 220f, 18f));
+			Tx.Right(g, r.Summary, small, Theme.Dim, new RectangleF(width - Pad - side, y + 14f, side, 18f));
 		}
 		if (r.Desc.Length > 0)
 		{
@@ -503,8 +505,7 @@ internal sealed class SwitchList : Control
 			if (r.Pending)
 			{
 				// Outlined in the colour of where it is going, so a change that costs something stands out.
-				string going = PerfModel.Verdict(r.Want.Value ? "on" : "off", r.HelpsWhenOn, r.Risk);
-				using Pen pp = new Pen(VerdictColor(going), 1.2f);
+				using Pen pp = new Pen(VerdictColor(r.VerdictOf(r.Want.Value)), 1.2f);
 				g.DrawPath(pp, hp);
 			}
 		}
@@ -553,8 +554,7 @@ internal sealed class SwitchList : Control
 		}
 		if (r.PendH > 0)
 		{
-			string going = PerfModel.Verdict(r.Want.Value ? "on" : "off", r.HelpsWhenOn, r.Risk);
-			Tx.Wrap(g, PendingText(r), Theme.P(9f, FontStyle.Bold), VerdictColor(going), new RectangleF(tx, ty + 4, descWidth, r.PendH));
+			Tx.Wrap(g, PendingText(r), Theme.P(9f, FontStyle.Bold), VerdictColor(r.VerdictOf(r.Want.Value)), new RectangleF(tx, ty + 4, descWidth, r.PendH));
 		}
 	}
 
@@ -565,9 +565,7 @@ internal sealed class SwitchList : Control
 		bool? side = r.Want ?? r.Current;
 		Font label = Theme.P(8.5f, FontStyle.Bold);
 		string text = side.HasValue ? (side.Value ? "ON" : "OFF") : "?";
-		Color tint = side.HasValue
-			? VerdictColor(PerfModel.Verdict(side.Value ? "on" : "off", r.HelpsWhenOn, r.Risk))
-			: UnknownColor;
+		Color tint = side.HasValue ? VerdictColor(r.VerdictOf(side.Value)) : UnknownColor;
 		Tx.Right(g, text, label, tint, new RectangleF(x - 52, y, 46f, SwitchH));
 		using GraphicsPath track = Theme.Round(new RectangleF(x + 1, y + 2, SwitchW - 3, SwitchH - 5), (SwitchH - 5) / 2f);
 		bool on = side == true;
@@ -704,7 +702,7 @@ internal sealed class SwitchList : Control
 	private void Flip(int at)
 	{
 		Row r = items[at];
-		r.Want = PerfModel.NextWant(r.Current, r.Want, r.HelpsWhenOn);
+		r.Want = PerfModel.NextWant(r.Current, r.Want, r.HelpsWhenOn, r.OneWay);
 		if (!r.Pending)
 		{
 			r.Want = null;

@@ -227,6 +227,12 @@ public sealed class TweakRow
 	// LiteSynapse changed it since this boot and it takes effect after a restart.
 	public bool Restart { get; set; }
 
+	// Neither side makes a difference on this PC (PerfModel.Either).
+	public bool Either { get; set; }
+
+	// Shown under the row in place of the usual line on how the state was found.
+	public string Note { get; set; } = "";
+
 	// The state came from the last read made with administrator rights, at this time (UTC).
 	public DateTime? FromAdmin { get; set; }
 }
@@ -272,6 +278,9 @@ public sealed class ScanItem
 
 	// For a service: running right now.
 	public bool Running { get; set; }
+
+	// For a service: it costs nothing now (PerfModel.IsIdle).
+	public bool Idle { get; set; }
 
 	// The Run value's name, or the service name: what the turn-off step works on.
 	public string Id { get; set; } = "";
@@ -627,12 +636,14 @@ internal static class SystemScanner
 	private static List<ScanItem> ServiceItems(HashSet<string> online)
 	{
 		List<ScanItem> list = new List<ScanItem>();
+		PerfLedger ledger = PerfLedger.Load();
 		using RegistryKey services = Registry.LocalMachine.OpenSubKey(ServicesKey);
 		if (services == null)
 		{
 			return list;
 		}
-		foreach (string name in services.GetSubKeyNames())
+		string[] names = services.GetSubKeyNames();
+		foreach (string name in names)
 		{
 			ServiceCatalog.Row row = ServiceCatalog.Find(name);
 			var hog = ScanRules.NetworkHog(name);
@@ -666,7 +677,8 @@ internal static class SystemScanner
 					CanDisable = row != null && start != 4,
 					// Nothing to put back when the start type Windows ships is "disabled" too: offering it
 					// would write the value it already has and then report a change that did not happen.
-					CanEnable = row != null && start == 4 && row.Default != ServiceCatalog.Disabled,
+					CanEnable = row != null && start == 4
+						&& ServiceCatalog.StartType(row, ledger.Get("svc:" + row.Service)?.Before) != "disabled",
 					Network = hog.HasValue || online.Contains(name)
 				});
 			}
@@ -675,11 +687,21 @@ internal static class SystemScanner
 			}
 		}
 		// Whether each is running now: a demand-start service that is not running costs nothing at the moment,
-		// and a disabled one that is still running goes only at the next restart. Both say so on their row.
-		HashSet<string> running = RazerLeftovers.RunningServices(list.Select((ScanItem i) => i.Id));
+		// and a disabled one that is still running goes only at the next restart. Both say so on their row. What runs
+		// of a per-user template is its instances, "<name>_<sign-in id>".
+		Dictionary<string, List<string>> runsAs = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 		foreach (ScanItem i in list)
 		{
-			i.Running = running.Contains(i.Id);
+			runsAs[i.Id] = (ServiceCatalog.Find(i.Id)?.PerUser ?? false)
+				? names.Where((string n) => n.StartsWith(i.Id + "_", StringComparison.OrdinalIgnoreCase)).ToList()
+				: new List<string> { i.Id };
+		}
+		HashSet<string> running = RazerLeftovers.RunningServices(runsAs.Values.SelectMany((List<string> n) => n));
+		foreach (ScanItem i in list)
+		{
+			bool? now = (running == null) ? null : runsAs[i.Id].Any(running.Contains);
+			i.Running = now == true;
+			i.Idle = PerfModel.IsIdle(i.State, now, i.KeepOn, ServiceCatalog.Find(i.Id)?.PerUser ?? false, runsAs[i.Id].Count > 0);
 		}
 		return list;
 	}
@@ -697,9 +719,25 @@ internal static class SystemScanner
 		(Dictionary<string, string> admin, DateTime adminAt) = LoadAdminRead();
 		bool x3d = Hardware.DualCcdX3D;
 		bool lasso = x3d && Hardware.ProcessLassoRunning();
+		Tweaks.Reg[] recording = Tweaks.Find("gamedvrpolicy").Values;
+		object allowDvr = ReadValue(recording.Single((Tweaks.Reg r) => r.Name == "AllowGameDVR"));
+		object appCapture = ReadValue(recording.Single((Tweaks.Reg r) => r.Name == "AppCaptureEnabled"));
 		foreach (Tweaks.Tweak t in Tweaks.Catalog)
 		{
+			if ((t.Id == "vcache" && !x3d) || (t.Id == "gamedvrpolicy" && !(allowDvr is int allow && allow == 0)))
+			{
+				continue;
+			}
 			string read = Tweaks.StateOf(t, ReadValue);
+			if (t.Id == "gamedvr")
+			{
+				read = RecordingState(read, allowDvr, appCapture);
+			}
+			else if (t.Id == "gamedvrpolicy")
+			{
+				// The policy alone blocks recording, whatever the account's own two switches say.
+				read = "off";
+			}
 			bool running = false;
 			bool fromAdmin = false;
 			bool waits = false;
@@ -727,6 +765,14 @@ internal static class SystemScanner
 			if (t.Id == "prefetch" && (read == "on" || read == "off") && admin.TryGetValue("prefetch-mm", out string mm) && mm != read)
 			{
 				read = "part";
+			}
+			// The same for a timer setting of another tweak tool, which the performance counter does not show.
+			bool leftovers = false;
+			if (t.Id == "platformclock" && read == "on" && admin.TryGetValue("platformclock-extra", out string extra) && extra == "off")
+			{
+				read = "part";
+				running = false;
+				leftovers = true;
 			}
 			// A report-only row is never set from here, so what an older build once set says nothing about it now.
 			(string state, bool remembered, bool restart) = PerfLedger.Resolve(read, t.ReportOnly ? null : ledger.Get(t.Id),
@@ -757,10 +803,28 @@ internal static class SystemScanner
 				Restart = restart,
 				FromAdmin = fromAdmin && state == read ? adminAt : (DateTime?)null
 			};
+			if (leftovers)
+			{
+				row.Note = "Another tweak tool left a timer setting behind (useplatformtick or tscsyncpolicy). Switching this OFF removes it.";
+			}
+			else if (t.Id == "platformclock" && !restart && !admin.ContainsKey("platformclock-extra"))
+			{
+				row.Note = "Press CHECK AS ADMIN to look for leftovers from other tweak tools.";
+			}
 			ForThisPc(row, x3d, lasso);
+			if (t.Id == "vcache" && GameBarInstalled() is bool gameBar)
+			{
+				row.Note = (row.Note + " Xbox Game Bar, which it uses to recognize games, is " + (gameBar ? "" : "not ") + "installed.").Trim();
+			}
 			rows.Add(row);
 		}
 		return rows;
+	}
+
+	// Background recording is off too when all Game Bar recording is.
+	internal static string RecordingState(string read, object allowGameDvr, object appCapture)
+	{
+		return (allowGameDvr is int a && a == 0) || (appCapture is int c && c == 0) ? "on" : read;
 	}
 
 	// Where this PC's hardware changes which side helps. Pure, so it is tested. lassoRunning: Process Lasso's
@@ -775,9 +839,13 @@ internal static class SystemScanner
 		{
 			if (row.Id == "powerplan")
 			{
-				row.What += " Your CPU is a dual-chiplet Ryzen X3D and Process Lasso is running, so a plan with core parking " +
-					"off counts as helping: Process Lasso, not AMD's V-Cache driver, keeps games on the cache cores - as long " +
-					"as it has a CPU set or affinity rule pinning each game there.";
+				row.Either = true;
+				row.What += " Fine either way if Process Lasso has a CPU rule for your game. Not sure? Balanced is the safe choice.";
+			}
+			else if (row.Id == "vcache" && row.State == "off")
+			{
+				row.Either = true;
+				row.Note = "Not installed, turned off or stopped. Process Lasso can do this job if it has a CPU rule for your game.";
 			}
 			return;
 		}
@@ -797,16 +865,49 @@ internal static class SystemScanner
 		case "gamemode":
 			row.What += " On your CPU it is also what tells AMD's V-Cache driver a game is running.";
 			break;
-		case "gamedvr":
-			// Recording off is fine, but the driver needs Game Bar to recognise the game: not a blind fix here.
-			if (row.Risk == Tweaks.Safe)
+		case "vcache":
+			if (row.State == "off")
 			{
-				row.Risk = Tweaks.Caution;
+				row.Note = "Not installed, turned off or stopped. Reinstall the AMD chipset driver from amd.com, then restart.";
 			}
-			row.Cost = (row.Cost + " On your CPU AMD's V-Cache driver relies on Xbox Game Bar recognising the game, so this " +
-				"is left out of FIX ALL. If CS2 ever seems to run on the wrong cores, turn this back on.").Trim();
 			break;
 		}
+	}
+
+	private const string VCacheService = "amd3dvcacheSvc";
+
+	// AMD's V-Cache service: on while it runs, off when it is missing (exists: false), disabled or stopped. running:
+	// null when the service list could not be read, which says nothing about a service that is there.
+	internal static string VCacheState(bool exists, HashSet<string> running)
+	{
+		if (!exists)
+		{
+			return "off";
+		}
+		return (running == null) ? null : (running.Contains(VCacheService) ? "on" : "off");
+	}
+
+	// Whether this account has Xbox Game Bar; null when Windows' list of its Store apps cannot be read.
+	private static bool? GameBarInstalled()
+	{
+		try
+		{
+			using RegistryKey k = Registry.CurrentUser.OpenSubKey(
+				"Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages");
+			return k?.GetSubKeyNames().Any((string n) => n.StartsWith("Microsoft.XboxGamingOverlay_", StringComparison.OrdinalIgnoreCase));
+		}
+		catch (Exception ex) when (ex is System.Security.SecurityException || ex is UnauthorizedAccessException || ex is IOException)
+		{
+			return null;
+		}
+	}
+
+	// The adapters the nicpower row covers: real ones, not a VPN's or a virtual machine's. Tweaks.NetHelper changes
+	// the same ones.
+	internal static bool PhysicalNic(object driverDesc, object id, object characteristics)
+	{
+		const int ncfPhysical = 4;
+		return driverDesc != null && id is string s && s.Length > 0 && characteristics is int c && (c & ncfPhysical) != 0;
 	}
 
 	private const string TcpInterfaces = "SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces";
@@ -865,9 +966,15 @@ internal static class SystemScanner
 				return (Count(TcpInterfaces, (RegistryKey k) => true,
 					(RegistryKey k) => k.GetValue("TcpAckFrequency") is int a && a == 1 && k.GetValue("TCPNoDelay") is int d && d == 1), false);
 			case "nicpower":
-				// The helper writes PnPCapabilities = 24 on every adapter that has a driver description.
-				return (Count(NetClass, (RegistryKey k) => k.GetValue("DriverDesc") != null,
+				// The helper writes PnPCapabilities = 24 on every physical adapter.
+				return (Count(NetClass, (RegistryKey k) => PhysicalNic(k.GetValue("DriverDesc"), k.GetValue("NetCfgInstanceId"),
+						k.GetValue("Characteristics")),
 					(RegistryKey k) => k.GetValue("PnPCapabilities") is int p && p == 24), false);
+			case "vcache":
+			{
+				using RegistryKey k = Registry.LocalMachine.OpenSubKey(ServicesKey + "\\" + VCacheService);
+				return (VCacheState(k != null, RazerLeftovers.RunningServices(new[] { VCacheService })), false);
+			}
 			case "dep":
 				// 0 AlwaysOff (applied), 2 OptIn (Windows' default), 1 AlwaysOn / 3 OptOut set by something else.
 				return (GetSystemDEPPolicy() switch
@@ -1085,11 +1192,38 @@ internal static class SystemScanner
 	// One registry value for Tweaks.StateOf; null when the key or the value is not there, or cannot be read.
 	private static object ReadValue(Tweaks.Reg r)
 	{
+		return TryRead(r).Value;
+	}
+
+	private static (bool Read, object Value) TryRead(Tweaks.Reg r)
+	{
 		try
 		{
 			RegistryKey root = (r.Hive == "HKCU") ? Registry.CurrentUser : Registry.LocalMachine;
 			using RegistryKey k = root.OpenSubKey(r.Key);
-			return k?.GetValue(r.Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+			return (true, k?.GetValue(r.Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames));
+		}
+		catch (Exception ex) when (ex is System.Security.SecurityException || ex is UnauthorizedAccessException || ex is IOException)
+		{
+			return (false, null);
+		}
+	}
+
+	// How a service starts now, for PerfLedger.Entry.Before; null when it is off already or cannot be read.
+	private static Dictionary<string, string> CaptureService(string name)
+	{
+		try
+		{
+			using RegistryKey k = Registry.LocalMachine.OpenSubKey(ServicesKey + "\\" + name);
+			if (!(k?.GetValue("Start") is int start) || start == ServiceCatalog.Disabled)
+			{
+				return null;
+			}
+			return new Dictionary<string, string>
+			{
+				["Start"] = start.ToString(System.Globalization.CultureInfo.InvariantCulture),
+				["DelayedAutostart"] = (k.GetValue("DelayedAutostart") is int d && d == 1) ? "1" : "0"
+			};
 		}
 		catch (Exception ex) when (ex is System.Security.SecurityException || ex is UnauthorizedAccessException || ex is IOException)
 		{
@@ -1124,9 +1258,11 @@ internal static class SystemScanner
 		List<string> refused = new List<string>();
 		List<string> already = new List<string>();
 		bool reboot = false;
-		List<(string Service, bool On)> svc = new List<(string, bool)>();
 		Dictionary<string, string> svcNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-		List<(string Id, bool On)> tweaks = new List<(string, bool)>();
+		Batch batch = new Batch();
+		List<(string Service, bool On)> svc = batch.Services;
+		List<(string Id, bool On)> tweaks = batch.Tweaks;
+		PerfLedger ledger = PerfLedger.Load();
 
 		foreach ((string kind, string id, bool on) in choices)
 		{
@@ -1181,6 +1317,10 @@ internal static class SystemScanner
 					// Named as changed only once the elevated run says it was (see below).
 					svc.Add((item.Id, on));
 					svcNames[item.Id] = item.Name;
+					if (!on)
+					{
+						batch.Was["svc:" + item.Id] = CaptureService(item.Id);
+					}
 				}
 				else
 				{
@@ -1196,6 +1336,10 @@ internal static class SystemScanner
 					continue;
 				}
 				tweaks.Add((t.Id, on));
+				if (on)
+				{
+					batch.Was[t.Id] = Tweaks.Capture(t, TryRead);
+				}
 				reboot |= t.NeedsReboot;
 				continue;
 			}
@@ -1215,7 +1359,8 @@ internal static class SystemScanner
 			string result = ResultFile();
 			try
 			{
-				RazerLeftovers.RunPowerShell(Tweaks.Script(tweaks, Tweaks.UserScope, result), 60000, out int lcode);
+				RazerLeftovers.RunPowerShell(Tweaks.Script(tweaks, Tweaks.UserScope, result, before: (string id) => ledger.Get(id)?.Before,
+					dropOldVrr: ledger.Get("flip")?.On == true), 60000, out int lcode);
 				Cfg.Log($"system scan: settings for this account -> exit code {lcode}");
 				okUser = TakeResult(result);
 				// Exit 0 is $failed == 0: every step of every setting went through, whatever the file says.
@@ -1241,8 +1386,9 @@ internal static class SystemScanner
 			// The elevated run also reads back what only an administrator can see, so a boot setting or the
 			// TCP auto-tuning level shows what it is now set to rather than what was asked for.
 			// The settings half writes the result file, so it has to be there even when only services were picked.
-			string script = WithAdminRead(Combine(ServiceCatalog.Script(svc, report: true),
-				Tweaks.Script(tweaks, Tweaks.MachineScope, result, force: true)));
+			string script = WithAdminRead(Combine(
+				ServiceCatalog.Script(svc, report: true, before: (string name) => ledger.Get("svc:" + name)?.Before),
+				Tweaks.Script(tweaks, Tweaks.MachineScope, result, force: true, before: (string id) => ledger.Get(id)?.Before)));
 			try
 			{
 				int code = RazerLeftovers.RunElevated(script, 180000);
@@ -1250,7 +1396,7 @@ internal static class SystemScanner
 				if (code == -2)
 				{
 					// Still running: whatever it reports later is picked up by the next scan.
-					Late(result, tweaks);
+					Late(result, batch);
 				}
 				okMachine = TakeResult(result);
 				if (code == 0)
@@ -1286,7 +1432,7 @@ internal static class SystemScanner
 			}
 			catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
 			{
-				Record(tweaks, okUser, null);
+				Record(batch, okUser, null);
 				bool any = done.Count > 0 || (okUser?.Count ?? 0) > 0;
 				return "Cancelled: Windows did not get administrator permission, so " +
 					(any ? "only the changes that do not need it were made." : "nothing was changed.");
@@ -1294,7 +1440,7 @@ internal static class SystemScanner
 			catch (Exception ex2)
 			{
 				Cfg.Log("system scan: " + ex2.Message);
-				Record(tweaks, okUser, null);
+				Record(batch, okUser, null);
 				return "Could not finish: " + ex2.Message;
 			}
 		}
@@ -1312,7 +1458,7 @@ internal static class SystemScanner
 				refused.Add(t.Thing);
 			}
 		}
-		Record(tweaks, okUser, okMachine);
+		Record(batch, okUser, okMachine);
 		return Report(done, refused, already, reboot);
 	}
 
@@ -1353,27 +1499,53 @@ internal static class SystemScanner
 		return user && machine;
 	}
 
-	// What LiteSynapse set goes into the ledger, so a setting Windows will not describe still shows its state.
+	// What one APPLY is changing.
+	private sealed class Batch
+	{
+		public readonly List<(string Id, bool On)> Tweaks = new List<(string, bool)>();
+
+		public readonly List<(string Service, bool On)> Services = new List<(string, bool)>();
+
+		// What was there before, by ledger id (PerfLedger.Entry.Before).
+		public readonly Dictionary<string, Dictionary<string, string>> Was =
+			new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+	}
+
+	// What LiteSynapse set goes into the ledger, so a setting Windows will not describe still shows its state, and
+	// what was there before with it, so an undo puts that back.
 	// userDone: the account's half is not in question (a late machine result, whose user half was recorded
 	// when it ran).
-	private static void Record(List<(string Id, bool On)> tweaks, HashSet<string> okUser, HashSet<string> okMachine, bool userDone = false)
+	private static void Record(Batch batch, HashSet<string> okUser, HashSet<string> okMachine, bool userDone = false)
 	{
-		if (tweaks.Count == 0)
-		{
-			return;
-		}
 		PerfLedger ledger = PerfLedger.Load();
 		DateTime now = DateTime.UtcNow;
 		bool any = false;
-		foreach ((string id, bool on) in tweaks)
+		// The first record stays until it is undone: a second APPLY would otherwise record our own values.
+		void Set(string id, bool on, bool applied)
+		{
+			ledger.Set(id, on, now, applied ? (ledger.Get(id)?.Before ?? batch.Was.GetValueOrDefault(id)) : null);
+			any = true;
+		}
+		foreach ((string name, bool on) in batch.Services)
+		{
+			if (okMachine != null && okMachine.Contains("svc:" + name))
+			{
+				Set("svc:" + name, on, applied: !on);
+			}
+		}
+		foreach ((string id, bool on) in batch.Tweaks)
 		{
 			bool ok = userDone
 				? (Tweaks.HasWork(new[] { (id, on) }, Tweaks.MachineScope) && okMachine != null && okMachine.Contains(id))
 				: Applied(id, on, okUser, okMachine);
 			if (ok)
 			{
-				ledger.Set(id, on, now);
-				any = true;
+				Set(id, on, applied: on);
+				if (id == "windowed")
+				{
+					// Its leftover went with this change (Tweaks.Script, dropOldVrr).
+					ledger.Remove("flip");
+				}
 			}
 		}
 		if (any)
@@ -1383,13 +1555,13 @@ internal static class SystemScanner
 	}
 
 	// Elevated runs that outlived their wait: (result file, what they were applying).
-	private static readonly List<(string File, List<(string Id, bool On)> Tweaks)> late = new List<(string, List<(string, bool)>)>();
+	private static readonly List<(string File, Batch Batch)> late = new List<(string, Batch)>();
 
-	private static void Late(string file, List<(string Id, bool On)> tweaks)
+	private static void Late(string file, Batch batch)
 	{
 		lock (late)
 		{
-			late.Add((file, new List<(string, bool)>(tweaks)));
+			late.Add((file, batch));
 		}
 	}
 
@@ -1402,11 +1574,11 @@ internal static class SystemScanner
 		{
 			for (int i = late.Count - 1; i >= 0; i--)
 			{
-				(string file, List<(string Id, bool On)> tweaks) = late[i];
+				(string file, Batch batch) = late[i];
 				if (File.Exists(file))
 				{
 					HashSet<string> ok = TakeResult(file);
-					Record(tweaks, null, ok, userDone: true);
+					Record(batch, null, ok, userDone: true);
 					late.RemoveAt(i);
 				}
 			}
@@ -1421,7 +1593,7 @@ internal static class SystemScanner
 					bool waited;
 					lock (late)
 					{
-						waited = late.Any(((string File, List<(string Id, bool On)> Tweaks) x) => string.Equals(x.File, f, StringComparison.OrdinalIgnoreCase));
+						waited = late.Any(((string File, Batch Batch) x) => string.Equals(x.File, f, StringComparison.OrdinalIgnoreCase));
 					}
 					if (!waited && File.GetLastWriteTimeUtc(f) < cutoff)
 					{

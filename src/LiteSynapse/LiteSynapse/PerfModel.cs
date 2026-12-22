@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace LiteSynapse;
 
@@ -24,6 +25,13 @@ internal static class PerfModel
 	// A security feature on its default side: it costs a little, and it protects you. Not called "hurting",
 	// because that would read as "turn this off", which is a trade-off and not a fix.
 	public const string SafeDefault = "safe";
+
+	// Turning it to the "helping" side gives something up, and only the user knows whether that is worth it.
+	public const string Choice = "choice";
+
+	// Neither side makes a difference on this PC right now: a service that only starts when asked and is not
+	// running, or the power plan while Process Lasso keeps games on the cache cores.
+	public const string Either = "either";
 
 	// Windows will not say.
 	public const string Unknown = "unknown";
@@ -69,27 +77,80 @@ internal static class PerfModel
 	}
 
 	// Whether the side the thing is on helps. helpsWhenOn: which side does. Risky rows (security features)
-	// on their protective side are a safe default rather than "hurting".
-	public static string Verdict(string thingState, bool helpsWhenOn, string risk)
+	// on their protective side are a safe default rather than "hurting". neutral: Choice, Either or "" (see
+	// NeutralFor); half applied ("part") counts as not helping, because some of the gain is missing.
+	public static string Verdict(string thingState, bool helpsWhenOn, string risk, string neutral = "")
 	{
-		switch (thingState)
+		if (thingState != "on" && thingState != "off" && thingState != "part")
 		{
-		case "on":
-		case "off":
-		{
-			bool helping = (thingState == "on") == helpsWhenOn;
-			if (helping)
-			{
-				return Helping;
-			}
-			return (risk == Tweaks.Risky) ? SafeDefault : Hurting;
-		}
-		case "part":
-			// Half applied: some of the gain is missing.
-			return (risk == Tweaks.Risky) ? SafeDefault : Hurting;
-		default:
 			return Unknown;
 		}
+		bool helping = thingState != "part" && (thingState == "on") == helpsWhenOn;
+		if (!helping && risk == Tweaks.Risky)
+		{
+			return SafeDefault;
+		}
+		if (neutral == Either)
+		{
+			return Either;
+		}
+		if (helping)
+		{
+			return Helping;
+		}
+		return (neutral == Choice) ? Choice : Hurting;
+	}
+
+	// The neutral verdict a setting or service row asks for. A row that cannot be switched here is not a choice:
+	// on its hurting side it still counts as hurting. Report rows (a running Synapse, a flagged start-up program)
+	// use Caution too, but only to colour their tag, so they never come through here.
+	public static string NeutralFor(bool either, bool can, string risk)
+	{
+		if (either)
+		{
+			return Either;
+		}
+		return (can && risk == Tweaks.Caution) ? Choice : "";
+	}
+
+	// A service that costs nothing now: it starts only when asked and is not running. running: null when Windows
+	// would not say. A per-user template never runs under its own name, so without an instance of it to look at
+	// this makes no claim.
+	public static bool IsIdle(string scanState, bool? running, bool keepOn, bool perUser, bool hasInstance)
+	{
+		return scanState == "manual" && running == false && !keepOn && (!perUser || hasInstance);
+	}
+
+	// "12 hurting  ·  7 your choice  ·  5 helping", leaving out what there is none of.
+	public static string Counts(int hurting, int choice, int helping)
+	{
+		List<string> parts = new List<string>();
+		if (hurting > 0)
+		{
+			parts.Add(hurting + " hurting");
+		}
+		if (choice > 0)
+		{
+			parts.Add(choice + " your choice");
+		}
+		if (helping > 0)
+		{
+			parts.Add(helping + " helping");
+		}
+		return string.Join("  ·  ", parts);
+	}
+
+	// What a pending flip to a side with this verdict does, for "Will turn OFF when you press Apply - ".
+	public static string Effect(string verdict)
+	{
+		return verdict switch
+		{
+			Helping => "that helps performance.",
+			Hurting => "that costs performance.",
+			Choice => "your choice - read the row first.",
+			Either => "either side is fine.",
+			_ => "that puts the safe default back."
+		};
 	}
 
 	// true for on, false for off, null when it is neither.
@@ -122,6 +183,8 @@ internal static class PerfModel
 			Helping => "HELPING",
 			Hurting => "HURTING",
 			SafeDefault => "SAFE DEFAULT",
+			Choice => "YOUR CHOICE",
+			Either => "EITHER IS FINE",
 			_ => "CAN'T TELL"
 		};
 	}
@@ -136,8 +199,8 @@ internal static class PerfModel
 	// cannot be read); want: the pending change (null when none). Returns the new pending change.
 	//
 	// A known row flips between "change it" and "leave it". An unknown one goes to the helping side first,
-	// then the other side, then back to "leave it".
-	public static bool? NextWant(bool? current, bool? want, bool helpsWhenOn)
+	// then the other side, then back to "leave it". oneWay: the other side cannot be set from here.
+	public static bool? NextWant(bool? current, bool? want, bool helpsWhenOn, bool oneWay = false)
 	{
 		if (current.HasValue)
 		{
@@ -147,7 +210,7 @@ internal static class PerfModel
 		{
 			return helpsWhenOn;
 		}
-		return (want.Value == helpsWhenOn) ? !helpsWhenOn : null;
+		return (want.Value == helpsWhenOn && !oneWay) ? !helpsWhenOn : null;
 	}
 
 	// Is this a change at all? Wanting the side it is already on is not.

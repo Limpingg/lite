@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Xunit;
 
 namespace LiteSynapse.Tests;
@@ -51,19 +52,46 @@ public class PowerPlanTests
 		return new TweakRow { Id = t.Id, PerfOn = t.PerfOn, AppliedOn = t.PerfOn, Risk = t.Risk, What = t.What, Cost = t.Cost };
 	}
 
+	private static string Verdict(TweakRow row, string state)
+	{
+		return PerfModel.Verdict(state, row.PerfOn, row.Risk, PerfModel.NeutralFor(row.Either, can: false, row.Risk));
+	}
+
 	[Fact]
-	public void WithProcessLassoAFullSpeedPlanIsHelpingOnAnX3D()
+	public void WithProcessLassoEitherPlanIsFineOnAnX3D()
 	{
 		TweakRow plan = Row("powerplan");
 		SystemScanner.ForThisPc(plan, dualCcdX3D: true, lassoRunning: true);
-		Assert.True(plan.PerfOn);
-		Assert.Equal(PerfModel.Helping, PerfModel.Verdict("on", plan.PerfOn, plan.Risk));
-		Assert.Contains("Process Lasso", plan.What);
-		// And Game DVR is an ordinary safe fix again: the driver's game detection is not what pins the game.
-		TweakRow dvr = Row("gamedvr");
-		string risk = dvr.Risk;
-		SystemScanner.ForThisPc(dvr, dualCcdX3D: true, lassoRunning: true);
-		Assert.Equal(risk, dvr.Risk);
+		// LiteSynapse cannot see whether Process Lasso has a rule for the game, so it says so and takes no side.
+		Assert.Equal(PerfModel.Either, Verdict(plan, "on"));
+		Assert.Equal(PerfModel.Either, Verdict(plan, "off"));
+		Assert.Contains("if Process Lasso has a CPU rule for your game", plan.What);
+	}
+
+	[Fact]
+	public void TheVCacheDriverIsReadAndJudgedByWhoPinsTheGame()
+	{
+		HashSet<string> none = new HashSet<string>();
+		Assert.Equal("on", SystemScanner.VCacheState(exists: true, new HashSet<string> { "amd3dvcacheSvc" }));
+		Assert.Equal("off", SystemScanner.VCacheState(exists: true, none));
+		Assert.Equal("off", SystemScanner.VCacheState(exists: false, none));
+		// The service list could not be read: that is not "stopped".
+		Assert.Null(SystemScanner.VCacheState(exists: true, null));
+
+		TweakRow alone = Row("vcache");
+		alone.State = "off";
+		SystemScanner.ForThisPc(alone, dualCcdX3D: true, lassoRunning: false);
+		Assert.Equal(PerfModel.Hurting, Verdict(alone, "off"));
+		Assert.Contains("chipset driver", alone.Note);
+		TweakRow lasso = Row("vcache");
+		lasso.State = "off";
+		SystemScanner.ForThisPc(lasso, dualCcdX3D: true, lassoRunning: true);
+		Assert.Equal(PerfModel.Either, Verdict(lasso, "off"));
+		TweakRow running = Row("vcache");
+		running.State = "on";
+		SystemScanner.ForThisPc(running, dualCcdX3D: true, lassoRunning: true);
+		Assert.Equal(PerfModel.Helping, Verdict(running, "on"));
+		Assert.True(Tweaks.Find("vcache").ReportOnly);
 	}
 
 	[Fact]
@@ -76,9 +104,6 @@ public class PowerPlanTests
 		Assert.Equal(PerfModel.Helping, PerfModel.Verdict("off", plan.PerfOn, plan.Risk));
 		// The text never offers to change the plan.
 		Assert.DoesNotContain("puts Balanced back", plan.What);
-		TweakRow dvr = Row("gamedvr");
-		SystemScanner.ForThisPc(dvr, dualCcdX3D: true, lassoRunning: false);
-		Assert.Equal(Tweaks.Caution, dvr.Risk);
 	}
 
 	[Fact]

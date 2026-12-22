@@ -489,9 +489,10 @@ then open Settings and read the log. Send the lines that start with `keyboard ho
   FIX ALL, not from the Device page. Switch between your FR33THY / Frequency / FPSHEAVEN plans as you like; the row
   reads whichever plan is active by what it sets (CPU minimum, core parking), not by its name.
 - USB selective suspend on the Device page is read only too (it lives inside the plan).
-- **Process Lasso on a 7950X3D:** when Process Lasso is running, it (not AMD's driver) is taken to keep games on
-  the cache cores, so a full-speed plan with core parking off reads **ON · HELPING**. Without Process Lasso, a
-  dual-chiplet X3D still wants core parking (Balanced) and such a plan reads HURTING.
+- **Process Lasso on a 7950X3D:** when Process Lasso is running, either plan reads **EITHER IS FINE**, because
+  Process Lasso can keep the game on the cache cores if it has a CPU rule for it. Without Process Lasso, a
+  dual-chiplet X3D wants core parking (Balanced), and a plan with it off reads HURTING.
+- **AMD 3D V-Cache optimizer** (7950X3D only, read only) says whether AMD's service is installed and running.
 - LiteSynapse never sets CPU affinity, CPU sets or a priority class on itself or on games, so it never fights
   Process Lasso's rules.
 
@@ -528,8 +529,11 @@ optimizer did not set, or set differently - read the row before switching it.
   says what will happen - "Will turn OFF when you press Apply - that helps performance" - outlined in the
   colour of where it is going. Nothing changes until **APPLY**; **CLEAR** drops the flips.
 - **FIX ALL HURTING** flips only rows marked safe. "Use with care" rows (Bluetooth, controllers, the
-  keyboard's media keys) and security trade-offs are never flipped for you.
-- The count next to each page's title says how many rows are hurting, helping and can't tell.
+  keyboard's media keys) read **YOUR CHOICE**, and those and security trade-offs are never flipped for you. A
+  service that only starts when asked and is not running reads **EITHER IS FINE**.
+- The count next to each page's title says how many rows are hurting, your choice, helping and can't tell.
+- Switching a setting or service back puts back what this PC had before LiteSynapse changed it, when that was
+  recorded; otherwise the Windows default.
 - Process Lasso and LiteSynapse at sign-in read HELPING when on.
 
 ### "It doesn't recognise if it went through"
@@ -540,7 +544,7 @@ optimizer did not set, or set differently - read the row before switching it.
   and otherwise show what LiteSynapse last set, saying so.
 - A setting that needs a restart and was changed this session says "takes effect after a restart".
 - Values another optimizer chose that are as good as ours count as applied (for example a priority of 2A
-  hex, a mouse buffer of 20, SystemResponsiveness 0), and any low-latency power plan is recognised by what
+  hex), and any low-latency power plan is recognised by what
   it sets, not by its name. Windows' own defaults for missing values are understood (Game Mode reads ON on
   a stock PC).
 - Start-up entries you turned off in Task Manager - including machine-wide ones and Startup-folder
@@ -557,7 +561,7 @@ AMD's V-Cache driver keeps games on the cache chiplet by parking the other one, 
 - **Low-latency power plan** helps **OFF**. A plan that turns core parking off - LiteSynapse's, Ultimate or
   High performance, and most optimizer plans - reads ON · HURTING. If your optimizer set one, switching this
   row OFF puts Balanced back. (USB selective suspend can still be turned off on the Device page.)
-- **Game DVR** is left out of FIX ALL; if CS2 ever seems to run on the wrong cores, turn it back on.
+- **Game Bar background recording** is only about the "record what happened" option, which Windows ships off.
 
 ### Rows that changed meaning
 
@@ -569,8 +573,8 @@ AMD's V-Cache driver keeps games on the cache chiplet by parking the other one, 
 - **Services** say when a disabled service is still running until the next restart, and an on-demand
   service that is not running says so instead of reading as a problem. Defender, System Guard and
   Hyper-V host services are "use with care".
-- Power plan OFF puts Balanced back (not the plan you had before), and NIC power saving ON goes back to
-  the driver defaults. Both rows say so.
+- Power plan OFF puts Balanced back (not the plan you had before), and NIC power saving ON puts
+  back the adapter's own values, saved before the change.
 
 ### Fixed from the whole-app audit
 
@@ -899,9 +903,9 @@ Settings → Performance now has two cards: **Device latency** (new) and **Razer
 It checks the five Windows settings that put delay between your hand and the game, and one button fixes
 all of them:
 
-- **Background polling cap.** Windows throttles raw mouse input to **125 Hz** for any window that is not in
-  front. An overlay, a second monitor or a moment of lost focus and your 1000 Hz mouse is sending a quarter
-  of its reports. LiteSynapse turns the cap off (`RawMouseThrottleEnabled`).
+- **Background raw-input cap.** Windows limits mouse messages to programs behind the game so they cannot make it
+  stutter; the game in front always gets every report. Leave it on. Older builds turned it off
+  (`RawMouseThrottleEnabled` = 0), and FIX ALL HURTING now removes that value.
 - **Mouse acceleration** ("Enhance pointer precision"): the same hand movement travels a different distance
   depending on how fast you move it, so aim is not repeatable. Turned off.
 - **Pointer speed.** Anything but the middle notch (6 of 11) makes Windows scale the mouse's counts, which
