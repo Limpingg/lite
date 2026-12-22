@@ -397,7 +397,7 @@ internal static class UiHost
 					{
 						merged[kv.Key] = kv.Value;
 					}
-					svc.SetCalibration(merged);
+					Ui.TrySave(null, "calibration", () => svc.SetCalibration(merged));
 				}
 				else
 				{
