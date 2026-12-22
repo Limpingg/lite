@@ -608,6 +608,14 @@ internal class MainForm : Form
 		}
 	}
 
+	public void RestoreWindow()
+	{
+		if (base.WindowState == FormWindowState.Minimized)
+		{
+			base.WindowState = shownState;
+		}
+	}
+
 	protected override void OnFormClosing(FormClosingEventArgs e)
 	{
 		if (macroPage?.HasUnsavedChanges == true && !e.Cancel)

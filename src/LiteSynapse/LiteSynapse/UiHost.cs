@@ -243,10 +243,7 @@ internal static class UiHost
 				main.OpenMemory();
 			}
 			main.Show();
-			if (main.WindowState == FormWindowState.Minimized)
-			{
-				main.WindowState = FormWindowState.Normal;
-			}
+			main.RestoreWindow();
 			main.Activate();
 		});
 	}
@@ -340,7 +337,7 @@ internal static class UiHost
 			{
 				Next();
 			};
-			svc.Engine.Calibrating = (int sc, bool ext) =>
+			Action<int, bool> listen = (int sc, bool ext) =>
 			{
 				form.BeginInvoke((Action)(() =>
 				{
@@ -364,6 +361,21 @@ internal static class UiHost
 				}));
 			};
 			ShowStep();
+			// Listens only while this window is in front: a press in another program, a game above all, is not an answer.
+			const string paused = "Paused. Click this window to continue.";
+			form.Activated += (object _, EventArgs _) =>
+			{
+				if (note.Text == paused)
+				{
+					note.Text = "";
+				}
+				svc.Engine.Calibrating = listen;
+			};
+			form.Deactivate += (object _, EventArgs _) =>
+			{
+				svc.Engine.Calibrating = null;
+				note.Text = paused;
+			};
 			form.FormClosed += (object _1, FormClosedEventArgs _2) =>
 			{
 				svc.Engine.Calibrating = null;

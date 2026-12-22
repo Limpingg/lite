@@ -85,6 +85,11 @@ internal sealed class Service
 	// A pre-write skipped or stopped because a game came to the front, tried again when it leaves.
 	private volatile string skippedPrewrite;
 
+	// The profile whose pre-write failed last, and how often it was tried again (device worker only).
+	private string prewriteFailed;
+
+	private int prewriteRetries;
+
 	private string currentKey = "\0";
 
 	// ---- Target state (stateLock) ----
@@ -867,11 +872,16 @@ internal sealed class Service
 			{
 				Cfg.Log("Razer Synapse is running: it can change the lighting and switch the mouse's slots behind LiteSynapse");
 				// It writes its own profiles into the slots: none of LiteSynapse's records can be trusted now, so
-				// the next profile switch writes the slot again instead of switching to what Synapse left there.
+				// they are written again: right away on the desktop, so that a game start does not have to.
 				worker.Post("forget-slots", () =>
 				{
 					liveProfile.ForgetAll();
-					Cfg.Log("Razer Synapse was seen: the mouse's slots will be written again on the next switch (or press RESYNC MOUSE)");
+					Cfg.Log("Razer Synapse was seen: the mouse's slots will be written again");
+					// Not when a sync is waiting already: posting again would run a delayed desktop restore early.
+					if (!gameInFront && !worker.IsPending("mouse"))
+					{
+						RequestMouse(0);
+					}
 				});
 			}
 			if (r.DeadDevices.Count > 0)
@@ -1521,10 +1531,11 @@ internal sealed class Service
 					firstMouseWrite = false;
 					liveProfile.ForgetOtherLiveSlots();
 				}
-				if (liveProfile.Wrote && !gameInFront)
+				if (!gameInFront)
 				{
-					// This write may have taken the slot the last game's profile was waiting in: put it back now, on
-					// the desktop, so the next game start is still only a slot switch.
+					// This write may have taken the slot the last game's profile was waiting in, or an earlier
+					// pre-write was lost: put it back now, on the desktop, so the next game start is still only a slot
+					// switch. Costs one read when the slot already holds it.
 					string next = lastGameProfile;
 					if (next != null && next != mp.Name)
 					{
@@ -1706,19 +1717,36 @@ internal sealed class Service
 			skippedPrewrite = profile;
 			return;
 		}
+		if (worker.IsPending("mouse"))
+		{
+			// The mouse is about to move to another slot; only after that is it known which slot is free.
+			SchedulePrewrite(profile);
+			return;
+		}
 		// And stop between commands if one comes to the front while it writes, rather than finishing thirty
 		// flash writes under it.
 		string err = liveProfile.Prewrite(m, mp, () => gameInFront);
 		if (err != null)
 		{
 			Cfg.Log("pre-write failed: " + err);
+			if (profile != prewriteFailed)
+			{
+				prewriteFailed = profile;
+				prewriteRetries = 0;
+			}
 			if (gameInFront)
 			{
 				skippedPrewrite = profile;
 			}
+			else if (prewriteRetries < 3)
+			{
+				prewriteRetries++;
+				SchedulePrewrite(profile);
+			}
 		}
 		else
 		{
+			prewriteFailed = null;
 			WriteWorked(profile);
 			Notify();
 		}
