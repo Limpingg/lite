@@ -560,4 +560,35 @@ public class ProfileOpsTests
 		// Same name again, in any case, and with no starting profile.
 		Assert.Equal("zelda (2)", ProfileOps.AddGameWithProfile(s, games, null, "zelda.exe").Profile);
 	}
+
+	// The Linked games page keeps its rows, and the place in the list, while this text stays the same.
+	[Fact]
+	public void GamesState_ChangesWithEverythingARowShows()
+	{
+		GameRule rule = new GameRule { Profile = "CS2", KeyboardProfile = "office", Exes = new List<string> { "cs2.exe" } };
+		List<GameRule> games = new List<GameRule> { rule };
+		List<KbProfile> keyboards = new List<KbProfile> { new KbProfile { Name = "office" } };
+		string Now() => ProfileOps.GamesState(games, keyboards);
+		HashSet<string> seen = new HashSet<string> { Now() };
+		Assert.Contains(Now(), seen);
+
+		rule.Profile = "Tarky";
+		Assert.True(seen.Add(Now()));
+		rule.KeyboardProfile = "";
+		Assert.True(seen.Add(Now()));
+		rule.HasAntiCheat = true;
+		Assert.True(seen.Add(Now()));
+		rule.Exes.Add("other.exe");
+		Assert.True(seen.Add(Now()));
+		keyboards[0].Name = "gamer";
+		Assert.True(seen.Add(Now()));
+		games.Add(new GameRule { Profile = "Dota" });
+		Assert.True(seen.Add(Now()));
+		games.Reverse();
+		Assert.True(seen.Add(Now()));
+
+		// Not shown in a row.
+		keyboards[0].Brightness = 12;
+		Assert.False(seen.Add(Now()));
+	}
 }

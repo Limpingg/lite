@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -60,6 +61,22 @@ internal static class Ui
 	private static int ColorRef(Color c)
 	{
 		return c.R | (c.G << 8) | (c.B << 16);
+	}
+
+	// Runs save and tells the user when the file cannot be written. False when it was not.
+	public static bool TrySave(IWin32Window owner, string what, Action save)
+	{
+		try
+		{
+			save();
+			return true;
+		}
+		catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+		{
+			Cfg.Log(what + " not saved: " + ex.Message);
+			MessageBox.Show(owner, "Your change is in use, but could not be saved to disk: " + ex.Message, "LiteSynapse");
+			return false;
+		}
 	}
 
 	// As wide as its caption needs: text grows with Windows' display scaling, fixed pixel sizes do not.
