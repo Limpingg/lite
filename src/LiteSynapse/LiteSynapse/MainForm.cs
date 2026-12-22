@@ -199,7 +199,6 @@ internal class MainForm : Form
 	// Size, maximized state and "close when a game starts" (data/ui.json).
 	private readonly UiPrefs prefs = UiPrefs.Load();
 
-	private readonly float dpiScale;
 
 	// EVENT_SYSTEM_FOREGROUND, so the window can get out of the way when a game comes to the front.
 	private const uint EventSystemForeground = 3u;
@@ -454,7 +453,6 @@ internal class MainForm : Form
 		base.Icon = AppIcon.Icon();
 		// Remembered size, scaled for this display's DPI and clamped to the work area: at 125% on a 1366x768
 		// laptop the old fixed 1180x780 opened taller than the screen every time.
-		dpiScale = Math.Max(1f, (float)base.DeviceDpi / 96f);
 		host.Resize += (object _, EventArgs _) => PlacePanels();
 		base.MinimumSize = FitToScreen(Scaled(UiPrefs.MinWidth, UiPrefs.MinHeight));
 		base.Size = FitToScreen(Scaled(prefs.Width, prefs.Height));
@@ -655,8 +653,8 @@ internal class MainForm : Form
 		Rectangle bounds = (base.WindowState == FormWindowState.Normal) ? base.Bounds : base.RestoreBounds;
 		if (bounds.Width > 0 && bounds.Height > 0)
 		{
-			prefs.Width = (int)Math.Round(bounds.Width / dpiScale);
-			prefs.Height = (int)Math.Round(bounds.Height / dpiScale);
+			prefs.Width = (int)Math.Round(bounds.Width / Theme.Scale);
+			prefs.Height = (int)Math.Round(bounds.Height / Theme.Scale);
 		}
 		prefs.Maximized = base.WindowState == FormWindowState.Maximized
 			|| (base.WindowState == FormWindowState.Minimized && shownState == FormWindowState.Maximized);
@@ -666,7 +664,7 @@ internal class MainForm : Form
 
 	private Size Scaled(int width, int height)
 	{
-		return new Size((int)Math.Round(width * dpiScale), (int)Math.Round(height * dpiScale));
+		return new Size(Theme.Px(width), Theme.Px(height));
 	}
 
 	private Size FitToScreen(Size size)

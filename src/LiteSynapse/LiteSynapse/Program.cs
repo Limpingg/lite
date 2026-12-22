@@ -145,12 +145,14 @@ internal static class Program
 		{
 			AttachConsole(-1);
 			ApplicationConfiguration.Initialize();
+			Theme.SetScale(Native.SystemDpi());
 			return UiTests.Run((args.Length >= 2) ? args[1] : null);
 		}
 		if (args.Length >= 1 && args[0] == "test")
 		{
 			AttachConsole(-1);
 			ApplicationConfiguration.Initialize();
+			Theme.SetScale(Native.SystemDpi());
 			return Tests.Run();
 		}
 		if (args.Length >= 1 && args[0] == "selftest")

@@ -10,6 +10,15 @@ namespace LiteSynapse;
 
 internal static class Native
 {
+	[DllImport("user32.dll")]
+	private static extern uint GetDpiForSystem();
+
+	// 96 is 100 % scaling. Read after the process has set its DPI awareness.
+	public static int SystemDpi()
+	{
+		return (int)GetDpiForSystem();
+	}
+
 	public delegate nint HookProc(int n, nint w, nint l);
 
 	public delegate void WinEventProc(nint hook, uint evt, nint hwnd, int idObj, int idChild, uint thread, uint time);

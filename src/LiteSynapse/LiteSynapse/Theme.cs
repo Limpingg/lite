@@ -47,12 +47,37 @@ internal static class Theme
 
 	public const string Face = "Segoe UI";
 
+	// Windows' display scaling when the app started: 1 at 100 %, 1.5 at 150 %. Every size in the interface is written in
+	// 100 % pixels and goes through Px once, where the number is written; what is read back from a control is already
+	// in real pixels. Fonts from F and P are scaled here, so their callers pass the 100 % size.
+	public static float Scale { get; private set; } = 1f;
+
+	public static void SetScale(int dpi)
+	{
+		Scale = Math.Clamp(dpi / 96f, 1f, 4f);
+	}
+
+	public static int Px(int size)
+	{
+		return (Scale == 1f) ? size : (int)Math.Round(size * Scale, MidpointRounding.AwayFromZero);
+	}
+
+	public static float Px(float size)
+	{
+		return size * Scale;
+	}
+
+	public static Size Px(Size size)
+	{
+		return new Size(Px(size.Width), Px(size.Height));
+	}
+
 	private static TextureBrush dots;
 
 	// A new font the caller owns: for a control's Font property, set once when the control is built.
 	public static Font F(float size, FontStyle st = (FontStyle)0)
 	{
-		return new Font("Segoe UI", size, st, (GraphicsUnit)3);
+		return new Font("Segoe UI", Px(size), st, (GraphicsUnit)3);
 	}
 
 	// Fonts for Paint handlers. Every handler used to make its own Font each time it painted (per list row, per
@@ -74,7 +99,7 @@ internal static class Theme
 		Dictionary<(string, float, FontStyle), Font> cache = painted ??= new Dictionary<(string, float, FontStyle), Font>();
 		if (!cache.TryGetValue((face, size, st), out Font f))
 		{
-			f = new Font(face, size, st, (GraphicsUnit)3);
+			f = new Font(face, Px(size), st, (GraphicsUnit)3);
 			cache[(face, size, st)] = f;
 		}
 		return f;

@@ -86,6 +86,7 @@ internal static class UiHost
 		if (!inited)
 		{
 			ApplicationConfiguration.Initialize();
+			Theme.SetScale(Native.SystemDpi());
 			inited = true;
 		}
 		// Per thread (this thread is started again after the last window closed): an error in a window is
