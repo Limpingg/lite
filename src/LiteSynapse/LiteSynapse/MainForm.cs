@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Windows.Forms.Layout;
+using static LiteSynapse.Theme;
 
 namespace LiteSynapse;
 
@@ -137,7 +138,7 @@ internal class MainForm : Form
 	private readonly PillButton statusAutoOn = new PillButton { Text = "TURN ON" };
 
 	// Shown under the profile picker while automatic switching is off: picking a profile there turns it off.
-	private readonly Panel autoOff = new Panel { TabIndex = 9, Dock = DockStyle.Bottom, Height = 42, BackColor = Theme.Bg, Visible = false };
+	private readonly Panel autoOff = new Panel { TabIndex = 9, Dock = DockStyle.Bottom, Height = Px(42), BackColor = Theme.Bg, Visible = false };
 
 	private readonly int barHeight;
 
@@ -146,7 +147,7 @@ internal class MainForm : Form
 	private readonly ToolTip tips = new ToolTip();
 
 	private readonly ChoiceButton[] dpiPresets = new int[5] { 400, 800, 1200, 1600, 3200 }
-		.Select((int d) => new ChoiceButton { Text = d.ToString(), Tag = d, Size = new Size(72, 30) }).ToArray();
+		.Select((int d) => new ChoiceButton { Text = d.ToString(), Tag = d, Size = new Size(Px(72), Px(30)) }).ToArray();
 
 	private readonly PillButton findButton = new PillButton { Text = FindCaption };
 
@@ -229,7 +230,7 @@ internal class MainForm : Form
 	{
 		TopTabs topTabs = new TopTabs();
 		((Control)topTabs).Dock = (DockStyle)1;
-		((Control)topTabs).Height = 40;
+		((Control)topTabs).Height = Px(40);
 		top = topTabs;
 		lblTitle = new Label
 		{
@@ -242,28 +243,28 @@ internal class MainForm : Form
 		titleRow = new Panel
 		{
 			Dock = (DockStyle)1,
-			Height = 44,
+			Height = Px(44),
 			BackColor = Theme.Bg
 		};
 		bar = new Panel
 		{
 			Dock = (DockStyle)1,
-			Height = 50,
+			Height = Px(50),
 			BackColor = Theme.Bg
 		};
 		DarkCombo darkCombo = new DarkCombo();
-		((Control)darkCombo).Width = 230;
-		((Control)darkCombo).Location = new Point(24, 10);
+		((Control)darkCombo).Width = Px(230);
+		((Control)darkCombo).Location = new Point(Px(24), Px(10));
 		cbProfile = darkCombo;
 		btnMore = new IconBtn
 		{
 			Glyph = "\u2022\u2022\u2022",
 			Tip = "Profile menu",
-			Location = new Point(264, 8),
+			Location = new Point(Px(264), Px(8)),
 			BackColor = Theme.Bg
 		};
 		PillTabs pillTabs = new PillTabs();
-		((Control)pillTabs).Location = new Point(400, 8);
+		((Control)pillTabs).Location = new Point(Px(400), Px(8));
 		pills = pillTabs;
 		host = new Panel
 		{
@@ -273,7 +274,7 @@ internal class MainForm : Form
 		assign = new AssignPanel();
 		memPanel = new Panel
 		{
-			Size = new Size(430, 424),
+			Size = new Size(Px(430), Px(424)),
 			BackColor = Color.FromArgb(24, 24, 24),
 			Visible = false
 		};
@@ -283,7 +284,7 @@ internal class MainForm : Form
 			SdDot = Theme.Green,
 			Tip = "On-Board Memory"
 		};
-		((Control)iconBtn).Location = new Point(306, 8);
+		((Control)iconBtn).Location = new Point(Px(306), Px(8));
 		((Control)iconBtn).BackColor = Theme.Bg;
 		memBtn = iconBtn;
 		memCombos = new DarkCombo[6];
@@ -292,8 +293,8 @@ internal class MainForm : Form
 			ForeColor = Theme.Dim,
 			BackColor = Color.Transparent,
 			Font = Theme.F(9.5f, (FontStyle)0),
-			Location = new Point(20, 342),
-			Size = new Size(390, 70)
+			Location = new Point(Px(20), Px(342)),
+			Size = new Size(Px(390), Px(70))
 		};
 		memSlots = new Dictionary<string, string>();
 		pHome = Page();
@@ -346,7 +347,7 @@ internal class MainForm : Form
 			Max = 20000,
 			Step = 100
 		};
-		((Control)greenSlider).Height = 28;
+		((Control)greenSlider).Height = Px(28);
 		dpi = greenSlider;
 		ChoiceButton[] array = new ChoiceButton[3];
 		ChoiceButton choiceButton = new ChoiceButton();
@@ -379,7 +380,7 @@ internal class MainForm : Form
 			Bubble = true,
 			Labels = true
 		};
-		((Control)greenSlider2).Height = 54;
+		((Control)greenSlider2).Height = Px(54);
 		nagaBright = greenSlider2;
 		GreenSlider greenSlider3 = new GreenSlider
 		{
@@ -388,7 +389,7 @@ internal class MainForm : Form
 			Bubble = true,
 			Labels = true
 		};
-		((Control)greenSlider3).Height = 54;
+		((Control)greenSlider3).Height = Px(54);
 		kbBright = greenSlider3;
 		arrowCombos = new Dictionary<string, DarkCombo>();
 		gamesList = new FlowLayoutPanel
@@ -398,7 +399,7 @@ internal class MainForm : Form
 			WrapContents = false,
 			AutoScroll = true,
 			BackColor = Theme.Bg,
-			Padding = new Padding(0, 4, 0, 4)
+			Padding = new Padding(0, Px(4), 0, Px(4))
 		};
 		txtSearch = new TextBox
 		{
@@ -497,7 +498,7 @@ internal class MainForm : Form
 		base.Controls.Add((Control)new Panel
 		{
 			Dock = (DockStyle)1,
-			Height = 2,
+			Height = Px(2),
 			BackColor = Color.FromArgb(10, 10, 10)
 		});
 		base.Controls.Add((Control)(object)bar);
@@ -758,8 +759,8 @@ internal class MainForm : Form
 	private void PlacePills()
 	{
 		int w = pills.TotalWidth();
-		int left = Math.Max((((Control)bar).Width - w) / 2, IsDevice ? ((Control)memBtn).Right + 12 : 0);
-		((Control)pills).SetBounds(left, 8, w + 2, 34);
+		int left = Math.Max((((Control)bar).Width - w) / 2, IsDevice ? ((Control)memBtn).Right + Px(12) : 0);
+		((Control)pills).SetBounds(left, Px(8), w + Px(2), Px(34));
 	}
 
 	// Esc closes the on-board memory panel from anywhere in it.
@@ -784,8 +785,8 @@ internal class MainForm : Form
 			TurnOnAuto();
 		};
 		autoOff.Controls.AddRange(new Control[2] { text, on });
-		text.Location = new Point(24, 11);
-		on.Location = new Point(24 + text.PreferredWidth + 16, 3);
+		text.Location = new Point(Px(24), Px(11));
+		on.Location = new Point(Px(24) + text.PreferredWidth + Px(16), Px(3));
 	}
 
 	private void TurnOnAuto()
@@ -889,17 +890,17 @@ internal class MainForm : Form
 	private static void Scrolls(Panel page)
 	{
 		page.AutoScroll = true;
-		page.AutoScrollMinSize = new Size(page.Controls.Cast<Control>().Max((Control c) => c.Right) + 2, page.Controls.Cast<Control>().Max((Control c) => c.Bottom) + 20);
+		page.AutoScrollMinSize = new Size(page.Controls.Cast<Control>().Max((Control c) => c.Right) + Px(2), page.Controls.Cast<Control>().Max((Control c) => c.Bottom) + Px(20));
 		DarkScroll.Apply(page);
 	}
 
 	private void BuildHome()
 	{
-		Card status = new Card { Title = "Is everything working?", Bounds = new Rectangle(24, 24, 1056, 296) };
+		Card status = new Card { Title = "Is everything working?", Bounds = new Rectangle(Px(24), Px(24), Px(1056), Px(296)) };
 		for (int i = 0; i < statusLines.Length; i++)
 		{
 			statusLines[i] = Lbl("", Theme.Text, 11f);
-			statusLines[i].Location = new Point(40, 74 + i * 32);
+			statusLines[i].Location = new Point(Px(40), Px(74 + i * 32));
 			status.Controls.Add(statusLines[i]);
 		}
 		statusAutoOn.Click += (object _, EventArgs _) => TurnOnAuto();
@@ -909,17 +910,17 @@ internal class MainForm : Form
 		PillButton speed = Ui.Fit(new PillButton { Text = "MAKE GAMES RUN BETTER" });
 		speed.Click += (object _, EventArgs _) => Goto(PagePerf, 0);
 		status.Controls.AddRange(new Control[2] { buttons, speed });
-		Ui.Line(40, 242, 12, buttons, speed);
+		Ui.Line(Px(40), Px(242), Px(12), buttons, speed);
 		pHome.Controls.Add(status);
-		pHome.Controls.Add(DeviceCard("Naga Left-Handed Edition", 24, lblHome1, 3));
-		pHome.Controls.Add(DeviceCard("BlackWidow Lite", 560, lblHome2, 4));
+		pHome.Controls.Add(DeviceCard("Naga Left-Handed Edition", Px(24), lblHome1, 3));
+		pHome.Controls.Add(DeviceCard("BlackWidow Lite", Px(560), lblHome2, 4));
 		Scrolls(pHome);
 	}
 
 	private Card DeviceCard(string title, int x, Label text, int page)
 	{
-		Card card = new Card { Title = title, Bounds = new Rectangle(x, 336, 520, 160), Cursor = Cursors.Hand };
-		text.Location = new Point(40, 74);
+		Card card = new Card { Title = title, Bounds = new Rectangle(x, Px(336), Px(520), Px(160)), Cursor = Cursors.Hand };
+		text.Location = new Point(Px(40), Px(74));
 		card.Controls.Add(text);
 		card.Click += (object _, EventArgs _) => Goto(page, 0);
 		text.Click += (object _, EventArgs _) => Goto(page, 0);
@@ -938,7 +939,7 @@ internal class MainForm : Form
 			: synapse ? "Razer Synapse: running at the last check. It can change the mouse buttons." : "Razer Synapse: not running at the last check");
 		Line(4, true, "Macros are always off in CS2 and other anti-cheat games.");
 		statusAutoOn.Visible = !app.Auto;
-		statusAutoOn.Location = new Point(statusLines[2].Right + 16, statusLines[2].Top - 6);
+		statusAutoOn.Location = new Point(statusLines[2].Right + Px(16), statusLines[2].Top - Px(6));
 
 		void Line(int i, bool good, string text)
 		{
@@ -964,29 +965,29 @@ internal class MainForm : Form
 
 	private void BuildGames()
 	{
-		((Control)pGames).Padding = new Padding(28, 12, 20, 12);
+		((Control)pGames).Padding = new Padding(Px(28), Px(12), Px(20), Px(12));
 		Panel bar2 = new Panel
 		{
 			Dock = (DockStyle)1,
-			Height = 64,
+			Height = Px(64),
 			BackColor = Theme.Bg
 		};
 		Panel searchBox = new Panel
 		{
-			Location = new Point(0, 12),
-			Size = new Size(320, 36),
+			Location = new Point(0, Px(12)),
+			Size = new Size(Px(320), Px(36)),
 			BackColor = Color.FromArgb(45, 45, 45)
 		};
 		((Control)searchBox).Paint += (object _, PaintEventArgs pe) =>
 		{
 			pe.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-			using Pen pen = new Pen(Color.FromArgb(80, 80, 80), 1.6f);
-			pe.Graphics.DrawEllipse(pen, 11, 10, 11, 11);
-			pe.Graphics.DrawLine(pen, 20, 20, 26, 26);
+			using Pen pen = new Pen(Color.FromArgb(80, 80, 80), Px(1.6f));
+			pe.Graphics.DrawEllipse(pen, Px(11f), Px(10f), Px(11f), Px(11f));
+			pe.Graphics.DrawLine(pen, Px(20f), Px(20f), Px(26f), Px(26f));
 		};
-		((Control)txtSearch).Location = new Point(40, 8);
-		((Control)txtSearch).Width = 270;
-		gamesEmpty.Margin = new Padding(24, 24, 0, 0);
+		((Control)txtSearch).Location = new Point(Px(40), Px(8));
+		((Control)txtSearch).Width = Px(270);
+		gamesEmpty.Margin = new Padding(Px(24), Px(24), 0, 0);
 		txtSearch.PlaceholderText = "Search games";
 		((Control)txtSearch).TextChanged += (object? _, EventArgs _) => FilterGames();
 		((Control)searchBox).Controls.Add((Control)(object)txtSearch);
@@ -994,7 +995,7 @@ internal class MainForm : Form
 		addGame.Click += (object _, EventArgs _) => AddGame(addGame);
 		Label hint = Lbl("When a game here starts, its profile loads by itself.", Theme.Dim, 9.5f);
 		bar2.Controls.AddRange(new Control[3] { searchBox, addGame, hint });
-		hint.Location = new Point(Ui.Line(336, 13, 18, addGame), 22);
+		hint.Location = new Point(Ui.Line(Px(336), Px(13), Px(18), addGame), Px(22));
 		gamesList.Controls.Add(gamesEmpty);
 		((Control)pGames).Controls.Add((Control)(object)gamesList);
 		((Control)pGames).Controls.Add((Control)(object)bar2);
@@ -1014,23 +1015,23 @@ internal class MainForm : Form
 
 	private int RowWidth()
 	{
-		return Math.Max(500, ((Control)gamesList).ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 6);
+		return Math.Max(Px(500), ((Control)gamesList).ClientSize.Width - SystemInformation.VerticalScrollBarWidth - Px(6));
 	}
 
 	private Control GameRow(GameRule g)
 	{
 		Panel row = new Panel
 		{
-			Height = 94,
+			Height = Px(94),
 			Width = RowWidth(),
 			Tag = g,
 			BackColor = Color.FromArgb(24, 24, 24),
-			Margin = new Padding(0, 0, 0, 8)
+			Margin = new Padding(0, 0, 0, Px(8))
 		};
 		string name = g.Profile ?? "?";
 		bool hasExe = g.Exes.Count > 0;
 		string exes = hasExe ? string.Join("   •   ", g.Exes) : "No program yet: start the game, then press PICK GAME";
-		DarkCombo kb = new DarkCombo { Width = 200, Height = 30, BackColor = row.BackColor };
+		DarkCombo kb = new DarkCombo { Width = Px(200), Height = Px(30), BackColor = row.BackColor };
 		kb.Items.Add("(none)");
 		kb.Items.AddRange(app.Store.Keyboard.Select((KbProfile p) => p.Name));
 		kb.SelectedItem = string.IsNullOrEmpty(g.KeyboardProfile) ? "(none)" : g.KeyboardProfile;
@@ -1044,9 +1045,9 @@ internal class MainForm : Form
 				gamesShown = GamesState();
 			}
 		};
-		PillButton pick = Ui.Fit(new PillButton { Text = "PICK GAME" }, 24);
-		PillButton edit = Ui.Fit(new PillButton { Text = "EDIT" }, 24);
-		PillButton del = Ui.Fit(new PillButton { Text = "REMOVE" }, 24);
+		PillButton pick = Ui.Fit(new PillButton { Text = "PICK GAME" }, Px(24));
+		PillButton edit = Ui.Fit(new PillButton { Text = "EDIT" }, Px(24));
+		PillButton del = Ui.Fit(new PillButton { Text = "REMOVE" }, Px(24));
 		ToolTip tip = new ToolTip();
 		tip.SetToolTip(pick, "Add a game that is running now");
 		tip.SetToolTip(edit, "Type the game's program files");
@@ -1078,33 +1079,33 @@ internal class MainForm : Form
 		{
 			Graphics graphics = pe.Graphics;
 			Theme.Quality(graphics);
-			using (GraphicsPath edge = Theme.Round(new RectangleF(0.5f, 0.5f, row.Width - 2, row.Height - 2), 6f))
+			using (GraphicsPath edge = Theme.Round(new RectangleF(0.5f, 0.5f, row.Width - 2, row.Height - 2), Px(6f)))
 			using (Pen line = new Pen(Color.FromArgb(46, 46, 46)))
 			{
 				graphics.DrawPath(line, edge);
 			}
-			using (Pen ring = new Pen(Theme.Green, 1.6f))
+			using (Pen ring = new Pen(Theme.Green, Px(1.6f)))
 			{
-				graphics.DrawEllipse(ring, 18, 26, 40, 40);
+				graphics.DrawEllipse(ring, Px(18f), Px(26f), Px(40f), Px(40f));
 			}
-			Tx.Center(graphics, name.Substring(0, Math.Min(1, name.Length)).ToUpperInvariant(), Theme.P(14f, FontStyle.Bold), Theme.Green, new RectangleF(18f, 26f, 40f, 40f));
-			float textWidth = kb.Left - 92f;
-			Tx.Left(graphics, "MOUSE PROFILE", Theme.P(8f, FontStyle.Bold), Theme.Dim, new RectangleF(76f, 10f, textWidth, 14f));
-			Tx.Left(graphics, name, Theme.P(11.5f, FontStyle.Bold), Theme.Text, new RectangleF(76f, 26f, textWidth, 26f));
-			Tx.Left(graphics, exes, Theme.P(9.5f), hasExe ? Theme.Dim : Theme.Amber, new RectangleF(76f, 56f, textWidth, 22f));
-			Tx.Left(graphics, "KEYBOARD PROFILE", Theme.P(8f, FontStyle.Bold), Theme.Dim, new RectangleF(kb.Left, 10f, 200f, 14f));
+			Tx.Center(graphics, name.Substring(0, Math.Min(1, name.Length)).ToUpperInvariant(), Theme.P(14f, FontStyle.Bold), Theme.Green, new RectangleF(Px(18f), Px(26f), Px(40f), Px(40f)));
+			float textWidth = kb.Left - Px(92f);
+			Tx.Left(graphics, "MOUSE PROFILE", Theme.P(8f, FontStyle.Bold), Theme.Dim, new RectangleF(Px(76f), Px(10f), textWidth, Px(14f)));
+			Tx.Left(graphics, name, Theme.P(11.5f, FontStyle.Bold), Theme.Text, new RectangleF(Px(76f), Px(26f), textWidth, Px(26f)));
+			Tx.Left(graphics, exes, Theme.P(9.5f), hasExe ? Theme.Dim : Theme.Amber, new RectangleF(Px(76f), Px(56f), textWidth, Px(22f)));
+			Tx.Left(graphics, "KEYBOARD PROFILE", Theme.P(8f, FontStyle.Bold), Theme.Dim, new RectangleF(kb.Left, Px(10f), Px(200f), Px(14f)));
 		};
 		Place();
 		return row;
 
 		void Place()
 		{
-			int right = Math.Max(pick.Width + edit.Width + del.Width + 12, antiCheatText.PreferredWidth + (known ? 0 : 50));
-			int x = row.Width - 16 - right;
-			Ui.Line(x, 12, 6, pick, edit, del);
-			antiCheat.Location = new Point(x, 57);
-			antiCheatText.Location = new Point(known ? x : (x + 50), 60);
-			kb.Location = new Point(x - 220, 28);
+			int right = Math.Max(pick.Width + edit.Width + del.Width + Px(12), antiCheatText.PreferredWidth + (known ? 0 : Px(50)));
+			int x = row.Width - Px(16) - right;
+			Ui.Line(x, Px(12), Px(6), pick, edit, del);
+			antiCheat.Location = new Point(x, Px(57));
+			antiCheatText.Location = new Point(known ? x : (x + Px(50)), Px(60));
+			kb.Location = new Point(x - Px(220), Px(28));
 			row.Invalidate();
 		}
 	}
@@ -1236,20 +1237,20 @@ internal class MainForm : Form
 
 	private void BuildSettings()
 	{
-		((Control)pSettings).Padding = new Padding(24);
+		((Control)pSettings).Padding = new Padding(Px(24));
 		Card card = new Card
 		{
 			Title = "General"
 		};
 		((Control)card).Dock = (DockStyle)1;
-		((Control)card).Height = 300;
+		((Control)card).Height = Px(300);
 		Card card2 = card;
 		// Which build this is, beside the card's title.
 		Label ver = Lbl("LiteSynapse " + AppInfo.Text, Theme.Dim, 9.5f);
 		((Control)ver).BackColor = Theme.Card;
-		((Control)ver).Location = new Point(40 + (int)Tx.Measure("GENERAL", Theme.P(11f, (FontStyle)0)).Width + 18, 37);
+		((Control)ver).Location = new Point(Px(40) + (int)Tx.Measure("GENERAL", Theme.P(11f, (FontStyle)0)).Width + Px(18), Px(37));
 		((Control)card2).Controls.Add((Control)(object)ver);
-		int y = 84;
+		int y = Px(84);
 		Row("Run macros anywhere", (Control)(object)tgMacrosEverywhere,
 			"OFF: macros run only while a linked game is in front. ON: they also run on the desktop and in work apps. " +
 			"The macro keys are the arrow keys and any Naga side button set to a macro. " + AntiCheatNote);
@@ -1312,7 +1313,7 @@ internal class MainForm : Form
 		Panel btns = new Panel
 		{
 			Dock = (DockStyle)1,
-			Height = 54,
+			Height = Px(54),
 			BackColor = Theme.Bg
 		};
 		PillButton cfg = Ui.Fit(new PillButton { Text = "OPEN CONFIG FOLDER" });
@@ -1355,13 +1356,13 @@ internal class MainForm : Form
 		};
 		Label resyncNote = Lbl("Use this if the buttons do the wrong thing after Razer Synapse ran.", Theme.Dim, 9.5f);
 		btns.Controls.AddRange(new Control[4] { cfg, rel, resync, resyncNote });
-		resyncNote.Location = new Point(Ui.Line(0, 8, 12, cfg, rel, resync), 17);
+		resyncNote.Location = new Point(Ui.Line(0, Px(8), Px(12), cfg, rel, resync), Px(17));
 		Card card3 = new Card
 		{
 			Title = "Log"
 		};
 		((Control)card3).Dock = (DockStyle)5;
-		((Control)card3).Padding = new Padding(30, 70, 30, 24);
+		((Control)card3).Padding = new Padding(Px(30), Px(70), Px(30), Px(24));
 		Card logCard = card3;
 		((Control)logCard).Controls.Add((Control)(object)txtLog);
 		((Control)pSettings).Controls.Add((Control)(object)logCard);
@@ -1369,7 +1370,7 @@ internal class MainForm : Form
 		((Control)pSettings).Controls.Add((Control)(object)card2);
 		// A window shorter than the switches plus a few lines of log scrolls instead of cutting the card off.
 		((ScrollableControl)pSettings).AutoScroll = true;
-		((ScrollableControl)pSettings).AutoScrollMinSize = new Size(0, ((Control)card2).Height + ((Control)btns).Height + 220);
+		((ScrollableControl)pSettings).AutoScrollMinSize = new Size(0, ((Control)card2).Height + ((Control)btns).Height + Px(220));
 		DarkScroll.Apply((Control)(object)pSettings);
 		void Row(string label, Control c, string note = null)
 		{
@@ -1377,28 +1378,28 @@ internal class MainForm : Form
 			// Cap the label so its (transparent) background can never reach the toggle column at x=420 and repaint
 			// card colour over the switch's left edge - the bug that made the two long-labelled switches look thin.
 			// A longer label wraps instead, and the note drops below it.
-			((Control)l).MaximumSize = new Size(360, 0);
-			((Control)l).Location = new Point(40, y + 3);
-			c.Location = new Point(420, y);
+			((Control)l).MaximumSize = new Size(Px(360), 0);
+			((Control)l).Location = new Point(Px(40), y + Px(3));
+			c.Location = new Point(Px(420), y);
 			((Control)card2).Controls.Add((Control)(object)l);
 			((Control)card2).Controls.Add(c);
 			// Keep the switch above the label in z-order so nothing is ever painted over it.
 			c.BringToFront();
-			int labelBottom = y + 3 + ((Control)l).PreferredSize.Height;
-			int step = 62;
+			int labelBottom = y + Px(3) + ((Control)l).PreferredSize.Height;
+			int step = Px(62);
 			if (note != null)
 			{
 				// Wrapped, and the row grows to fit: a long note on one line ran off the card, and five rows of
 				// fixed height ran off the bottom of it, which hid the last two switches entirely.
 				Label n = Lbl(note, Theme.Dim, 9f);
-				((Control)n).MaximumSize = new Size(620, 0);
-				int noteY = Math.Max(y + 26, labelBottom + 4);
-				((Control)n).Location = new Point(40, noteY);
+				((Control)n).MaximumSize = new Size(Px(620), 0);
+				int noteY = Math.Max(y + Px(26), labelBottom + Px(4));
+				((Control)n).Location = new Point(Px(40), noteY);
 				((Control)card2).Controls.Add((Control)(object)n);
-				step = Math.Max(step, noteY - y + ((Control)n).PreferredSize.Height + 14);
+				step = Math.Max(step, noteY - y + ((Control)n).PreferredSize.Height + Px(14));
 			}
 			y += step;
-			((Control)card2).Height = y + 10;
+			((Control)card2).Height = y + Px(10);
 		}
 	}
 
@@ -1407,7 +1408,7 @@ internal class MainForm : Form
 		Panel bottom = new Panel
 		{
 			Dock = (DockStyle)2,
-			Height = 104,
+			Height = Px(104),
 			BackColor = Theme.Bg
 		};
 		((Control)bottom).Controls.AddRange(new Control[3]
@@ -1417,7 +1418,7 @@ internal class MainForm : Form
 			(Control)lblCalibWarn
 		});
 		// Wide enough for either caption, so the button does not move under the pointer.
-		findButton.Width = (int)Math.Max(Tx.Measure(FindCaption, findButton.Font).Width, Tx.Measure(StopCaption, findButton.Font).Width) + 40;
+		findButton.Width = (int)Math.Max(Tx.Measure(FindCaption, findButton.Font).Width, Tx.Measure(StopCaption, findButton.Font).Width) + Px(40);
 		findNote.BackColor = Theme.Bg;
 		findButton.Click += (object _, EventArgs _) =>
 		{
@@ -1433,12 +1434,12 @@ internal class MainForm : Form
 		bottom.Controls.AddRange(new Control[2] { findButton, findNote });
 		((Control)bottom).Resize += (object? _, EventArgs _) =>
 		{
-			((Control)thTop).Location = new Point(((Control)bottom).Width / 2 - 56, 6);
-			((Control)thSide).Location = new Point(((Control)bottom).Width / 2 + 6, 6);
-			((Control)lblCalibWarn).Location = new Point(24, 72);
-			Ui.Line(((Control)thSide).Right + 24, 14, 14, findButton);
-			findNote.Location = new Point(findButton.Right + 14, 21);
-			findNote.MaximumSize = new Size(Math.Max(80, bottom.Width - findNote.Left - 12), 0);
+			((Control)thTop).Location = new Point(((Control)bottom).Width / 2 - Px(56), Px(6));
+			((Control)thSide).Location = new Point(((Control)bottom).Width / 2 + Px(6), Px(6));
+			((Control)lblCalibWarn).Location = new Point(Px(24), Px(72));
+			Ui.Line(((Control)thSide).Right + Px(24), Px(14), Px(14), findButton);
+			findNote.Location = new Point(findButton.Right + Px(14), Px(21));
+			findNote.MaximumSize = new Size(Math.Max(Px(80), bottom.Width - findNote.Left - Px(12)), 0);
 		};
 		((Control)pNagaCustom).Controls.Add((Control)(object)topView);
 		((Control)pNagaCustom).Controls.Add((Control)(object)sideView);
@@ -1458,27 +1459,27 @@ internal class MainForm : Form
 				Goto(3, 3);
 			}
 		};
-		((Control)pNagaPerf).Padding = new Padding(20);
+		((Control)pNagaPerf).Padding = new Padding(Px(20));
 		Card card = new Card
 		{
 			Title = "Sensitivity"
 		};
-		((Control)card).Location = new Point(20, 20);
-		((Control)card).Size = new Size(580, 244);
+		((Control)card).Location = new Point(Px(20), Px(20));
+		((Control)card).Size = new Size(Px(580), Px(244));
 		Card sens = card;
 		Label d1 = Lbl("The number of dots-per-inch (DPI) of mouse movement.", Theme.Text, 10.5f);
-		((Control)d1).Location = new Point(40, 78);
+		((Control)d1).Location = new Point(Px(40), Px(78));
 		Label hd = Lbl("DPI", Theme.Text);
-		((Control)hd).Location = new Point(70, 120);
+		((Control)hd).Location = new Point(Px(70), Px(120));
 		Label hmin = Lbl("100", Theme.Text);
-		((Control)hmin).Location = new Point(150, 120);
+		((Control)hmin).Location = new Point(Px(150), Px(120));
 		Label hmax = Lbl("20000", Theme.Text);
-		((Control)hmax).Location = new Point(400, 120);
+		((Control)hmax).Location = new Point(Px(400), Px(120));
 		Label badge = new Label
 		{
 			Text = "1",
-			Size = new Size(30, 30),
-			Location = new Point(40, 150),
+			Size = new Size(Px(30), Px(30)),
+			Location = new Point(Px(40), Px(150)),
 			TextAlign = (ContentAlignment)32,
 			ForeColor = Color.Black,
 			BackColor = Theme.Card,
@@ -1488,23 +1489,23 @@ internal class MainForm : Form
 		{
 			pe.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
 			using SolidBrush green = new SolidBrush(Theme.Green);
-			pe.Graphics.FillEllipse(green, 0, 0, 29, 29);
-			Tx.Center(pe.Graphics, "1", Theme.P(10f, FontStyle.Bold), Color.Black, new RectangleF(0f, 0f, 30f, 30f));
+			pe.Graphics.FillEllipse(green, 0, 0, Px(30) - 1, Px(30) - 1);
+			Tx.Center(pe.Graphics, "1", Theme.P(10f, FontStyle.Bold), Color.Black, new RectangleF(0f, 0f, Px(30f), Px(30f)));
 		};
 		((Control)badge).Text = "";
-		((Control)lblDpi).Location = new Point(80, 156);
-		((Control)dpi).Location = new Point(150, 150);
-		((Control)dpi).Width = 300;
+		((Control)lblDpi).Location = new Point(Px(80), Px(156));
+		((Control)dpi).Location = new Point(Px(150), Px(150));
+		((Control)dpi).Width = Px(300);
 		((Control)dpi).BackColor = Theme.Card;
-		ChoiceButton less = new ChoiceButton { Text = "\u2212", Size = new Size(40, 30), Location = new Point(462, 149) };
+		ChoiceButton less = new ChoiceButton { Text = "\u2212", Size = new Size(Px(40), Px(30)), Location = new Point(Px(462), Px(149)) };
 		less.Click += (object _, EventArgs _) => SetDpi(dpi.Value - dpi.Step);
-		ChoiceButton more = new ChoiceButton { Text = "+", Size = new Size(40, 30), Location = new Point(508, 149) };
+		ChoiceButton more = new ChoiceButton { Text = "+", Size = new Size(Px(40), Px(30)), Location = new Point(Px(508), Px(149)) };
 		more.Click += (object _, EventArgs _) => SetDpi(dpi.Value + dpi.Step);
 		foreach (ChoiceButton b in dpiPresets)
 		{
 			b.Click += (object _, EventArgs _) => SetDpi((int)b.Tag);
 		}
-		Ui.Line(40, 194, 8, dpiPresets);
+		Ui.Line(Px(40), Px(194), Px(8), dpiPresets);
 		((Control)sens).Controls.AddRange(new Control[7]
 		{
 			(Control)d1,
@@ -1521,15 +1522,15 @@ internal class MainForm : Form
 		{
 			Title = "Wired polling rate"
 		};
-		((Control)card2).Location = new Point(620, 20);
-		((Control)card2).Size = new Size(520, 150);
+		((Control)card2).Location = new Point(Px(620), Px(20));
+		((Control)card2).Size = new Size(Px(520), Px(150));
 		Card poll = card2;
 		Label d2 = Lbl("The frequency (Hz) of data updates in a second.", Theme.Text, 10.5f);
-		((Control)d2).Location = new Point(40, 78);
+		((Control)d2).Location = new Point(Px(40), Px(78));
 		((Control)poll).Controls.Add((Control)(object)d2);
 		for (int i = 0; i < 3; i++)
 		{
-			((Control)polls[i]).Location = new Point(40 + i * 70, 108);
+			((Control)polls[i]).Location = new Point(Px(40 + i * 70), Px(108));
 			((Control)poll).Controls.Add((Control)(object)polls[i]);
 			((Control)polls[i]).Click += (object? s, EventArgs _) =>
 			{
@@ -1540,28 +1541,28 @@ internal class MainForm : Form
 		{
 			Title = "Mouse properties"
 		};
-		((Control)card3).Location = new Point(620, 186);
-		((Control)card3).Size = new Size(520, 130);
+		((Control)card3).Location = new Point(Px(620), Px(186));
+		((Control)card3).Size = new Size(Px(520), Px(130));
 		Card props = card3;
 		Panel win = new Panel
 		{
-			Location = new Point(40, 74),
-			Size = new Size(36, 36),
+			Location = new Point(Px(40), Px(74)),
+			Size = new Size(Px(36), Px(36)),
 			BackColor = Theme.Card
 		};
 		((Control)win).Paint += (object _, PaintEventArgs pe) =>
 		{
 			using SolidBrush grey = new SolidBrush(Color.FromArgb(190, 190, 190));
-			pe.Graphics.FillRectangle(grey, 0, 0, 17, 17);
-			pe.Graphics.FillRectangle(grey, 19, 0, 17, 17);
-			pe.Graphics.FillRectangle(grey, 0, 19, 17, 17);
-			pe.Graphics.FillRectangle(grey, 19, 19, 17, 17);
+			pe.Graphics.FillRectangle(grey, 0, 0, Px(17), Px(17));
+			pe.Graphics.FillRectangle(grey, Px(19), 0, Px(17), Px(17));
+			pe.Graphics.FillRectangle(grey, 0, Px(19), Px(17), Px(17));
+			pe.Graphics.FillRectangle(grey, Px(19), Px(19), Px(17), Px(17));
 		};
 		LinkLabel link = new LinkLabel
 		{
 			Text = "Open Windows Mouse Properties",
 			AutoSize = true,
-			Location = new Point(92, 82),
+			Location = new Point(Px(92), Px(82)),
 			LinkColor = Color.White,
 			ActiveLinkColor = Theme.Green,
 			VisitedLinkColor = Color.White,
@@ -1596,21 +1597,21 @@ internal class MainForm : Form
 		dpi.Changing += () => ShowDpi(dpi.Value);
 		dpi.Committed += () => SetDpi(dpi.Value);
 		BuildNagaLighting();
-		((Control)pNagaCalib).Padding = new Padding(24);
+		((Control)pNagaCalib).Padding = new Padding(Px(24));
 		Panel cbar = new Panel
 		{
 			Dock = (DockStyle)1,
-			Height = 62,
+			Height = Px(62),
 			BackColor = Theme.Bg
 		};
 		PillButton cbtn = Ui.Fit(new PillButton { Text = "CALIBRATE BUTTONS", Primary = true });
-		cbtn.Location = new Point(0, 10);
+		cbtn.Location = new Point(0, Px(10));
 		((Control)cbtn).Click += (object? _, EventArgs _) =>
 		{
 			UiHost.Calibrate(app);
 		};
 		Label cnote = Lbl("Teach LiteSynapse which key each Naga button sends right now, so it can translate them per game.", Theme.Dim, 9.5f);
-		((Control)cnote).Location = new Point(cbtn.Right + 20, 19);
+		((Control)cnote).Location = new Point(cbtn.Right + Px(20), Px(19));
 		((Control)cbar).Controls.AddRange(new Control[2]
 		{
 			cbtn,
@@ -1686,20 +1687,20 @@ internal class MainForm : Form
 
 	private void BuildNagaLighting()
 	{
-		((Control)pNagaLight).Padding = new Padding(20);
+		((Control)pNagaLight).Padding = new Padding(Px(20));
 		Card effect = new Card { Title = "Effect" };
-		((Control)effect).Location = new Point(20, 20);
-		((Control)effect).Size = new Size(570, 140);
+		((Control)effect).Location = new Point(Px(20), Px(20));
+		((Control)effect).Size = new Size(Px(570), Px(140));
 		Card color = new Card { Title = "Color" };
-		((Control)color).Location = new Point(20, 176);
-		((Control)color).Size = new Size(570, 180);
+		((Control)color).Location = new Point(Px(20), Px(176));
+		((Control)color).Size = new Size(Px(570), Px(180));
 		Card bright = new Card { Title = "Brightness" };
-		((Control)bright).Location = new Point(610, 20);
-		((Control)bright).Size = new Size(530, 190);
+		((Control)bright).Location = new Point(Px(610), Px(20));
+		((Control)bright).Size = new Size(Px(530), Px(190));
 		for (int i = 0; i < MouseLighting.Effects.Length; i++)
 		{
 			string id = MouseLighting.Effects[i];
-			ChoiceButton b = new ChoiceButton { Text = id.ToUpperInvariant(), Tag = id, Size = new Size(112, 32), Location = new Point(40 + i * 122, 78) };
+			ChoiceButton b = new ChoiceButton { Text = id.ToUpperInvariant(), Tag = id, Size = new Size(Px(112), Px(32)), Location = new Point(Px(40 + i * 122), Px(78)) };
 			((Control)b).Click += (object _, EventArgs _) => EditNagaLighting((MouseLightingSettings s) => s.Effect = id, zones: false);
 			nagaEffects.Add(b);
 			((Control)effect).Controls.Add((Control)(object)b);
@@ -1711,8 +1712,8 @@ internal class MainForm : Form
 			{
 				Text = custom ? "CUSTOM" : NagaPalette[i].Name,
 				Tag = custom ? "" : NagaPalette[i].Color,
-				Size = new Size(112, 32),
-				Location = new Point(40 + i % 4 * 122, 78 + i / 4 * 42)
+				Size = new Size(Px(112), Px(32)),
+				Location = new Point(Px(40 + i % 4 * 122), Px(78 + i / 4 * 42))
 			};
 			((Control)b).Click += (object s, EventArgs _) =>
 			{
@@ -1735,9 +1736,9 @@ internal class MainForm : Form
 			nagaColors.Add(b);
 			((Control)color).Controls.Add((Control)(object)b);
 		}
-		((Control)nagaBrightOn).Location = new Point(176, 32);
-		((Control)nagaBright).Location = new Point(36, 100);
-		((Control)nagaBright).Width = 460;
+		((Control)nagaBrightOn).Location = new Point(Px(176), Px(32));
+		((Control)nagaBright).Location = new Point(Px(36), Px(100));
+		((Control)nagaBright).Width = Px(460);
 		((Control)nagaBright).BackColor = Theme.Card;
 		((Control)bright).Controls.Add((Control)(object)nagaBrightOn);
 		((Control)bright).Controls.Add((Control)(object)nagaBright);
@@ -1825,17 +1826,17 @@ internal class MainForm : Form
 
 	private void BuildLighting(Panel page, Toggle on, GreenSlider slider, string note)
 	{
-		((Control)page).Padding = new Padding(20);
+		((Control)page).Padding = new Padding(Px(20));
 		Card card = new Card
 		{
 			Title = "Brightness"
 		};
-		((Control)card).Location = new Point(20, 20);
-		((Control)card).Size = new Size(570, 190);
+		((Control)card).Location = new Point(Px(20), Px(20));
+		((Control)card).Size = new Size(Px(570), Px(190));
 		Card bright = card;
-		((Control)on).Location = new Point(176, 32);
-		((Control)slider).Location = new Point(36, 100);
-		((Control)slider).Width = 500;
+		((Control)on).Location = new Point(Px(176), Px(32));
+		((Control)slider).Location = new Point(Px(36), Px(100));
+		((Control)slider).Width = Px(500);
 		((Control)slider).BackColor = Theme.Card;
 		((Control)bright).Controls.Add((Control)(object)on);
 		((Control)bright).Controls.Add((Control)(object)slider);
@@ -1843,12 +1844,12 @@ internal class MainForm : Form
 		{
 			Title = "Effects"
 		};
-		((Control)card3).Location = new Point(610, 20);
-		((Control)card3).Size = new Size(530, 190);
+		((Control)card3).Location = new Point(Px(610), Px(20));
+		((Control)card3).Size = new Size(Px(530), Px(190));
 		Card fx = card3;
 		Label n = Lbl(note, Theme.Dim);
-		((Control)n).Location = new Point(40, 78);
-		((Control)n).MaximumSize = new Size(450, 0);
+		((Control)n).Location = new Point(Px(40), Px(78));
+		((Control)n).MaximumSize = new Size(Px(450), 0);
 		((Control)fx).Controls.Add((Control)(object)n);
 		((Control)page).Controls.AddRange(new Control[2]
 		{
@@ -1860,18 +1861,18 @@ internal class MainForm : Form
 
 	private void BuildKeyboard()
 	{
-		((Control)pKbCustom).Padding = new Padding(20);
+		((Control)pKbCustom).Padding = new Padding(Px(20));
 		Card card = new Card
 		{
 			Title = "Macro keys"
 		};
-		((Control)card).Location = new Point(20, 20);
-		((Control)card).Size = new Size(640, 360);
+		((Control)card).Location = new Point(Px(20), Px(20));
+		((Control)card).Size = new Size(Px(640), Px(360));
 		Card card2 = card;
 		Label pick = Lbl("Pick a macro for each arrow key.", Theme.Dim);
-		pick.Location = new Point(40, 78);
+		pick.Location = new Point(Px(40), Px(78));
 		card2.Controls.Add(pick);
-		int y = 124;
+		int y = Px(124);
 		(string, string)[] array = new (string, string)[4]
 		{
 			("KEY_UP_ARROW", "UP ARROW"),
@@ -1885,10 +1886,10 @@ internal class MainForm : Form
 			string key = tuple.Item1;
 			string item = tuple.Item2;
 			Label l = Lbl(item, Theme.Text, 10.5f, bold: true);
-			((Control)l).Location = new Point(40, y + 5);
+			((Control)l).Location = new Point(Px(40), y + Px(5));
 			DarkCombo darkCombo = new DarkCombo();
-			((Control)darkCombo).Location = new Point(220, y);
-			((Control)darkCombo).Width = 300;
+			((Control)darkCombo).Location = new Point(Px(220), y);
+			((Control)darkCombo).Width = Px(300);
 			((Control)darkCombo).BackColor = Theme.Card;
 			DarkCombo c = darkCombo;
 			arrowCombos[key] = c;
@@ -1915,14 +1916,14 @@ internal class MainForm : Form
 			};
 			((Control)card2).Controls.Add((Control)(object)l);
 			((Control)card2).Controls.Add((Control)(object)c);
-			y += 52;
+			y += Px(52);
 		}
-		card2.Height = y + 20;
+		card2.Height = y + Px(20);
 		pKbCustom.Controls.Add(card2);
-		Card where = new Card { Title = "Where macros run", Bounds = new Rectangle(680, 20, 460, 210) };
-		lblMacroKeys.Location = new Point(40, 78);
+		Card where = new Card { Title = "Where macros run", Bounds = new Rectangle(Px(680), Px(20), Px(460), Px(210)) };
+		lblMacroKeys.Location = new Point(Px(40), Px(78));
 		PillButton macros = Ui.Fit(new PillButton { Text = "MAKE OR EDIT MACROS" });
-		macros.Location = new Point(40, 146);
+		macros.Location = new Point(Px(40), Px(146));
 		macros.Click += (object _, EventArgs _) => Goto(1, 0);
 		where.Controls.AddRange(new Control[2] { lblMacroKeys, macros });
 		pKbCustom.Controls.Add(where);
@@ -1974,7 +1975,7 @@ internal class MainForm : Form
 			SolidBrush val2 = new SolidBrush(Color.FromArgb(34, 34, 34));
 			try
 			{
-				graphics.FillRectangle((Brush)(object)val2, 1, 1, ((Control)memPanel).Width - 2, 42);
+				graphics.FillRectangle((Brush)(object)val2, 1, 1, ((Control)memPanel).Width - 2, Px(42));
 			}
 			finally
 			{
@@ -1983,16 +1984,16 @@ internal class MainForm : Form
 			Font val3 = Theme.P(10f, (FontStyle)0);
 			try
 			{
-				Tx.Center(graphics, "On-Board Memory", val3, Color.Silver, new RectangleF(0f, 0f, ((Control)memPanel).Width, 44f));
+				Tx.Center(graphics, "On-Board Memory", val3, Color.Silver, new RectangleF(0f, 0f, ((Control)memPanel).Width, Px(44f)));
 			}
 			finally
 			{
 			}
-			Pen val4 = new Pen(Color.Silver, 1.6f);
+			Pen val4 = new Pen(Color.Silver, Px(1.6f));
 			try
 			{
-				graphics.DrawLine(val4, ((Control)memPanel).Width - 30, 15, ((Control)memPanel).Width - 18, 27);
-				graphics.DrawLine(val4, ((Control)memPanel).Width - 18, 15, ((Control)memPanel).Width - 30, 27);
+				graphics.DrawLine(val4, ((Control)memPanel).Width - Px(30), Px(15), ((Control)memPanel).Width - Px(18), Px(27));
+				graphics.DrawLine(val4, ((Control)memPanel).Width - Px(18), Px(15), ((Control)memPanel).Width - Px(30), Px(27));
 			}
 			finally
 			{
@@ -2000,13 +2001,13 @@ internal class MainForm : Form
 			}
 			for (int i = 1; i <= 5; i++)
 			{
-				float num = 60 + (i - 1) * 56 + 14;
-				Icons.SdCard(graphics, 22f, num - 9f, 1f, (i <= 2) ? Color.FromArgb(120, 120, 120) : Color.FromArgb(215, 215, 215), SlotColors[i]);
+				float num = Px(60 + (i - 1) * 56) + Px(14);
+				Icons.SdCard(graphics, Px(22f), num - Px(9f), Px(1f), (i <= 2) ? Color.FromArgb(120, 120, 120) : Color.FromArgb(215, 215, 215), SlotColors[i]);
 			}
 		};
 		((Control)memPanel).MouseClick += (object? _, MouseEventArgs me) =>
 		{
-			if (me.Y < 44 && me.X > ((Control)memPanel).Width - 44)
+			if (me.Y < Px(44) && me.X > ((Control)memPanel).Width - Px(44))
 			{
 				ToggleMemory();
 			}
@@ -2014,8 +2015,8 @@ internal class MainForm : Form
 		for (int s = 1; s <= 5; s++)
 		{
 			DarkCombo darkCombo = new DarkCombo();
-			((Control)darkCombo).Location = new Point(64, 60 + (s - 1) * 56);
-			((Control)darkCombo).Width = 340;
+			((Control)darkCombo).Location = new Point(Px(64), Px(60 + (s - 1) * 56));
+			((Control)darkCombo).Width = Px(340);
 			((Control)darkCombo).BackColor = Color.FromArgb(24, 24, 24);
 			((Control)darkCombo).Enabled = s > 2;
 			DarkCombo c = darkCombo;
@@ -2031,7 +2032,7 @@ internal class MainForm : Form
 			};
 		}
 		((Control)memPanel).Controls.Add((Control)(object)memStatus);
-		((Control)memPanel).Height = 424;
+		((Control)memPanel).Height = Px(424);
 	}
 
 	private void ToggleMemory()
@@ -2228,9 +2229,9 @@ internal class MainForm : Form
 		{
 			return;
 		}
-		assign.Height = Math.Min(AssignPanel.PanelHeight, host.Height - 24);
-		assign.Location = new Point(assignRight ? (host.Width - assign.Width - 24) : 24, 12);
-		memPanel.Location = new Point(Math.Max(10, host.Width - memPanel.Width - 24), 12);
+		assign.Height = Math.Min(AssignPanel.PanelHeight, host.Height - Px(24));
+		assign.Location = new Point(assignRight ? (host.Width - assign.Width - Px(24)) : Px(24), Px(12));
+		memPanel.Location = new Point(Math.Max(Px(10), host.Width - memPanel.Width - Px(24)), Px(12));
 	}
 
 	private void OpenAssign(string id)
@@ -2985,7 +2986,7 @@ internal class MainForm : Form
 		using Form dlg = new Form
 		{
 			Text = "Pick the running game",
-			ClientSize = new Size(520, 440),
+			ClientSize = new Size(Px(520), Px(440)),
 			StartPosition = FormStartPosition.CenterParent,
 			FormBorderStyle = FormBorderStyle.FixedDialog,
 			MaximizeBox = false,
@@ -3008,16 +3009,16 @@ internal class MainForm : Form
 		Label note = Lbl("Looking for running games...", Theme.Dim, 9.5f);
 		note.AutoSize = false;
 		note.Dock = DockStyle.Top;
-		note.Height = 34;
+		note.Height = Px(34);
 		note.TextAlign = ContentAlignment.MiddleLeft;
-		PillButton add = Ui.Fit(new PillButton { Text = "ADD", Primary = true, Enabled = false }, 60);
+		PillButton add = Ui.Fit(new PillButton { Text = "ADD", Primary = true, Enabled = false }, Px(60));
 		PillButton cancel = Ui.Fit(new PillButton { Text = "CANCEL" });
 		cancel.Click += (object _, EventArgs _) => dlg.DialogResult = DialogResult.Cancel;
-		Panel buttons = new Panel { Dock = DockStyle.Bottom, Height = 46 };
+		Panel buttons = new Panel { Dock = DockStyle.Bottom, Height = Px(46) };
 		buttons.Controls.AddRange(new Control[2] { add, cancel });
-		Ui.Line(488 - add.Width - cancel.Width - 8, 12, 8, add, cancel);
+		Ui.Line(Px(488) - add.Width - cancel.Width - Px(8), Px(12), Px(8), add, cancel);
 		dlg.Controls.AddRange(new Control[3] { list, note, buttons });
-		dlg.Padding = new Padding(16, 6, 16, 12);
+		dlg.Padding = new Padding(Px(16), Px(6), Px(16), Px(12));
 		void Pick()
 		{
 			if (list.SelectedItem != null)
