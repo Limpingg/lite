@@ -1018,6 +1018,7 @@ internal sealed class Service
 			// Windows service, the scheduled task) waits until the window asks, so starting a game right after
 			// sign-in never competes with it.
 			Thread.Sleep(5000);
+			InputEngine.WarmUpCollections();
 			try
 			{
 				RefreshRazer(deep: false);

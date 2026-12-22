@@ -391,6 +391,69 @@ internal class InputEngine : IDisposable
 		}
 	}
 
+	// The rest of it, once, at idle after sign-in: .NET collections holding our own value types are not in the
+	// precompiled image, so they were compiled as the first game came to the front or on its first macro. Works on
+	// throw-away objects and sends nothing.
+	public static void WarmUpCollections()
+	{
+		try
+		{
+			List<MacroStep> steps = new List<MacroStep>();
+			for (int i = 0; i < 16; i++)
+			{
+				steps.Add(new MacroStep
+				{
+					Vk = 65 + i % 8,
+					Down = i < 8,
+					DelayMs = i % 2
+				});
+			}
+			new PreparedMacro(new Macro
+			{
+				Steps = steps
+			});
+			Dictionary<(int, bool), KeyTarget> keys = new Dictionary<(int, bool), KeyTarget>
+			{
+				[(1, false)] = new KeyTarget()
+			};
+			foreach ((int, bool) key in keys.Keys)
+			{
+				keys.TryGetValue(key, out _);
+			}
+			List<RawKey> raw = new List<RawKey>(1)
+			{
+				default,
+				default
+			};
+			raw[0] = raw[raw.Count - 1];
+			raw.RemoveAt(0);
+			raw.Clear();
+			List<Pending> waiting = new List<Pending>(1)
+			{
+				default,
+				default
+			};
+			waiting[0] = waiting[waiting.Count - 1];
+			waiting.RemoveAt(0);
+			waiting.Clear();
+			Dictionary<nint, bool> devices = new Dictionary<nint, bool>
+			{
+				[1] = true
+			};
+			devices.TryGetValue(1, out _);
+			devices.Clear();
+			// PrelinkAll covers public methods only.
+			foreach (string name in new[] { "SendInputChecked", "SetWaitableTimer" })
+			{
+				Marshal.Prelink(typeof(Native).GetMethod(name, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic));
+			}
+		}
+		catch (Exception ex)
+		{
+			Cfg.Log("warm-up (collections): " + ex.Message);
+		}
+	}
+
 	// Installs or removes the hook and the raw-input sink to match what the active profile needs.
 	// reinstall: put the hook back at the top of the chain even if it exists (Windows silently drops a
 	// hook that ever times out, so it is refreshed every time a game profile is applied).

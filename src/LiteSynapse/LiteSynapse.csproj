@@ -31,13 +31,13 @@
          optimisation on a background thread - which for the keyboard hook means a JIT
          burst a few seconds into the first match, on a thread competing with the game. Off, the precompiled
          (ReadyToRun) code is used as published and anything not precompiled is compiled once, fully
-         optimised, the first time it runs. Nothing is compiled during play. -->
+         optimised, the first time it runs: InputEngine.WarmUpCollections does that at idle for what a game uses. -->
     <TieredCompilation>false</TieredCompilation>
     <!-- Nothing here uses EventSource/ETW, hot reload or globalization data: leaving them out saves start-up
          work and a few MB of mapped data in every run. -->
     <EventSourceSupport>false</EventSourceSupport>
     <MetadataUpdaterSupport>false</MetadataUpdaterSupport>
-    <!-- Precompiled native code: no JIT pause the first time a key or profile switch is handled. -->
+    <!-- Precompiled native code. Not covered: .NET collections of our own value types (see InputEngine.WarmUpCollections). -->
     <PublishReadyToRun>true</PublishReadyToRun>
     <!-- Do not copy package API docs (.xml) next to the exe. -->
     <AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
