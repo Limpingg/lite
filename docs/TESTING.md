@@ -1,5 +1,18 @@
 # Testing LiteSynapse
 
+## Build 37 (1.2.26): macros on the Naga's side buttons
+
+Macros could only be started with the arrow keys, which a one-handed player with the hand on the mouse cannot reach.
+A side button can now run one: Naga page > click a side button > M (macro) > pick it > SAVE. Stored as
+`MACRO:<name>`. The mouse is written with F13 (side 1) .. F24 (side 12) for such a button, and the keyboard hook runs
+the macro when that key arrives. It works with the profile running from the mouse's memory, and with software remaps.
+
+Not changed: games that ignore injected input (CS2, FACEIT) still ignore a macro, and Competitive safe still blocks it.
+A side button bound by hand to the literal key F13-F24 shares that trigger with the matching side button.
+
+NOT yet confirmed on the real mouse: that the Naga accepts F13-F24 as onboard keys. To test: bind a macro that types
+"abc" to side button 1, turn on Run macros anywhere, press it in Notepad. The log says "macros side button 1 = ...".
+
 ## Build 36 (1.2.25): 8-round bug hunt - 9 confirmed fixes
 
 An 8-round adversarial bug hunt (each finding independently verified: 18 raw -> 9 confirmed, 9 refuted).

@@ -14,6 +14,10 @@ internal static class Ui
 		{
 			return "Disabled";
 		}
+		if (KeyTarget.IsMacro(s))
+		{
+			return "Macro: " + KeyTarget.MacroName(s);
+		}
 		if (!s.StartsWith("KEY_"))
 		{
 			return s;

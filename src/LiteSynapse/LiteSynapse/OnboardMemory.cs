@@ -190,7 +190,7 @@ internal static class OnboardMemory
 	// True when Write can put this target on the mouse (a known key, DISABLED or MOUSE_MIDDLE).
 	public static bool CanWrite(KeyTarget t)
 	{
-		return Action(t, out _, out _) != null;
+		return KeyTarget.IsMacro(t?.Key) || Action(t, out _, out _) != null;
 	}
 
 	// Everything Write sends for one slot, in order. Buttons that cannot be written are listed in problems.
@@ -293,7 +293,7 @@ internal static class OnboardMemory
 				}));
 		foreach (var (id, target) in buttons)
 		{
-			KeyTarget t = target;
+			KeyTarget t = KeyTarget.ForMouse(id, target);
 			int code = ButtonCode(id);
 			if (code == 0)
 			{
@@ -404,7 +404,10 @@ internal static class OnboardMemory
 		sb.Append('\n');
 		foreach (KeyValuePair<string, KeyTarget> kv in (p.Buttons ?? new Dictionary<string, KeyTarget>()).OrderBy((KeyValuePair<string, KeyTarget> k) => k.Key, StringComparer.Ordinal))
 		{
-			sb.Append(kv.Key).Append('=').Append(string.Join("+", kv.Value?.Mods ?? new List<string>())).Append('+').Append(kv.Value?.Key).Append(';');
+			// A macro button by the key it sends: which macro that key runs is not on the mouse, so picking another
+			// macro (or renaming it) needs no new write.
+			KeyTarget sent = KeyTarget.ForMouse(kv.Key, kv.Value);
+			sb.Append(kv.Key).Append('=').Append(string.Join("+", sent?.Mods ?? new List<string>())).Append('+').Append(sent?.Key).Append(';');
 		}
 		return sb.ToString();
 	}

@@ -8,6 +8,11 @@ internal class AssignPanel : Panel
 {
 	public Action<string, string> OnSave;
 
+	// The macros a side button can run, asked each time the panel opens.
+	public Func<string[]> MacroNames;
+
+	private readonly DarkCombo macros = new DarkCombo();
+
 	private string id;
 
 	private string title;
@@ -74,6 +79,8 @@ internal class AssignPanel : Panel
 		base.Size = new Size(300, 300);
 		base.Visible = false;
 		base.Controls.Add((Control)(object)cap);
+		((Control)macros).Visible = false;
+		base.Controls.Add((Control)(object)macros);
 		base.Controls.Add((Control)(object)cancel);
 		base.Controls.Add((Control)(object)save);
 		((Control)cancel).Click += (object? _, EventArgs _) =>
@@ -100,7 +107,11 @@ internal class AssignPanel : Panel
 				{
 					OnSave?.Invoke(id, "DISABLED");
 				}
-				else if (mode == 1)
+				else if (mode == 3 && CanRunMacro && macros.SelectedItem != null)
+				{
+					OnSave?.Invoke(id, KeyTarget.MacroPrefix + macros.SelectedItem);
+				}
+				else if (mode == 1 || mode == 3)
 				{
 					return;
 				}
@@ -117,7 +128,15 @@ internal class AssignPanel : Panel
 		this.editable = editable;
 		mode = ((current != null) ? ((!(current == "DISABLED")) ? 1 : 5) : 0);
 		KeyCapture keyCapture = cap;
-		bool flag = ((current == null || current == "DISABLED") ? true : false);
+		string macro = KeyTarget.MacroName(current);
+		if (macro != null)
+		{
+			mode = 3;
+		}
+		macros.Items.Clear();
+		macros.Items.AddRange(MacroNames?.Invoke() ?? Array.Empty<string>());
+		macros.SelectedItem = macro ?? ((macros.Items.Count > 0) ? macros.Items[0] : null);
+		bool flag = current == null || current == "DISABLED" || macro != null;
 		keyCapture.KeyName = (flag ? null : current);
 		base.Visible = true;
 		base.BringToFront();
@@ -128,8 +147,12 @@ internal class AssignPanel : Panel
 		}
 	}
 
+	private bool CanRunMacro => KeyTarget.MacroTrigger(id) != null;
+
 	private void Relayout()
 	{
+		((Control)macros).Visible = editable && mode == 3 && CanRunMacro && macros.Items.Count > 0;
+		((Control)macros).SetBounds(58, 104, base.Width - 58 - 18, 30);
 		((Control)cap).Visible = editable && mode == 1;
 		((Control)cap).SetBounds(58, 100, base.Width - 58 - 18, 44);
 		int y = ((mode == 1) ? 164 : 160);
@@ -286,6 +309,21 @@ internal class AssignPanel : Panel
 				if (mode == 5)
 				{
 					Tx.Wrap(g, "This button will do nothing in this profile.", df, Color.Silver, new RectangleF(58f, 96f, base.Width - 78, 60f));
+				}
+				else if (mode == 3)
+				{
+					if (!CanRunMacro)
+					{
+						Tx.Wrap(g, "Only the 12 side buttons can run a macro.", df, Color.Silver, new RectangleF(58f, 96f, base.Width - 78, 60f));
+					}
+					else if (macros.Items.Count == 0)
+					{
+						Tx.Wrap(g, "No macros yet. Make one on the MACRO tab first.", df, Color.Silver, new RectangleF(58f, 96f, base.Width - 78, 60f));
+					}
+					else
+					{
+						Tx.Wrap(g, "LiteSynapse must be running. Games that block macros (CS2, FACEIT) ignore them.", df, Color.Silver, new RectangleF(58f, 204f, base.Width - 78, 80f));
+					}
 				}
 				else if (mode != 1)
 				{

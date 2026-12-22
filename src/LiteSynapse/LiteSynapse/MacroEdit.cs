@@ -363,7 +363,95 @@ internal static class MacroEdit
 				}
 			}
 		}
+		foreach ((MouseProfile p, string id) in MacroButtons(store, macro))
+		{
+			found.Add(ButtonLabel(id) + " in \"" + p.Name + "\"");
+		}
 		return found;
+	}
+
+	private static string ButtonLabel(string id)
+	{
+		return id.StartsWith("Side", StringComparison.Ordinal) ? "side button " + id.Substring(4) : id;
+	}
+
+	// Keys that can run a macro: the arrows (slots 0-3), then F13-F24, sent by Naga side buttons 1-12 (slots 4-15).
+	internal const int MacroSlots = 16;
+
+	// Slot of a virtual-key code among them, or -1.
+	internal static int MacroSlot(int vk)
+	{
+		if (vk >= 37 && vk <= 40)
+		{
+			return vk - 37;
+		}
+		return (vk >= 124 && vk <= 135) ? (vk - 120) : -1;
+	}
+
+	// The macro each trigger slot runs, by name: the keyboard profile's arrow keys and the mouse profile's side
+	// buttons. null = the key is left alone.
+	internal static Macro[] MacroTriggers(KbProfile kb, MouseProfile mouse, IReadOnlyDictionary<string, Macro> byName)
+	{
+		Macro[] slots = new Macro[MacroSlots];
+		void Bind(string key, string name)
+		{
+			int slot = MacroSlot(Keys2.Vk(key));
+			if (slot >= 0 && name != null && byName.TryGetValue(name, out Macro m) && m.Steps.Count > 0)
+			{
+				slots[slot] = m;
+			}
+		}
+		foreach (string arrow in new[] { "KEY_LEFT_ARROW", "KEY_UP_ARROW", "KEY_RIGHT_ARROW", "KEY_DOWN_ARROW" })
+		{
+			if (kb?.MacroKeys != null && kb.MacroKeys.TryGetValue(arrow, out string name))
+			{
+				Bind(arrow, name);
+			}
+		}
+		if (mouse?.Buttons != null)
+		{
+			foreach (KeyValuePair<string, KeyTarget> kv in mouse.Buttons)
+			{
+				if (KeyTarget.IsMacro(kv.Value?.Key))
+				{
+					Bind(KeyTarget.MacroTrigger(kv.Key), KeyTarget.MacroName(kv.Value.Key));
+				}
+			}
+		}
+		return slots;
+	}
+
+	// Every mouse button that runs the macro. A list, so the caller may change the buttons while going through it.
+	internal static List<(MouseProfile Profile, string Id)> MacroButtons(ProfileStore store, string macro)
+	{
+		List<(MouseProfile, string)> found = new List<(MouseProfile, string)>();
+		foreach (MouseProfile p in store?.Mouse ?? new List<MouseProfile>())
+		{
+			foreach (KeyValuePair<string, KeyTarget> kv in p?.Buttons ?? new Dictionary<string, KeyTarget>())
+			{
+				if (macro != null && KeyTarget.MacroName(kv.Value?.Key) == macro)
+				{
+					found.Add((p, kv.Key));
+				}
+			}
+		}
+		return found;
+	}
+
+	// Points the mouse buttons that run 'from' at 'to' (null = the button goes back to its default).
+	internal static void ReplaceMacroButtons(ProfileStore store, string from, string to)
+	{
+		foreach ((MouseProfile p, string id) in MacroButtons(store, from))
+		{
+			if (to == null)
+			{
+				p.Buttons.Remove(id);
+			}
+			else
+			{
+				p.Buttons[id] = new KeyTarget { Key = KeyTarget.MacroPrefix + to };
+			}
+		}
 	}
 
 	public static string BindLabel(string key)
@@ -399,6 +487,11 @@ internal static class MacroEdit
 				}
 			}
 		}
+		foreach ((MouseProfile p, string id) in MacroButtons(store, oldName))
+		{
+			moved.Add(ButtonLabel(id) + " in \"" + p.Name + "\"");
+		}
+		ReplaceMacroButtons(store, oldName, newName);
 		return moved;
 	}
 
@@ -407,6 +500,7 @@ internal static class MacroEdit
 	{
 		List<string> removed = Bindings(store, name);
 		store.Macros.RemoveAll((Macro x) => x.Name == name);
+		ReplaceMacroButtons(store, name, null);
 		foreach (KbProfile p in store.Keyboard ?? new List<KbProfile>())
 		{
 			foreach (string key in (p?.MacroKeys ?? new Dictionary<string, string>()).Keys.ToList())

@@ -9,12 +9,14 @@ namespace LiteSynapse;
 // SnapTapAllowed: Snap Tap may run in this context. Arrow macros run wherever the keyboard profile is armed, but
 //   Snap Tap reorders A/D and would corrupt typing, so it runs only in a linked game, a hand-picked context, or
 //   when the user opts into "Run Snap Tap everywhere too".
-internal readonly record struct EngineInputs(MouseProfile Mouse, KbProfile Keyboard, bool InGame, bool LinkedGame = false, bool SnapTapAllowed = false)
+// MacroMouse: the mouse profile when any of its side buttons runs a macro. Given even while the mouse runs the profile
+//   from its own memory (Mouse is null then): the mouse only sends the trigger key, the macro itself runs here.
+internal readonly record struct EngineInputs(MouseProfile Mouse, KbProfile Keyboard, bool InGame, bool LinkedGame = false, bool SnapTapAllowed = false, MouseProfile MacroMouse = null)
 {
 	public static readonly EngineInputs Off = new EngineInputs(null, null, InGame: false);
 
 	// True when the engine needs neither its hook nor macros.
-	public bool IsOff => !InGame || (Mouse == null && Keyboard == null);
+	public bool IsOff => !InGame || (Mouse == null && Keyboard == null && MacroMouse == null);
 }
 
 // Decisions the Service makes on every foreground change, kept free of Windows calls so they can be tested.
@@ -117,7 +119,22 @@ internal static class ServicePlan
 		// mangle typing, so it runs only in a real linked game, a hand-picked context (where desktop apps have the
 		// keyboard suppressed above anyway), or when the user opts into "Run Snap Tap everywhere too".
 		bool snapTapAllowed = gameInFront || pickedByHand || snapEverywhere;
-		return new EngineInputs(mouseOnboard ? null : mp, keyboard, InGame: true, LinkedGame: gameInFront, SnapTapAllowed: snapTapAllowed);
+		return new EngineInputs(mouseOnboard ? null : mp, keyboard, InGame: true, LinkedGame: gameInFront, SnapTapAllowed: snapTapAllowed, MacroMouse: HasMacroButton(mp) ? mp : null);
+	}
+
+	private static bool HasMacroButton(MouseProfile mp)
+	{
+		if (mp?.Buttons != null)
+		{
+			foreach (KeyValuePair<string, KeyTarget> kv in mp.Buttons)
+			{
+				if (KeyTarget.IsMacro(kv.Value?.Key) && KeyTarget.MacroTrigger(kv.Key) != null)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	// Programs people type in, which are never the game: the shell, browsers, chat, editors, terminals.

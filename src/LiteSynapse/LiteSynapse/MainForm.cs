@@ -905,6 +905,7 @@ internal class MainForm : Form
 		{
 			((Control)mainForm.btnMore).ForeColor = Color.White;
 		};
+		assign.MacroNames = () => (app.Store.Macros ?? new List<Macro>()).Where((Macro m) => m?.Name != null).Select((Macro m) => m.Name).ToArray();
 		assign.OnSave = (string id, string v) =>
 		{
 			mainForm.SaveButton(id, v);
@@ -1667,7 +1668,7 @@ internal class MainForm : Form
 		Row("Run macros anywhere", (Control)(object)tgMacrosEverywhere,
 			"Normally the keyboard profile's macros only run while a linked game is in front. With this ON they run everywhere - " +
 			"the desktop, work apps, and with a game in the background - firing into whatever window you are using. The macro " +
-			"keys are the arrow keys, so ON means an arrow key bound to a macro fires it while you type too. Competitive safe " +
+			"keys are the arrow keys and any Naga side button set to MACRO, so those fire their macro while you type too. Competitive safe " +
 			"still keeps macros off while an anti-cheat game is the front window; turning Competitive safe OFF overrides even " +
 			"that. This does NOT turn on Snap Tap off-game - that is the separate switch below.");
 		Row("Run Snap Tap everywhere too", (Control)(object)tgSnapEverywhere,

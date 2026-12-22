@@ -145,8 +145,8 @@ internal class InputEngine : IDisposable
 		}
 	}
 
-	// Macro bound to each arrow key, indexed by vk - 37 (left, up, right, down).
-	private readonly PreparedMacro[] arrowMacros = new PreparedMacro[4];
+	// Macro bound to each trigger key, indexed by MacroEdit.MacroSlot (arrow keys, then the Naga side buttons).
+	private readonly PreparedMacro[] arrowMacros = new PreparedMacro[MacroEdit.MacroSlots];
 
 	// What the hook was last armed with, as logged ("macros: Up = W Jumpthrow ..."), so the line is written when it
 	// changes rather than on every alt-tab. Input thread only.
@@ -422,9 +422,9 @@ internal class InputEngine : IDisposable
 		if (needHook && hook == IntPtr.Zero)
 		{
 			heldAtInstall.Clear();
-			for (int vk = 37; vk <= 40; vk++)
+			for (int vk = 37; vk <= 135; vk++)
 			{
-				if ((Native.GetAsyncKeyState(vk) & 0x8000) != 0)
+				if (MacroEdit.MacroSlot(vk) >= 0 && (Native.GetAsyncKeyState(vk) & 0x8000) != 0)
 				{
 					heldAtInstall.Add(vk);
 				}
@@ -467,11 +467,11 @@ internal class InputEngine : IDisposable
 	{
 		List<string> parts = new List<string>();
 		List<string> armed = new List<string>();
-		for (int i = 0; i < 4; i++)
+		for (int i = 0; i < MacroEdit.MacroSlots; i++)
 		{
 			if (arrowMacros[i] != null)
 			{
-				armed.Add(ArrowNames[i] + " arrow = " + arrowMacros[i].Name);
+				armed.Add((i < 4 ? ArrowNames[i] + " arrow" : "side button " + (i - 3)) + " = " + arrowMacros[i].Name);
 			}
 		}
 		parts.Add(armed.Count > 0 ? "macros " + string.Join(", ", armed) : "no macros");
@@ -542,7 +542,7 @@ internal class InputEngine : IDisposable
 	//   it does not reorder A/D while the user is typing on the desktop.
 	// linkedGame: a real linked game is in front. The low-latency GC mode is held only then, so a tray-resident
 	//   "run macros anywhere" session (hook armed on the desktop for arrow macros) does not suppress gen-2 for days.
-	public void SetProfile(MouseProfile mp, KbProfile kp, IEnumerable<Macro> allMacros, bool inGame, bool snapTapAllowed = true, bool linkedGame = true)
+	public void SetProfile(MouseProfile mp, KbProfile kp, IEnumerable<Macro> allMacros, bool inGame, bool snapTapAllowed = true, bool linkedGame = true, MouseProfile macroMouse = null)
 	{
 		// Build everything on the caller's thread; the input thread only swaps references, so it is never
 		// busy with LINQ or allocation while a game is in front.
@@ -556,7 +556,12 @@ internal class InputEngine : IDisposable
 			{
 				if (id != null && t?.Key != null && t.Mods != null && baseKeys.TryGetValue(id, out var b) && b != null && !IsIdentity(b, t))
 				{
-					m[(b.Sc, b.Ext)] = t;
+					// A macro button is remapped to its trigger key, which Naga() then runs the macro for.
+					KeyTarget send = KeyTarget.ForMouse(id, t);
+					if (send.Key != null)
+					{
+						m[(b.Sc, b.Ext)] = send;
+					}
 				}
 			}
 		}
@@ -564,14 +569,9 @@ internal class InputEngine : IDisposable
 			.Where((Macro x) => x?.Name != null && x.Steps != null)
 			.GroupBy((Macro x) => x.Name).ToDictionary((IGrouping<string, Macro> g) => g.Key, (IGrouping<string, Macro> g) => g.First());
 		KbProfile kb = (inGame ? kp : null);
-		PreparedMacro[] arrows = new PreparedMacro[4];
-		bool anyArrow = false;
-		string[] arrowNames = new string[4] { "KEY_LEFT_ARROW", "KEY_UP_ARROW", "KEY_RIGHT_ARROW", "KEY_DOWN_ARROW" };
-		for (int i = 0; i < 4; i++)
-		{
-			arrows[i] = ((kb?.MacroKeys != null && kb.MacroKeys.TryGetValue(arrowNames[i], out var mname) && mname != null && byName.TryGetValue(mname, out var macro) && macro.Steps.Count > 0) ? new PreparedMacro(macro) : null);
-			anyArrow |= arrows[i] != null;
-		}
+		Macro[] triggers = MacroEdit.MacroTriggers(kb, inGame ? (macroMouse ?? mp) : null, byName);
+		PreparedMacro[] arrows = Array.ConvertAll(triggers, (Macro t) => (t != null) ? new PreparedMacro(t) : null);
+		bool anyArrow = Array.Exists(arrows, (PreparedMacro a) => a != null);
 		bool snapOn = (kp?.SnapTap ?? false) && inGame && snapTapAllowed;
 		OnEngine(() =>
 		{
@@ -585,7 +585,7 @@ internal class InputEngine : IDisposable
 			ReleaseAll();
 			map = m;
 			macros = byName;
-			Array.Copy(arrows, arrowMacros, 4);
+			Array.Copy(arrows, arrowMacros, MacroEdit.MacroSlots);
 			anyArrowMacro = anyArrow;
 			snapTapActive = snapOn;
 			UpdateRegistration(reinstall: true);
@@ -663,9 +663,10 @@ internal class InputEngine : IDisposable
 			{
 				return Native.CallNextHookEx(hook, n, w, l);
 			}
-			if (anyArrowMacro && vk >= 37 && vk <= 40)
+			int slot = anyArrowMacro ? MacroEdit.MacroSlot(vk) : -1;
+			if (slot >= 0)
 			{
-				PreparedMacro macro = arrowMacros[vk - 37];
+				PreparedMacro macro = arrowMacros[slot];
 				if (macro != null)
 				{
 					if (heldAtInstall.Contains(vk))
@@ -865,6 +866,19 @@ internal class InputEngine : IDisposable
 		int vk = Keys2.Vk(t.Key);
 		if (vk == 0)
 		{
+			return;
+		}
+		int slot = anyArrowMacro ? MacroEdit.MacroSlot(vk) : -1;
+		if (slot >= 4 && arrowMacros[slot] != null)
+		{
+			if (up)
+			{
+				macroKeysDown.Remove(vk);
+			}
+			else if (macroKeysDown.Add(vk))
+			{
+				RunMacro(arrowMacros[slot]);
+			}
 			return;
 		}
 		if (!up)

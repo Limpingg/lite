@@ -244,7 +244,7 @@ internal sealed class MacroPage : Panel
 		}
 		List<string> binds = MacroEdit.Bindings(app.Store, editingStored);
 		string where = binds.Count == 0
-			? "Not bound to a key yet. Bind it on the BlackWidow Lite page (Customize ▸ Macro keys), or in Settings."
+			? "Not bound yet. On the Naga page click a side button, pick M (macro) and choose it - or use an arrow key on the BlackWidow Lite page."
 			: "Runs on: " + string.Join(", ", binds) + ".";
 		lblBinds.Text = where + "\n" + VacNote;
 	}
@@ -328,7 +328,7 @@ internal sealed class MacroPage : Panel
 			return;
 		}
 		List<string> binds = MacroEdit.Bindings(app.Store, editingStored);
-		string extra = binds.Count > 0 ? "\n\nIt is bound to: " + string.Join(", ", binds) + ". Those key binds will be cleared." : "";
+		string extra = binds.Count > 0 ? "\n\nIt is bound to: " + string.Join(", ", binds) + ". Those will be cleared." : "";
 		if ((int)MessageBox.Show((IWin32Window)(object)owner, "Delete \"" + editingStored + "\"?" + extra, "LiteSynapse", (MessageBoxButtons)4) != 6)
 		{
 			return;

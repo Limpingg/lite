@@ -299,6 +299,10 @@ internal static class ProfileOps
 		{
 			return KeyTarget.MouseMiddle;
 		}
+		if (KeyTarget.IsMacro(k))
+		{
+			return k;
+		}
 		if (!k.StartsWith("KEY_", StringComparison.OrdinalIgnoreCase))
 		{
 			return null;
@@ -323,7 +327,7 @@ internal static class ProfileOps
 		}
 		string canon = CanonicalKey(key) ?? throw new OpError($"Unknown key \"{key}\".");
 		HashSet<string> chosen = new HashSet<string>();
-		if (canon != KeyTarget.Disabled && canon != KeyTarget.MouseMiddle)
+		if (canon != KeyTarget.Disabled && canon != KeyTarget.MouseMiddle && !KeyTarget.IsMacro(canon))
 		{
 			foreach (string mod in mods ?? Enumerable.Empty<string>())
 			{
@@ -661,6 +665,7 @@ internal static class ProfileOps
 	// Points macro keys that run 'from' to 'to' (null = removes them).
 	private static void ReplaceMacroKeys(ProfileStore s, string from, string to)
 	{
+		MacroEdit.ReplaceMacroButtons(s, from, to);
 		foreach (KbProfile kp in s.Keyboard)
 		{
 			if (kp?.MacroKeys == null || !kp.MacroKeys.ContainsValue(from))

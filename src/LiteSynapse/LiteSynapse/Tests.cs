@@ -95,7 +95,7 @@ internal static class Tests
 		Check("CS2: scroll=Space M1=Shift M2=Ctrl", cs2?.Buttons["Scroll"].Key == "KEY_SPACEBAR" && cs2?.Buttons["M1"].Key == "KEY_LEFT_SHIFT" && cs2?.Buttons["M2"].Key == "KEY_LEFT_CTRL");
 		Check("CS2: all 12 side buttons mapped", Enumerable.Range(1, 12).All((int num2) => cs2?.Buttons.ContainsKey("Side" + num2) ?? false));
 		// Button targets: a key, or DISABLED / MOUSE_MIDDLE (no virtual-key code, written as mouse actions).
-		Func<string, bool> validTarget = (string k) => Keys2.Vk(k) != 0 || k == KeyTarget.Disabled || k == KeyTarget.MouseMiddle;
+		Func<string, bool> validTarget = (string k) => Keys2.Vk(k) != 0 || k == KeyTarget.Disabled || k == KeyTarget.MouseMiddle || KeyTarget.IsMacro(k);
 		Check("every game profile has valid keys", store.Mouse.All((MouseProfile p) => p.Buttons.Values.All((KeyTarget keyTarget) => validTarget(keyTarget.Key))), string.Join(",", (from keyTarget in store.Mouse.SelectMany((MouseProfile p) => p.Buttons.Values)
 			select keyTarget.Key into k
 			where !validTarget(k)
