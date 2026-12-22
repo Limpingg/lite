@@ -132,8 +132,8 @@ internal static class Native
 		GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
 	}
 
-	// Memory reclaim, called ONLY on the desktop (after a linked game has left for good, or the main window closed), and only when the keyboard
-	// hook is NOT armed (Service.CanReclaim). A full compacting gen-2 collection
+	// Memory reclaim, called ONLY on the desktop (after a linked game has left for good, or the main window closed), and only when the
+	// keyboard hook is NOT armed (Service.CanReclaim). A full compacting gen-2 collection
 	// returns the managed heap; it briefly pauses every managed thread, so it must never land while the hook is
 	// live - that is the caller's job. NOTE: no working-set trim here. SetProcessWorkingSetSize(-1,-1) paged out
 	// the warmed-up JIT'd hook/output code and faulted it back in on the next game start (the reason the old
