@@ -49,7 +49,7 @@ internal abstract class MouseView : Control
 		base.DoubleBuffered = true;
 		base.BackColor = Theme.Bg;
 		base.TabStop = true;
-		SetStyle(ControlStyles.Selectable, value: true);
+		SetStyle(ControlStyles.Selectable | ControlStyles.ResizeRedraw, value: true);
 	}
 
 	protected override bool IsInputKey(Keys keyData)

@@ -109,7 +109,7 @@ internal static class Ui
 		};
 	}
 
-	public static string Prompt(IWin32Window owner, string title, string label, string initial)
+	public static string Prompt(IWin32Window owner, string title, string label, string initial, bool allowEmpty = false)
 	{
 		using Form dlg = new Form
 		{
@@ -165,6 +165,6 @@ internal static class Ui
 			return null;
 		}
 		string text = box.Text.Trim();
-		return text.Length == 0 ? null : text;
+		return (text.Length == 0 && !allowEmpty) ? null : text;
 	}
 }

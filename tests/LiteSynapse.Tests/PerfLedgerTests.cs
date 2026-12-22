@@ -215,6 +215,24 @@ public class PerfLedgerTests
 	}
 
 	[Fact]
+	public void UndoLeavesOffWhatWasOffBefore()
+	{
+		Assert.Contains("Animations($false)", Undo("visualfx", new Dictionary<string, string> { ["MinAnimate"] = "0", ["MenuShowDelay"] = "400" }));
+		Assert.Contains("Animations($true)", Undo("visualfx", new Dictionary<string, string> { ["MinAnimate"] = "1", ["MenuShowDelay"] = "400" }));
+		Assert.Contains("Animations($true)", Undo("visualfx", null));
+		Assert.Contains("Acceleration($false)", Undo("accel", new Dictionary<string, string> { ["MouseSpeed"] = "0", ["MouseThreshold1"] = "6", ["MouseThreshold2"] = "10" }));
+	}
+
+	[Theory]
+	[InlineData("desktop.ini", true)]
+	[InlineData("Desktop.INI", true)]
+	[InlineData("desktop.lnk", false)]
+	public void WindowsOwnFolderFileIsNotAStartupProgram(string file, bool own)
+	{
+		Assert.Equal(own, SystemScanner.NotAProgram(file));
+	}
+
+	[Fact]
 	public void ARestoredTextIsQuotedAndASecurityFeatureIgnoresTheRecord()
 	{
 		string script = Undo("visualfx", new Dictionary<string, string> { ["MenuShowDelay"] = "1'; calc; '" });

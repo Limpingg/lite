@@ -515,7 +515,7 @@ internal static class SystemScanner
 			foreach (string file in files)
 			{
 				string name = System.IO.Path.GetFileNameWithoutExtension(file);
-				if (string.Equals(name, "LiteSynapse", StringComparison.OrdinalIgnoreCase))
+				if (NotAProgram(System.IO.Path.GetFileName(file)) || string.Equals(name, "LiteSynapse", StringComparison.OrdinalIgnoreCase))
 				{
 					continue;
 				}
@@ -1762,6 +1762,12 @@ internal static class SystemScanner
 		return new PerfResult(string.Join(" ", parts), Problem: refused.Count > 0);
 	}
 
+	// Windows' own hidden file in every Startup folder, which holds the folder's display name.
+	internal static bool NotAProgram(string fileName)
+	{
+		return string.Equals(fileName, "desktop.ini", StringComparison.OrdinalIgnoreCase);
+	}
+
 	// Asks Microsoft Defender to scan one file or folder. LiteSynapse never judges a file itself.
 	public static PerfResult DefenderScan(string path)
 	{
@@ -1772,9 +1778,12 @@ internal static class SystemScanner
 		}
 		try
 		{
-			string script = "try { Start-MpScan -ScanType CustomScan -ScanPath " + RazerLeftovers.Ps(target) + " -ErrorAction Stop } catch { exit 5 }\n" +
-				"$t = Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object { $_.Resources -like " +
-				RazerLeftovers.Ps("*" + System.IO.Path.GetFileName(target) + "*") + " }\n" +
+			// Compared as plain text: in a -like pattern a [ in the name would mean something else. With the backslash, or
+			// update.exe would also find gameupdate.exe.
+			string script = "$f = " + RazerLeftovers.Ps("\\" + System.IO.Path.GetFileName(target)) + "\n" +
+				"try { Start-MpScan -ScanType CustomScan -ScanPath " + RazerLeftovers.Ps(target) + " -ErrorAction Stop } catch { exit 5 }\n" +
+				"$t = Get-MpThreatDetection -ErrorAction SilentlyContinue | " +
+				"Where-Object { @($_.Resources | Where-Object { \"$_\".IndexOf($f, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count -gt 0 }\n" +
 				"if ($t) { exit 9 }\n" + "exit 0\n";
 			int code = RazerLeftovers.RunElevated(script, 180000);
 			Cfg.Log($"defender scan of {target} -> exit code {code}");

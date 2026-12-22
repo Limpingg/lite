@@ -1,6 +1,24 @@
 # Testing LiteSynapse
 
-## Next build: background service
+## Build 39 (1.2.28): five review rounds - interface, Performance pages, background service
+
+**Try these on the real PC first** (they could not be tried in the build container):
+1. Naga > FIND A BUTTON: press each kind of button; the drawing shows it.
+2. Naga > a button > READY-MADE > Copy, and one with the Windows key; press it in Notepad.
+3. LINKED GAMES > + ADD GAME > New profile for a running game.
+4. Start CS2 and leave it: the buttons and the lighting are right both times.
+5. PERFORMANCE > WINDOWS: switch one row, APPLY, then UNDO MY CHANGES and APPLY; the row reads as before.
+
+### Interface
+
+- Home shows whether the mouse, keyboard, automatic switching and Synapse are as they should be.
+- The button editor has named choices, a list of every key, ready-made actions, and says when a macro will not run.
+- DPI buttons; lighting OFF and ON keeps the brightness; "Automatic game switching is off" with TURN ON.
+- Macro waits are steps of their own that EDIT changes; a recording is added to, replaces, or is discarded.
+- Linked games: PICK GAME, EDIT, REMOVE, and a switch for games with anti-cheat (macros are then off there).
+- Switching the Windows keyboard language works while the window has the focus.
+
+### Background service
 
 - Anti-cheat protection now also covers Overwatch, Arc Raiders, Roblox, Sea of Thieves, World of Warcraft, Deceit and
   Marathon. A linked game can be marked as having anti-cheat (`HasAntiCheat` in games.json).
@@ -14,7 +32,7 @@
   Windows yet: compare the idle private bytes with build 38, and look for `low-latency garbage collection was not accepted`.
 - Closing the window gives its memory back to Windows. Not measured on Windows yet: compare private bytes 5 s after closing.
 
-### Performance tab
+### Performance pages
 
 - Turning off Task Scheduler, Event Log, COM+ Event System or Font Cache says "Windows needs this on" and asks first.
   Off reads HURTING. Turning one back on does not ask.
@@ -33,7 +51,7 @@
 - WINDOWS and SERVICES say which rows LiteSynapse changed and when; UNDO MY CHANGES flips those back, then press APPLY.
 - CHECK AS ADMIN is gone: LiteSynapse always runs as administrator, so CHECK AGAIN and the first opening of WINDOWS read
   everything. Check: right after a start, dynamic tick and TCP auto-tuning do not read CAN'T TELL.
-- What was refused, cancelled or not finished is red instead of green (except the RAZER page's buttons).
+- What was refused, cancelled or not finished is red instead of green.
 - The restart notice appears only when a setting that needs it was really changed, and says to use Restart, not Shut down.
 - The USB power plan row reads EITHER IS FINE once the mouse and keyboard are kept awake. On RAZER, an installed Synapse,
   the RzCommon folder and firewall rules read EITHER IS FINE; what runs or starts by itself still reads HURTING.

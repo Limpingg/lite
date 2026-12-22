@@ -455,6 +455,7 @@ internal class MainForm : Form
 		// Remembered size, scaled for this display's DPI and clamped to the work area: at 125% on a 1366x768
 		// laptop the old fixed 1180x780 opened taller than the screen every time.
 		dpiScale = Math.Max(1f, (float)base.DeviceDpi / 96f);
+		host.Resize += (object _, EventArgs _) => PlacePanels();
 		base.MinimumSize = FitToScreen(Scaled(UiPrefs.MinWidth, UiPrefs.MinHeight));
 		base.Size = FitToScreen(Scaled(prefs.Width, prefs.Height));
 		base.StartPosition = (FormStartPosition)1;
@@ -1139,7 +1140,7 @@ internal class MainForm : Form
 
 	private void EditPrograms(GameRule g)
 	{
-		string text = Ui.Prompt(this, g.Profile, "Program files (.exe), separated by commas", string.Join(", ", g.Exes));
+		string text = Ui.Prompt(this, g.Profile, "Program files (.exe), separated by commas", string.Join(", ", g.Exes), allowEmpty: true);
 		if (text == null)
 		{
 			return;
@@ -2071,7 +2072,7 @@ internal class MainForm : Form
 			memStatus.ForeColor = Theme.Dim;
 			memStatus.Text = "Pick a profile to write it into that slot. The mouse's Cycle Up Profile button switches between slots. This replaces whatever is stored in the slot.";
 		}
-		((Control)memPanel).Location = new Point(Math.Max(10, ((Control)host).Width - ((Control)memPanel).Width - 24), 12);
+		PlacePanels();
 		memPanel.BringToFront();
 		memPanel.Show();
 		memCombos[3].Focus();
@@ -2220,6 +2221,20 @@ internal class MainForm : Form
 		return MouseTopView.Items.FirstOrDefault((Callout x) => x.Id == id)?.Default ?? ("Side button " + id.Substring(4));
 	}
 
+	private bool assignRight;
+
+	// The button editor and the on-board memory panel, inside the window at any size.
+	private void PlacePanels()
+	{
+		if (base.WindowState == FormWindowState.Minimized)
+		{
+			return;
+		}
+		assign.Height = Math.Min(AssignPanel.PanelHeight, host.Height - 24);
+		assign.Location = new Point(assignRight ? (host.Width - assign.Width - 24) : 24, 12);
+		memPanel.Location = new Point(Math.Max(10, host.Width - memPanel.Width - 24), 12);
+	}
+
 	private void OpenAssign(string id)
 	{
 		MouseProfile p = MP;
@@ -2230,9 +2245,8 @@ internal class MainForm : Form
 		StopFinding();
 		Callout c = MouseTopView.Items.FirstOrDefault((Callout x) => x.Id == id);
 		// On the other side of the drawing, so the labels next to the clicked one stay in view.
-		bool left = c?.Left ?? (int.Parse(id.Substring(4)) <= 6);
-		assign.Height = Math.Min(AssignPanel.PanelHeight, host.Height - 24);
-		assign.Location = new Point(left ? (host.Width - assign.Width - 24) : 24, 12);
+		assignRight = c?.Left ?? (int.Parse(id.Substring(4)) <= 6);
+		PlacePanels();
 		assign.Open(id, ButtonName(id), p.Buttons.TryGetValue(id, out KeyTarget t) ? t : null, BaseLabel(id), c == null || c.Editable);
 	}
 
@@ -2593,7 +2607,7 @@ internal class MainForm : Form
 	{
 		SaveFileDialog dlg = new SaveFileDialog
 		{
-			FileName = cur + ".json",
+			FileName = ProfileOps.SafeFileName(cur) + ".json",
 			Filter = "JSON (*.json)|*.json"
 		};
 		try

@@ -313,12 +313,12 @@ internal class LiveProfile
 		}
 	}
 
-	// Forgets which live slot is active and the lighting (after a reconnect); what the slots hold stays known.
+	// Forgets which live slot is active and the lighting it shows (after a reconnect); what the slots hold, their
+	// lighting included, stays known.
 	public void Forget()
 	{
 		liveSlot = -1;
 		lastLighting = null;
-		Array.Clear(slotLighting);
 	}
 
 	// The slot the mouse is on was written by hand: the lighting last sent is not what it shows now.

@@ -143,6 +143,10 @@ internal static class Tweaks
 		// cmdlets fail with SysMain off, and EnablePrefetcher=0 then said "applied").
 		public bool CommandsFirst;
 
+		// The value among Values that the commands set as well. When an undo puts back a recorded one that was already
+		// on the applied side, the commands go that way too.
+		public string CommandValue;
+
 		// Can only be applied, not undone from here: its Off is NotOn ("any other value"), or nobody should want
 		// the other side (HPET forced). The Performance tab offers the switch only while it is not applied.
 		public bool OneWay;
@@ -231,6 +235,7 @@ internal static class Tweaks
 			},
 			// The command saves these three values itself, so a restored one has to be written after it.
 			CommandsFirst = true,
+			CommandValue = "MouseSpeed",
 			OnCommands = new[] { "[LiteSynapse.Pointer]::Acceleration($false)" },
 			OffCommands = new[] { "[LiteSynapse.Pointer]::Acceleration($true)" }
 		},
@@ -618,6 +623,7 @@ internal static class Tweaks
 			Source = "winutil",
 			// The commands save MinAnimate themselves, so the values (a restored one included) go last.
 			CommandsFirst = true,
+			CommandValue = "MinAnimate",
 			OnCommands = new[] { "[LiteSynapse.Pointer]::Animations($false)" },
 			OffCommands = new[] { "[LiteSynapse.Pointer]::Animations($true)" },
 			Values = new[]
@@ -1424,8 +1430,10 @@ internal static class Tweaks
 			}
 			if (commands && t.CommandsFirst)
 			{
+				bool applied = on || (was != null && t.CommandValue != null
+					&& t.Values.Any((Reg r) => r.Name == t.CommandValue && OffValue(r, was) == r.On));
 				sb.Append("$before = $failed\n");
-				foreach (string cmd in on ? t.OnCommands : t.OffCommands)
+				foreach (string cmd in applied ? t.OnCommands : t.OffCommands)
 				{
 					sb.Append(Run(cmd));
 				}
@@ -1686,8 +1694,9 @@ namespace LiteSynapse {
     }
     static void Save(RegistryKey k, string id) {
       using (RegistryKey old = Registry.LocalMachine.OpenSubKey(Backup + ""\\"" + id)) {
-        // Changed before there were backups: what is there now is not the adapter's own any more.
-        if (old == null && Changed(k)) return;
+        // Changed by LiteSynapse before there were backups (it wrote both of these then; 24 alone is just an unticked
+        // power box in Device Manager): what is there now is not the adapter's own any more.
+        if (old == null && Changed(k) && k.GetValue(""EnhancedPowerManagementEnabled"") != null) return;
       }
       using (RegistryKey b = Registry.LocalMachine.CreateSubKey(Backup + ""\\"" + id)) {
         // A value already saved stays as it is: a second run would save our own zeros.

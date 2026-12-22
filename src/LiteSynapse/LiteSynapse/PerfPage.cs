@@ -818,7 +818,7 @@ internal sealed class PerfPage
 			rows.Add(Info(d.Label,
 				"Windows could not start this device" + (string.IsNullOrEmpty(d.Service) ? "" : " (driver " + d.Service + ")") +
 				". Press FIX DEAD RAZER DEVICES.",
-				"on", Tweaks.Risky, "Not working"));
+				"on", Tweaks.Caution, "Not working"));
 		}
 		rows.Add(Info("Razer Game Manager Service 3", GmsText(r.GmsService), PerfModel.ServiceState(r.GmsService)));
 		if (r.RzCommon)
@@ -1312,12 +1312,15 @@ internal sealed class PerfPage
 			return;
 		}
 		rows.Add(Header("Microsoft Defender", "LiteSynapse is not an antivirus. It reports facts and leaves the verdict to Defender."));
-		rows.Add(Info("Defender real-time protection", scan.Defender switch
+		SwitchList.Row defender = Info("Defender real-time protection", scan.Defender switch
 		{
 			"on" => "Scanning files as they are opened.",
 			"off" => "Nothing is scanning files on this PC as they are opened.",
 			_ => "Could not be read: policy or tamper protection is hiding it."
-		}, scan.Defender, Tweaks.Risky, scan.Defender == "off" ? "No antivirus running" : ""));
+		}, scan.Defender, Tweaks.Risky, scan.Defender == "off" ? "No antivirus running" : "");
+		// Being off is never the good side.
+		defender.HelpsWhenOn = scan.Defender == "off";
+		rows.Add(defender);
 
 		List<ScanItem> startup = scan.Items.Where((ScanItem i) => i.Kind == "startup").ToList();
 		List<ScanItem> flagged = startup.Where((ScanItem i) => i.Flag.Length > 0).ToList();

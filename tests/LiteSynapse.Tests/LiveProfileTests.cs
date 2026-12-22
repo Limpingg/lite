@@ -337,6 +337,27 @@ public class LiveProfileTests : IDisposable
 	}
 
 	[Fact]
+	public void GoingBackToAnEarlierColorAfterAReconnectShowsIt()
+	{
+		RazerDevice dev = new RazerDevice { ActiveSlot = 3 };
+		LiveProfile live = new LiveProfile(table);
+		MouseProfile red = Lit("CS2", "KEY_1", "#FF0000");
+		MouseProfile green = Lit("CS2", "KEY_1", "#00FF00");
+		live.Apply(dev, red);
+		Light(live, dev, red, inGame: false);
+		// The user changes the color: sent to the slot in use at once, then the profile goes to the other slot.
+		live.ApplyLighting(dev, green.Lighting, live: true, force: true);
+		live.Apply(dev, green);
+		Light(live, dev, green, inGame: false);
+		live.Forget();
+		live.Apply(dev, red);
+		Assert.True(live.Switched);
+		int sent = dev.Sent.Count;
+		Light(live, dev, red, inGame: false);
+		Assert.True(dev.Sent.Count > sent);
+	}
+
+	[Fact]
 	public void LightingThatCannotBeWrittenIsNotRecordedAsStored()
 	{
 		RazerDevice dev = new RazerDevice { ActiveSlot = 3 };

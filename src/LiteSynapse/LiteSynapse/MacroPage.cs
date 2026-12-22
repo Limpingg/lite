@@ -466,7 +466,7 @@ internal sealed class MacroPage : Panel
 		SaveFileDialog dlg = new SaveFileDialog
 		{
 			Filter = "LiteSynapse macro (*.json)|*.json",
-			FileName = SafeFileName(editingStored) + ".json"
+			FileName = ProfileOps.SafeFileName(editingStored) + ".json"
 		};
 		try
 		{
@@ -709,7 +709,18 @@ internal sealed class MacroPage : Panel
 			return;
 		}
 		dirty = false;
+		// Stay where the user was in the steps.
+		int at = lstSteps.SelectedIndex;
+		int top = lstSteps.TopIndex;
 		ShowEditing();
+		if (at >= 0 && at < lstSteps.Items.Count)
+		{
+			lstSteps.SelectedIndex = at;
+		}
+		if (lstSteps.Items.Count > 0)
+		{
+			lstSteps.TopIndex = top;
+		}
 		lblInfo.Text = "Saved. The macro is live now.";
 	}
 
@@ -747,15 +758,6 @@ internal sealed class MacroPage : Panel
 		return (int)MessageBox.Show((IWin32Window)(object)owner,
 			"\"" + (editing?.Name ?? "This macro") + "\" has unsaved changes. Discard them?",
 			"LiteSynapse", (MessageBoxButtons)4) == 6;
-	}
-
-	private static string SafeFileName(string name)
-	{
-		foreach (char c in System.IO.Path.GetInvalidFileNameChars())
-		{
-			name = (name ?? "macro").Replace(c, '_');
-		}
-		return string.IsNullOrWhiteSpace(name) ? "macro" : name;
 	}
 
 	// ---- Controls -------------------------------------------------------------------------------------------
