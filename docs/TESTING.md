@@ -1,5 +1,15 @@
 # Testing LiteSynapse
 
+## Build 42 (1.2.31): the mouse is left alone while it is in use
+
+- A slot switch waits until no button or key is held (at most 1 s). Clicking a game's window used to switch the slot while
+  the click was still down, which could lose the click or leave a key stuck.
+- Writing a profile into the mouse pauses while the mouse is moving (at most 2 s together), except when a game waits for it.
+- FIX ALL no longer changes pointer acceleration; its own switch still does.
+
+Check on the real PC: alt-tab in and out of a game by clicking, with a side button held; nothing sticks. The log says
+`slot switch waited ... ms for a held button`.
+
 ## Build 41 (1.2.30): 100 random sessions, faster pages
 
 - `tests/UiStress` drives the real window through random sessions under Wine; `RandomizedTests` does the same for the

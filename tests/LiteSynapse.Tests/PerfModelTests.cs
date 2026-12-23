@@ -288,8 +288,9 @@ public class PerfModelTests
 	}
 
 	[Fact]
-	public void FixAllLeavesThePointerSpeedAlone()
+	public void FixAllLeavesThePointerAlone()
 	{
+		Assert.Equal(PerfModel.Choice, PerfModel.NeutralFor(either: false, can: true, Tweaks.Find("accel").Risk));
 		Assert.Equal(Tweaks.Caution, Tweaks.Find("pointerspeed").Risk);
 	}
 }

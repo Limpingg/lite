@@ -119,6 +119,36 @@ internal static class Native
 	[DllImport("user32")]
 	public static extern short GetAsyncKeyState(int vk);
 
+	private struct LASTINPUTINFO
+	{
+		public uint Size;
+
+		public uint Time;
+	}
+
+	[DllImport("user32")]
+	private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+
+	// Milliseconds since the last mouse or keyboard input.
+	public static int InputIdleMs()
+	{
+		LASTINPUTINFO info = new LASTINPUTINFO { Size = 8 };
+		return GetLastInputInfo(ref info) ? (int)Math.Min(int.MaxValue, unchecked((uint)Environment.TickCount - info.Time)) : int.MaxValue;
+	}
+
+	// True while any mouse button or key is down.
+	public static bool AnythingHeld()
+	{
+		for (int vk = 1; vk < 255; vk++)
+		{
+			if ((GetAsyncKeyState(vk) & 0x8000) != 0)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	[DllImport("winmm")]
 	public static extern uint timeBeginPeriod(uint ms);
 

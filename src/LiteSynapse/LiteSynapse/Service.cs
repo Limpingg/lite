@@ -59,6 +59,23 @@ internal sealed class Service
 	// Used on the device worker only.
 	private readonly LiveProfile liveProfile = new LiveProfile();
 
+	private readonly InputQuiet quiet = new InputQuiet(Native.AnythingHeld, Native.InputIdleMs, Thread.Sleep);
+
+	private bool Hurry()
+	{
+		return gameInFront || Volatile.Read(ref shutdown) != 0;
+	}
+
+	// Device worker, right before the mouse changes slots.
+	private void WaitForHeldButtons()
+	{
+		int waited = quiet.WaitReleased(Volatile.Read(ref shutdown) != 0 ? 300 : InputQuiet.MaxHeldMs);
+		if (waited > 0)
+		{
+			Cfg.Log($"slot switch waited {waited} ms for a held button");
+		}
+	}
+
 	private static readonly string selfExe = Path.GetFileName(Environment.ProcessPath ?? "LiteSynapse.exe");
 
 	private static readonly bool selfElevated = SafeIsElevated();
@@ -245,6 +262,8 @@ internal sealed class Service
 
 	public Service()
 	{
+		liveProfile.BeforeSwitch = WaitForHeldButtons;
+		liveProfile.PaceWrite = (Func<bool> abort) => quiet.Paced(abort, Hurry);
 		// Off the UI thread: it may register or re-point the sign-in task through Task Scheduler.
 		Task.Run(SyncStartup);
 		settings = Cfg.Load<AppSettings>(SettingsFile);

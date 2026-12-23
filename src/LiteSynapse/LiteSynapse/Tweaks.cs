@@ -226,6 +226,9 @@ internal static class Tweaks
 			PerfOn = false,
 			What = "Turns off \"Enhance pointer precision\", so the same hand movement always moves the cursor the " +
 				"same distance. Every aim guide starts here.",
+			// Caution: FIX ALL never changes how the pointer feels, only this row's own switch does.
+			Cost = "Changes how the desktop pointer feels. CS2 reads the mouse directly, so aim there stays the same.",
+			Risk = Caution,
 			Source = "fr33thy",
 			Values = new[]
 			{

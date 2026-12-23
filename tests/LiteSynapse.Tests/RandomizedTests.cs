@@ -40,7 +40,14 @@ public class RandomizedTests
 			dev.RawStatus = (byte cls, byte id, byte[] args) => (failing > 0 && rnd.Next(100) < failing) ? 3 : 2;
 			List<MouseProfile> profiles = Enumerable.Range(1, 4)
 				.Select((int i) => Profile("P" + i, i, 400 * i, i % 2 == 0 ? "#FF0000" : "#00FF00")).ToList();
-			LiveProfile live = new LiveProfile(table);
+			// The mouse is in use all the time: buttons go down and up, the hand moves.
+			bool held = false;
+			InputQuiet quiet = new InputQuiet(() => held = rnd.Next(4) != 0, () => rnd.Next(300), (int _) => { });
+			LiveProfile Start()
+			{
+				return new LiveProfile(table) { BeforeSwitch = () => quiet.WaitReleased(), PaceWrite = (Func<bool> a) => quiet.Paced(a, () => false) };
+			}
+			LiveProfile live = Start();
 			string[] holds = new string[6];
 			int seen = 0;
 			// What the slot writes since the last call did. ok: the write was finished.
@@ -72,7 +79,7 @@ public class RandomizedTests
 					break;
 				case 2:
 					// The app was restarted.
-					live = new LiveProfile(table);
+					live = Start();
 					break;
 				case 3:
 					live.Restore(dev);

@@ -36,6 +36,12 @@ internal class LiveProfile
 
 	public string Status = "";
 
+	// Called right before the mouse is told to change slots (waits for held buttons, see InputQuiet).
+	public Action BeforeSwitch;
+
+	// Wraps the abort question of a slot write, so that the write pauses while the mouse is in use (see InputQuiet).
+	public Func<Func<bool>, Func<bool>> PaceWrite;
+
 	public int ReturnSlot => returnSlot;
 
 	public int LiveSlot => liveSlot;
@@ -185,7 +191,7 @@ internal class LiveProfile
 			SaveTable();
 		}
 		slotLighting[slot] = null;
-		string err = OnboardMemory.Write(dev, slot, p, progress, abort);
+		string err = OnboardMemory.Write(dev, slot, p, progress, (PaceWrite == null) ? abort : PaceWrite(abort));
 		if (err != null)
 		{
 			return err;
@@ -234,6 +240,13 @@ internal class LiveProfile
 		}
 		if (plan.Action != SlotAction.None)
 		{
+			BeforeSwitch?.Invoke();
+			if (abort != null && abort())
+			{
+				// Another profile was asked for meanwhile: its own request is waiting.
+				Aborted = true;
+				return "stopped: a game came to the front";
+			}
 			if (!dev.SetActiveSlot(slot))
 			{
 				return "could not activate the slot";
@@ -407,6 +420,7 @@ internal class LiveProfile
 		}
 		if (returnSlot > 2)
 		{
+			BeforeSwitch?.Invoke();
 			if (!dev.SetActiveSlot(returnSlot))
 			{
 				if (!dev.SlotRefused)
