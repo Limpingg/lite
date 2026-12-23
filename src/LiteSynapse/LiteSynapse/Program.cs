@@ -172,8 +172,16 @@ internal static class Program
 		}
 		if (args.Length >= 2 && args[0] == "import")
 		{
-			Console.WriteLine(Importer.Run(args[1..]));
-			return 0;
+			try
+			{
+				Console.WriteLine(Importer.Run(args[1..]));
+				return 0;
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine("Import failed: " + ex.Message);
+				return 1;
+			}
 		}
 		if (args.Length >= 1 && args[0] == "status")
 		{

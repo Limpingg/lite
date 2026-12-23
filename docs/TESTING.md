@@ -1,5 +1,19 @@
 # Testing LiteSynapse
 
+## Build 44 (1.2.33): 30 review rounds
+
+- Macros: clicking the selected macro again keeps unsaved steps; editing a step does not move the list; waits can be set with
+  the mouse alone; volume and media keys play back as themselves; the page says where macros really run.
+- Sliders react to the left button only. A DPI or colour click no longer waits behind a paused profile write.
+- A colour change just before going back to a game is written into the mouse's memory after the game, not during it.
+- Profile Export files (.json) can be imported again. Importing over a profile makes a backup and names what it replaced.
+  A macro (.xml) with a name that is taken gets a number and replaces nothing.
+- A new profile gets its own lighting. RESYNC MOUSE closes the devices before Windows restarts them.
+- Turning the media-key or Bluetooth service back on starts it.
+- After a cancelled Windows shutdown the open window still closes when a game starts.
+
+Check on the real PC: record Volume Down into a macro and run it in Notepad; RESYNC MOUSE; wheel-click on the DPI slider.
+
 ## Build 43 (1.2.32): 800 DPI everywhere
 
 - The 14 game profiles that were still at 400 DPI are set to 800 once, at the first start. A DPI changed by hand stays.
@@ -93,7 +107,7 @@ Check on the real PC: the window, the tray panel, the profile menu and + ADD GAM
 - What was refused, cancelled or not finished is red instead of green.
 - The restart notice appears only when a setting that needs it was really changed, and says to use Restart, not Shut down.
 - The USB power plan row reads EITHER IS FINE once the mouse and keyboard are kept awake. On RAZER, an installed Synapse,
-  the RzCommon folder and firewall rules read EITHER IS FINE; what runs or starts by itself still reads HURTING.
+  the RzCommon driver and firewall rules read EITHER IS FINE; what runs or starts by itself still reads HURTING.
 - The lists show the row picked with the keyboard, and Tab into a list picks its first row.
 - The record of what the PC had before (`perf-applied.json`) is saved with a `.bak`, which is used when the file is broken.
 - Contact Data and Windows Image Acquisition go back to Manual, unless this PC had them on Automatic.

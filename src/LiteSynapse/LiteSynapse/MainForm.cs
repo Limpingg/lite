@@ -538,7 +538,8 @@ internal class MainForm : Form
 			mainForm.ShowMoreMenu();
 		};
 		assign.MacroNames = () => (app.Store.Macros ?? new List<Macro>()).Where((Macro m) => m?.Name != null).Select((Macro m) => m.Name).ToArray();
-		assign.MacrosEverywhere = () => app.MacrosEverywhere;
+		// With a profile picked by hand macros run outside games too.
+		assign.MacrosEverywhere = () => app.MacrosEverywhere || !app.Auto;
 		assign.ProtectedGame = () => app.ProfileProtected(app.ActiveMouse);
 		assign.OnSave = SaveButton;
 		assign.Closed = () =>
@@ -621,6 +622,14 @@ internal class MainForm : Form
 		}
 	}
 
+	// Windows only asks at first when it shuts down, and the user can still cancel that: the window then goes on.
+	protected override void OnFormClosed(FormClosedEventArgs e)
+	{
+		closing = true;
+		UnhookForeground();
+		base.OnFormClosed(e);
+	}
+
 	protected override void OnFormClosing(FormClosingEventArgs e)
 	{
 		if (macroPage?.HasUnsavedChanges == true && !e.Cancel)
@@ -648,8 +657,11 @@ internal class MainForm : Form
 		{
 			return;
 		}
-		closing = true;
-		UnhookForeground();
+		if (e.CloseReason != CloseReason.WindowsShutDown)
+		{
+			closing = true;
+			UnhookForeground();
+		}
 		// The size as the user left it, back in unscaled units so it means the same on another display.
 		Rectangle bounds = (base.WindowState == FormWindowState.Normal) ? base.Bounds : base.RestoreBounds;
 		if (bounds.Width > 0 && bounds.Height > 0)
@@ -1062,7 +1074,7 @@ internal class MainForm : Form
 			return;
 		}
 		int page = gamesList.ClientSize.Height;
-		if (!GameRows().Any((GameRowPanel r) => r.Fill != null && r.Visible && r.Bottom > 0 && r.Top < page + r.Height))
+		if (!GameRows().Any((GameRowPanel r) => r.Fill != null && r.Visible && r.Bottom > -r.Height && r.Top < page + r.Height))
 		{
 			return;
 		}
@@ -1324,7 +1336,7 @@ internal class MainForm : Form
 			"The macro keys are the arrow keys and any Naga side button set to a macro. " + AntiCheatNote);
 		Row("Switch profiles automatically when a game starts", (Control)(object)tgAuto, "A game's profile loads when the game starts, and your normal one comes back after.");
 		Row("Start LiteSynapse with Windows", (Control)(object)tgStartup, "Starts in the tray when you sign in, without asking for permission.");
-		Row("Run selected profiles on the mouse itself", (Control)(object)tgLive, "Writes the profile into the mouse's memory (slots 1-2) and switches to it, so it keeps working if LiteSynapse is closed.");
+		Row("Run selected profiles on the mouse itself", (Control)(object)tgLive, "Writes the profile into the mouse's memory (slots 1-2) and switches to it, so the mouse sends the keys. When LiteSynapse closes, the mouse goes back to your own slot (3-5) if you have used one.");
 		Row("Close this window when a game starts", (Control)(object)tgCloseOnGame, "A window on top of a game costs frames. With this on, the window gets out of the way by itself when a linked game comes to the front.");
 		tgCloseOnGame.CheckedChanged += () =>
 		{
@@ -1461,6 +1473,8 @@ internal class MainForm : Form
 				// fixed height ran off the bottom of it, which hid the last two switches entirely.
 				Label n = Lbl(note, Theme.Dim, 9f);
 				((Control)n).MaximumSize = new Size(Px(620), 0);
+				// The full width also when the text is narrower: sized to the text, the last letters could be cut off.
+				((Control)n).MinimumSize = new Size(Px(620), 0);
 				int noteY = Math.Max(y + Px(26), labelBottom + Px(4));
 				((Control)n).Location = new Point(Px(40), noteY);
 				((Control)card2).Controls.Add((Control)(object)n);
@@ -1676,7 +1690,13 @@ internal class MainForm : Form
 		cbtn.Location = new Point(0, Px(10));
 		((Control)cbtn).Click += (object? _, EventArgs _) =>
 		{
-			UiHost.Calibrate(app);
+			UiHost.Calibrate(app, () =>
+			{
+				if (!closing && !base.IsDisposed)
+				{
+					LoadAll();
+				}
+			});
 		};
 		Label cnote = Lbl("Teach LiteSynapse which key each Naga button sends right now, so it can translate them per game.", Theme.Dim, 9.5f);
 		((Control)cnote).Location = new Point(cbtn.Right + Px(20), Px(19));
@@ -1688,11 +1708,15 @@ internal class MainForm : Form
 		Theme.StyleGrid(gridCalib);
 		gridCalib.AllowUserToAddRows = false;
 		gridCalib.ReadOnly = true;
+		// Tab leaves the table instead of walking its cells.
+		gridCalib.StandardTab = true;
 		gridCalib.AutoSizeColumnsMode = (DataGridViewAutoSizeColumnsMode)16;
 		gridCalib.Columns.Add("b", "BUTTON");
 		gridCalib.Columns.Add("k", "KEY THE MOUSE SENDS");
 		((Control)pNagaCalib).Controls.Add((Control)(object)gridCalib);
 		((Control)pNagaCalib).Controls.Add((Control)(object)cbar);
+		cbar.TabIndex = 0;
+		gridCalib.TabIndex = 1;
 		DarkScroll.Apply((Control)(object)gridCalib);
 	}
 
@@ -2553,7 +2577,9 @@ internal class MainForm : Form
 				{
 					Name = n,
 					Dpi = (MP?.Dpi ?? 800),
-					PollingRate = (MP?.PollingRate ?? 1000)
+					PollingRate = (MP?.PollingRate ?? 1000),
+					// Without its own the mouse would keep the light of the profile that was in that slot before.
+					Lighting = MP?.Lighting?.Snapshot() ?? new MouseLightingSettings()
 				};
 				app.Edit(() => app.Store.Mouse.Add(added));
 			}
@@ -2575,7 +2601,7 @@ internal class MainForm : Form
 	{
 		OpenFileDialog dlg = new OpenFileDialog
 		{
-			Filter = "Synapse exports (*.synapse4;*.xml)|*.synapse4;*.xml",
+			Filter = "Profiles (*.synapse4;*.xml;*.json)|*.synapse4;*.xml;*.json",
 			Multiselect = true
 		};
 		try
@@ -2809,11 +2835,18 @@ internal class MainForm : Form
 			lblCalibWarn.Text = LiveLine();
 			ShowStatus();
 			ShowAutoOff();
+			ShowMacroKeysNote();
 			if (top.Selected == 5)
 			{
 				ShowSettingsState();
 			}
 		}
+	}
+
+	private void ShowMacroKeysNote()
+	{
+		lblMacroKeys.Text = (app.MacrosEverywhere ? "Everywhere." : !app.Auto ? "In most programs while automatic switching is off." : "While a linked game is in front.") +
+			"\nNever in CS2 and other anti-cheat games.";
 	}
 
 	// The switches the tray can change too, or that cost nothing to read.
@@ -2827,6 +2860,7 @@ internal class MainForm : Form
 			tgLive.Checked = app.LiveWrite;
 			tgCloseOnGame.Checked = prefs.CloseOnGame;
 			tgMacrosEverywhere.Checked = app.MacrosEverywhere;
+			tgStartup.Checked = Service.IsStartup();
 		}
 		finally
 		{
@@ -2862,7 +2896,7 @@ internal class MainForm : Form
 			((Control)lblCalibWarn).Text = LiveLine();
 			ShowStatus();
 			ShowAutoOff();
-			lblMacroKeys.Text = (app.MacrosEverywhere ? "Everywhere." : "While a linked game is in front.") + "\nNever in CS2 and other anti-cheat games.";
+			ShowMacroKeysNote();
 			if (mp != null)
 			{
 				dpi.Value = mp.Dpi;
@@ -2938,7 +2972,6 @@ internal class MainForm : Form
 			if (top.Selected == 5)
 			{
 				ShowSettingsState();
-				tgStartup.Checked = Service.IsStartup();
 				LoadLog();
 			}
 			if (top.Selected == 2)

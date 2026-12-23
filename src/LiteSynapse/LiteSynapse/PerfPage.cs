@@ -550,7 +550,9 @@ internal sealed class PerfPage
 			}
 			if (unknown > 0)
 			{
-				rest += $" {unknown} row(s) can't be read" + ((index == 1 || index == 2) ? " - press CHECK AGAIN." : ".");
+				rest += (index == 1)
+					? $" {unknown} row(s) can't be read - press CHECK AGAIN."
+					: $" {unknown} row(s) can't tell: read what each one says.";
 			}
 			if (n > 0)
 			{
@@ -826,7 +828,8 @@ internal sealed class PerfPage
 		rows.Add(Info("Razer Game Manager Service 3", GmsText(r.GmsService), PerfModel.ServiceState(r.GmsService)));
 		if (r.RzCommon)
 		{
-			rows.Add(Info("RzCommon folder", "Razer's shared files are still in ProgramData. Files cost no speed.", "on", neutral: PerfModel.Either));
+			rows.Add(Info("Razer shared driver (RzCommon)", "Razer's shared input driver is still registered in Windows. LiteSynapse does not need it. " +
+				"The FILTER DRIVERS guide under REPAIR TOOLS removes it.", "on", neutral: PerfModel.Either));
 		}
 
 		rows.Add(Header("Services", !r.Deep
@@ -868,10 +871,10 @@ internal sealed class PerfPage
 		}
 		foreach (RazerTask t in r.Tasks)
 		{
-			// Whether a task is enabled is not in the task cache, so this does not claim to know. The
-			// clean-up disables it either way, which costs nothing if it was off already.
-			rows.Add(Info(t.Path, "A scheduled task in a Razer folder. Whether Windows has it enabled is not readable " +
-				"from here; TURN OFF RAZER SERVICES disables it either way.", "unknown"));
+			string state = PerfModel.ServiceState(t.State);
+			rows.Add(Info(t.Path, "A scheduled task in a Razer folder." + (state == "unknown"
+				? " Windows did not say whether it is on; TURN OFF RAZER SERVICES disables it either way."
+				: ""), state));
 		}
 
 		rows.Add(Header("Firewall and drivers", ""));

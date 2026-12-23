@@ -334,7 +334,11 @@ internal class TopTabs : Control
 				for (int k = 0; k < Order.Count; k++)
 				{
 					int i = Order[k];
-					if ((float)e.X >= xs[i] && (float)e.X <= xs[i] + w[i])
+					// Past a wider tab only once the dragged one would land under the pointer; otherwise the next mouse
+					// message swaps them back, and so on.
+					float d = w[downIdx];
+					if ((float)e.X >= xs[i] && (float)e.X <= xs[i] + w[i] &&
+						(k == cur || (k > cur ? (float)e.X >= xs[i] + w[i] - d : (float)e.X <= xs[i] + d)))
 					{
 						target = k;
 						break;

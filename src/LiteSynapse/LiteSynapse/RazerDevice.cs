@@ -673,6 +673,11 @@ internal sealed class RazerDevice : IDisposable
 				slot = null;
 				return null;
 			}
+			if (slot != a[0])
+			{
+				// The DPI belongs to the slot the mouse was on before.
+				dpi = null;
+			}
 			slot = a[0];
 			return slot;
 		}

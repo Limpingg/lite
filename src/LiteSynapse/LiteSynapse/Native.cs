@@ -257,11 +257,13 @@ internal static class Native
 		}
 		// Print Screen's own code is E0 37; MapVirtualKey answers 54, the Alt+PrtSc (SysRq) code.
 		bool printScreen = vk == VkSnapshot;
+		// Volume, media and browser keys: without the E0 mark their codes are letters (Volume Down is C).
+		bool media = vk >= 166 && vk <= 183;
 		i.u.ki = new KEYBDINPUT
 		{
 			vk = 0,
 			sc = printScreen ? (ushort)0x37 : ScanCode(vk),
-			flags = 8u | upFlag | ((ext || printScreen) ? 1u : 0u),
+			flags = 8u | upFlag | ((ext || printScreen || media) ? 1u : 0u),
 			extra = MAGIC
 		};
 		return i;

@@ -192,6 +192,17 @@ public class ServiceCatalogTests
 		Assert.DoesNotContain("sc.exe start 'Fax'", script);
 	}
 
+	// Windows starts these when a device is plugged in; the keyboard already is.
+	[Theory]
+	[InlineData("hidserv")]
+	[InlineData("bthserv")]
+	public void ADeviceServiceTurnedBackOnIsStarted(string service)
+	{
+		string script = ServiceCatalog.Script(new[] { (service, true) });
+		Assert.Contains($"sc.exe config '{service}' start= demand", script);
+		Assert.Contains($"sc.exe start '{service}'", script);
+	}
+
 	[Theory]
 	[InlineData("DiagTrack", "2", "1", "delayed-auto")]
 	[InlineData("DiagTrack", "2", "0", "auto")]

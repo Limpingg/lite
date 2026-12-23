@@ -42,6 +42,12 @@ internal class DarkCombo : Control
 			{
 				outsideClick(m.HWnd);
 			}
+			else if (m.Msg == 522 && !inside(m.HWnd))
+			{
+				// The wheel scrolls the page under the open list, which would be left over another row. Not a click on
+				// the field, so no window is named.
+				outsideClick(IntPtr.Zero);
+			}
 			return false;
 		}
 	}
@@ -261,8 +267,18 @@ internal class DarkCombo : Control
 			int num = list.IndexFromPoint(m.Location);
 			if (num != hot)
 			{
+				int old = hot;
 				hot = num;
-				((Control)list).Invalidate();
+				if (old < 0 || num < 0 || old >= list.Items.Count)
+				{
+					((Control)list).Invalidate();
+				}
+				else
+				{
+					// Only the two rows that change: redrawing them all can flicker.
+					((Control)list).Invalidate(list.GetItemRectangle(old));
+					((Control)list).Invalidate(list.GetItemRectangle(num));
+				}
 			}
 		};
 		((Control)list).KeyDown += (object? s, KeyEventArgs k) =>

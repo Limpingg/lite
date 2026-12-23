@@ -53,6 +53,10 @@ internal static class ServiceCatalog
 		// This one helps performance while it runs (the font cache, SSD trim), so ON is its helping side.
 		public bool KeepOn;
 
+		// Windows starts it when a device arrives, which one that is already plugged in does not do again: turning
+		// it back on has to start it.
+		public bool StartNow;
+
 		public Row(string service, string title, string costs, string lose, string risk, int def, bool perUser = false)
 		{
 			Service = service;
@@ -286,7 +290,7 @@ internal static class ServiceCatalog
 			"Game Bar recording and broadcasting. Game Mode is separate and stays on. Takes effect at the next sign-in: this one runs per account, so there is no instance to stop now.", Tweaks.Caution, Manual, perUser: true),
 		new Row("bthserv", "Bluetooth Support",
 			"Manages Bluetooth devices.",
-			"Every Bluetooth device stops working. Only turn it off if nothing you use is Bluetooth.", Tweaks.Caution, Manual),
+			"Every Bluetooth device stops working. Only turn it off if nothing you use is Bluetooth.", Tweaks.Caution, Manual) { StartNow = true },
 		new Row("BTAGService", "Bluetooth Audio Gateway",
 			"Bluetooth hands-free audio.",
 			"Bluetooth headsets.", Tweaks.Caution, Manual),
@@ -411,7 +415,7 @@ internal static class ServiceCatalog
 			"Hyper-V, WSL 2 and Windows Sandbox. Also part of the virtualisation-based security stack.", Tweaks.Risky, Manual),
 		new Row("hidserv", "Human Interface Device Service",
 			"Delivers the extra buttons on a keyboard - volume keys, media keys and similar hotkeys.",
-			"Media and volume keys on the keyboard stop working. The mouse, normal typing and LiteSynapse's own remaps are unaffected: those do not go through this service.", Tweaks.Caution, Manual)
+			"Media and volume keys on the keyboard stop working. The mouse, normal typing and LiteSynapse's own remaps are unaffected: those do not go through this service.", Tweaks.Caution, Manual) { StartNow = true }
 	};
 
 	// A service the page may offer, or null when it is not on the list or is one that must be left alone.
@@ -485,7 +489,7 @@ internal static class ServiceCatalog
 				string start = StartType(row, before?.Invoke(row.Service));
 				sb.Append($"sc.exe config {n} start= {start} | Out-Null\n");
 				sb.Append("if ($LASTEXITCODE -ne 0) { $failed++ }\n");
-				if ((start == "auto" || start == "delayed-auto") && !row.PerUser)
+				if ((start == "auto" || start == "delayed-auto" || (start == "demand" && row.StartNow)) && !row.PerUser)
 				{
 					// A service that will not start is not counted as a failure: several of these start on
 					// demand even when they are set to automatic.

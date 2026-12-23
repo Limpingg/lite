@@ -63,7 +63,9 @@ internal sealed class Service
 
 	private bool Hurry()
 	{
-		return gameInFront || Volatile.Read(ref shutdown) != 0;
+		// A click in the window waits behind this write. "mouse" is not asked for: it is also posted with a delay, so
+		// it would end the pauses while nobody waits.
+		return gameInFront || Volatile.Read(ref shutdown) != 0 || worker.IsPending("mousePerformance") || worker.IsPending("mouseLighting");
 	}
 
 	// Device worker, right before the mouse changes slots.
@@ -288,6 +290,12 @@ internal sealed class Service
 		}
 	}
 
+	// The sign-in switch was changed from the tray: an open Settings page shows it.
+	public void StartupChanged()
+	{
+		Notify();
+	}
+
 	private void Notify()
 	{
 		try
@@ -505,6 +513,11 @@ internal sealed class Service
 			}
 			// DPI is stored per slot: while the mouse is still on one of the user's own slots, the live slot write
 			// that follows brings it instead.
+			if (!LiveWrite)
+			{
+				// The mouse's own profile button may have moved it to another slot since: the DPI goes to that one.
+				m.GetActiveSlot();
+			}
 			bool toSlot = !LiveWrite || OnboardSlots.IsLiveSlot(m.ActiveStorage());
 			int sentTo = 0;
 			bool dpiOk = toSlot && m.SetDpi(mp.Dpi, out sentTo);
@@ -688,6 +701,9 @@ internal sealed class Service
 		return RunOnDevices("resync", () =>
 		{
 			string done = RazerLeftovers.CloseSynapse();
+			// Windows can refuse to restart a device a program has open, and this is one. They reopen by themselves.
+			mouse?.Reset();
+			keyboard?.Reset();
 			int restarted = DeviceTuning.RestartRazerDevices(out string problem);
 			if (restarted > 0)
 			{
@@ -831,9 +847,28 @@ internal sealed class Service
 		if (LiveWrite)
 		{
 			// The live slot stores the lighting too: write it again once the user stops changing it.
-			RequestMouse(1500);
+			// Not when a game came to the front meanwhile: the mouse already shows the light, and thirty commands would
+			// go to it during play. The write then happens after the game.
+			worker.Post("lightingSlot", WriteLightingSlot, 1500);
 		}
 		return null;
+	}
+
+	// A colour change waits for a game to leave the foreground.
+	private volatile bool skippedLighting;
+
+	private void WriteLightingSlot()
+	{
+		if (gameInFront)
+		{
+			skippedLighting = true;
+			return;
+		}
+		skippedLighting = false;
+		if (!worker.IsPending("mouse"))
+		{
+			RequestMouse(0);
+		}
 	}
 
 	// Applies the keyboard profile's effect and brightness now if it is the active one. False when the keyboard
@@ -1074,6 +1109,11 @@ internal sealed class Service
 				rule = GameRule.Find(games, exe, path);
 			}
 			gameInFront = rule != null;
+			if (!gameInFront && skippedLighting)
+			{
+				// The same wait as after any game: a quick alt-tab must not start it.
+				worker.Post("lightingSlot", WriteLightingSlot, ServicePlan.RestoreDelayMs);
+			}
 			if (!gameInFront && skippedPrewrite != null)
 			{
 				string again = skippedPrewrite;

@@ -612,6 +612,7 @@ internal sealed class TrayHost
 				{
 					System.Windows.Forms.MessageBox.Show("Windows would not change the sign-in task: " + error, "LiteSynapse");
 				}
+				svc.StartupChanged();
 				break;
 			}
 			catch (Exception ex)

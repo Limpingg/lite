@@ -111,4 +111,46 @@ public class ImporterTests
 		Assert.Single(notes);
 		Assert.Null(Importer.LightingFrom(JsonNode.Parse("{\"name\": \"x\"}")));
 	}
+
+	private static string Merge(ProfileStore store, string name, string json, List<string> replaced)
+	{
+		string dir = System.IO.Directory.CreateTempSubdirectory("litesynapse-import").FullName;
+		try
+		{
+			string file = System.IO.Path.Combine(dir, name);
+			System.IO.File.WriteAllText(file, json);
+			return Importer.Merge(store, new[] { file }, replaced);
+		}
+		finally
+		{
+			System.IO.Directory.Delete(dir, recursive: true);
+		}
+	}
+
+	// What the profile menu's Export writes can be imported again, next to the profile it came from.
+	[Fact]
+	public void An_exported_profile_can_be_imported()
+	{
+		MouseProfile mouse = new MouseProfile { Name = "Halo", Dpi = 1200, DpiStages = new List<int> { 1200 }, Lighting = new MouseLightingSettings { Effect = "static", Color = "#123456" } };
+		mouse.Buttons["Side1"] = new KeyTarget { Key = "KEY_X", Mods = new List<string> { "KEY_LEFT_ALT" } };
+		KbProfile kb = new KbProfile { Name = "work", Brightness = 40, Effect = "breathing" };
+		ProfileStore store = new ProfileStore();
+		store.Mouse.Add(mouse);
+		List<string> replaced = new List<string>();
+		Assert.Contains("mouse profile Halo (2)", Merge(store, "Halo.json", System.Text.Json.JsonSerializer.Serialize(mouse), replaced));
+		Assert.Contains("keyboard profile work", Merge(store, "work.json", System.Text.Json.JsonSerializer.Serialize(kb), replaced));
+		Assert.Empty(replaced);
+		MouseProfile back = store.Mouse[1];
+		Assert.Equal(("Halo (2)", 1200, "#123456"), (back.Name, back.Dpi, back.Lighting.Color));
+		Assert.Equal("KEY_X", back.Buttons["Side1"].Key);
+		Assert.Equal((40, "breathing"), (store.Keyboard[0].Brightness, store.Keyboard[0].Effect));
+	}
+
+	[Fact]
+	public void A_file_that_is_no_profile_is_refused()
+	{
+		ProfileStore store = new ProfileStore();
+		Assert.Throws<System.IO.InvalidDataException>(() => Merge(store, "x.json", "{\"a\": 1}", new List<string>()));
+		Assert.Empty(store.Mouse);
+	}
 }

@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace LiteSynapse;
@@ -113,12 +114,13 @@ internal static class Ui
 		return menu;
 	}
 
-	public static string Prompt(IWin32Window owner, string title, string label, string initial, bool allowEmpty = false)
+	// steps: the text is a number, with buttons that change it, so it can be set with the mouse alone.
+	public static string Prompt(IWin32Window owner, string title, string label, string initial, bool allowEmpty = false, bool steps = false)
 	{
 		using Form dlg = new Form
 		{
 			Text = title,
-			ClientSize = Theme.Px(new Size(370, 150)),
+			ClientSize = Theme.Px(new Size(370, steps ? 194 : 150)),
 			StartPosition = FormStartPosition.CenterParent,
 			BackColor = Theme.Bg,
 			ForeColor = Theme.Text,
@@ -158,7 +160,28 @@ internal static class Ui
 			}
 		};
 		dlg.Controls.AddRange(new Control[4] { caption, box, ok, cancel });
-		Line(Theme.Px(350) - ok.Width - cancel.Width - Theme.Px(8), Theme.Px(98), Theme.Px(8), ok, cancel);
+		Line(Theme.Px(350) - ok.Width - cancel.Width - Theme.Px(8), Theme.Px(steps ? 142 : 98), Theme.Px(8), ok, cancel);
+		if (steps)
+		{
+			PillButton[] by = new int[4] { -100, -10, 10, 100 }.Select((int d) =>
+			{
+				PillButton b = new PillButton { Text = (d < 0 ? "\u2212" : "+") + Math.Abs(d), Width = Theme.Px(76) };
+				b.Click += (object _, EventArgs _) =>
+				{
+					int.TryParse(box.Text.Trim(), out int now);
+					box.Text = Math.Clamp((long)now + d, 0, int.MaxValue).ToString();
+					// Enter and typed digits go on working.
+					box.Focus();
+					box.SelectAll();
+				};
+				return b;
+			}).ToArray();
+			dlg.Controls.AddRange(by);
+			Line(Theme.Px(20), Theme.Px(88), Theme.Px(8), by);
+			// Tab order as they are on screen.
+			ok.TabIndex = by[3].TabIndex + 1;
+			cancel.TabIndex = ok.TabIndex + 1;
+		}
 		dlg.Shown += (object _, EventArgs _) =>
 		{
 			box.Focus();

@@ -193,8 +193,13 @@ internal sealed class MacroPage : Panel
 		{
 			return;
 		}
-		if (dirty && editing != null && !string.Equals(name, editingStored, StringComparison.Ordinal))
+		if (dirty && editing != null)
 		{
+			if (string.Equals(name, editingStored, StringComparison.Ordinal))
+			{
+				// A click on the row that is already selected: the unsaved steps stay.
+				return;
+			}
 			if (!ConfirmDiscard())
 			{
 				// Put the selection back on the macro being edited.
@@ -267,8 +272,13 @@ internal sealed class MacroPage : Panel
 	}
 
 	// Shown under every macro.
-	private const string VacNote = "Macros never run in CS2 or other anti-cheat games: they are blocked there and trying them " +
-		"risks a kick or a ban. They work on the desktop, in work apps and in games without anti-cheat.";
+	private string VacNote => "Macros never run in CS2 or other anti-cheat games: they are blocked there and trying them " +
+		"risks a kick or a ban. " + (app.MacrosEverywhere
+			? "They work on the desktop, in work apps and in games without anti-cheat."
+			: !app.Auto
+				? "They run in games without anti-cheat, and in most other programs while automatic switching is off."
+				: "They run while a linked game without anti-cheat is in front. To use them on the desktop and in work apps too, " +
+					"turn on \"Run macros anywhere\" in Settings.");
 
 	private void RefreshBindings()
 	{
@@ -363,6 +373,7 @@ internal sealed class MacroPage : Panel
 		if (editing != null)
 		{
 			editing.Name = wanted;
+			lblName.Text = wanted + (dirty ? "  *" : "");
 		}
 		Persist();
 		Reload();
@@ -522,7 +533,7 @@ internal sealed class MacroPage : Panel
 		{
 			return;
 		}
-		string text = Ui.Prompt((IWin32Window)(object)owner, "Add a wait", "Milliseconds", "50");
+		string text = Ui.Prompt((IWin32Window)(object)owner, "Add a wait", "Milliseconds", "50", steps: true);
 		if (text == null)
 		{
 			return;
@@ -639,7 +650,7 @@ internal sealed class MacroPage : Panel
 		}
 		else
 		{
-			string text = Ui.Prompt((IWin32Window)(object)owner, "Change the wait", "Milliseconds", s.DelayMs.ToString());
+			string text = Ui.Prompt((IWin32Window)(object)owner, "Change the wait", "Milliseconds", s.DelayMs.ToString(), steps: true);
 			if (text == null)
 			{
 				return;
@@ -664,12 +675,12 @@ internal sealed class MacroPage : Panel
 		{
 			return;
 		}
+		string name = editing.Name + " (not saved)";
 		try
 		{
 			app.Edit(() =>
 			{
 				Macro draft = MacroEdit.Copy(editing);
-				string name = editing.Name + " (not saved)";
 				for (int n = 2; app.Store.Macros.Any((Macro m) => m.Name == name); n++)
 				{
 					name = $"{editing.Name} (not saved {n})";
@@ -679,6 +690,18 @@ internal sealed class MacroPage : Panel
 			});
 			Cfg.Save(Cfg.Profiles, app.Store);
 			dirty = false;
+			if (IsHandleCreated)
+			{
+				// Only runs if the window stays, because the shutdown was cancelled: go on with the draft.
+				BeginInvoke(() =>
+				{
+					if (!base.IsDisposed && !dirty)
+					{
+						Reload();
+						lstMacros.SelectedItem = (object)name;
+					}
+				});
+			}
 		}
 		catch (Exception ex)
 		{
@@ -740,8 +763,14 @@ internal sealed class MacroPage : Panel
 
 	private void MarkDirty()
 	{
+		int top = lstSteps.TopIndex;
 		dirty = true;
 		ShowEditing();
+		if (lstSteps.Items.Count > 0)
+		{
+			// The list was filled again: the steps stay where they were on screen.
+			lstSteps.TopIndex = Math.Clamp(top, 0, lstSteps.Items.Count - 1);
+		}
 	}
 
 	// Writes data/profiles.json and re-pushes the macros to the input engine, so a saved change runs at once.

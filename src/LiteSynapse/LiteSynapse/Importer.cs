@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 
@@ -87,6 +88,42 @@ internal static class Importer
 	public static string Run(string[] files)
 	{
 		ProfileStore store = Cfg.Load<ProfileStore>(Cfg.Profiles);
+		List<string> replaced = new List<string>();
+		string result = Merge(store, files, replaced);
+		if (replaced.Count > 0)
+		{
+			string backup = Cfg.BackupFiles(Cfg.Profiles) ?? throw new IOException("Your present profiles could not be backed up first, so nothing was changed.");
+			result += "Replaced: " + string.Join(", ", replaced) + ".\nYour profiles as they were are in " + backup + "\n";
+		}
+		Cfg.Save(Cfg.Profiles, store);
+		return result;
+	}
+
+	// A profile saved with the menu's Export. A name that is taken gets a number, so it never replaces one.
+	private static string AddOwn(ProfileStore store, string file, string text, JsonNode root)
+	{
+		if (root is JsonObject o && o.ContainsKey("Buttons"))
+		{
+			MouseProfile p = JsonSerializer.Deserialize<MouseProfile>(text);
+			p.Name = MacroEdit.UniqueName(store.Mouse.Select((MouseProfile x) => x.Name), string.IsNullOrWhiteSpace(p.Name) ? Path.GetFileNameWithoutExtension(file) : p.Name);
+			p.Buttons ??= new Dictionary<string, KeyTarget>();
+			store.Mouse.Add(p);
+			return "mouse profile " + p.Name;
+		}
+		if (root is JsonObject k && k.ContainsKey("MacroKeys"))
+		{
+			KbProfile p = JsonSerializer.Deserialize<KbProfile>(text);
+			p.Name = MacroEdit.UniqueName(store.Keyboard.Select((KbProfile x) => x.Name), string.IsNullOrWhiteSpace(p.Name) ? Path.GetFileNameWithoutExtension(file) : p.Name);
+			p.MacroKeys ??= new Dictionary<string, string>();
+			store.Keyboard.Add(p);
+			return "keyboard profile " + p.Name;
+		}
+		throw new InvalidDataException(Path.GetFileName(file) + " is not a profile saved by LiteSynapse or Synapse.");
+	}
+
+	// Adds what is in the files to the store. replaced: the names of profiles that were there already.
+	internal static string Merge(ProfileStore store, string[] files, List<string> replaced)
+	{
 		StringBuilder sb = new StringBuilder();
 		List<string> notes = new List<string>();
 		StringBuilder stringBuilder;
@@ -96,14 +133,20 @@ internal static class Importer
 			if (f.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
 			{
 				Macro m = ImportMacroXml(f);
-				store.Macros.RemoveAll((Macro x) => x.Name == m.Name);
+				m.Name = MacroEdit.UniqueName(store.Macros.Select((Macro x) => x.Name), m.Name);
 				store.Macros.Add(m);
 				stringBuilder = sb;
 				StringBuilder stringBuilder2 = stringBuilder;
 				stringBuilder2.AppendLine($"macro {m.Name}: {m.Steps.Count} steps.{m.SkippedNote}");
 				continue;
 			}
-			JsonNode root = JsonNode.Parse(File.ReadAllText(f));
+			string text = File.ReadAllText(f);
+			JsonNode root = JsonNode.Parse(text) ?? throw new InvalidDataException(Path.GetFileName(f) + " is empty.");
+			if (root is not JsonObject whole || (!whole.ContainsKey("profiles") && !whole.ContainsKey("macros")))
+			{
+				sb.AppendLine(AddOwn(store, f, text, root));
+				continue;
+			}
 			string cat = root["category"]?.GetValue<string>();
 			foreach (JsonNode item in root["profiles"]?.AsArray() ?? new JsonArray())
 			{
@@ -111,13 +154,19 @@ internal static class Importer
 				if (cat == "MOUSE")
 				{
 					MouseProfile mp = MouseFrom(j, notes);
-					store.Mouse.RemoveAll((MouseProfile x) => x.Name == mp.Name);
+					if (store.Mouse.RemoveAll((MouseProfile x) => x.Name == mp.Name) > 0)
+					{
+						replaced.Add(mp.Name);
+					}
 					store.Mouse.Add(mp);
 				}
 				else if (cat == "KEYBOARD")
 				{
 					KbProfile kp = KbFrom(j);
-					store.Keyboard.RemoveAll((KbProfile x) => x.Name == kp.Name);
+					if (store.Keyboard.RemoveAll((KbProfile x) => x.Name == kp.Name) > 0)
+					{
+						replaced.Add(kp.Name);
+					}
 					store.Keyboard.Add(kp);
 				}
 			}
@@ -137,7 +186,6 @@ internal static class Importer
 			handler.AppendFormatted(cat);
 			stringBuilder3.AppendLine(ref handler);
 		}
-		Cfg.Save(Cfg.Profiles, store);
 		foreach (string note in notes)
 		{
 			sb.AppendLine("note: " + note);

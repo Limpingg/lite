@@ -251,7 +251,7 @@ internal class GreenSlider : Control
 
 	protected override void OnMouseDown(MouseEventArgs e)
 	{
-		if (base.Enabled)
+		if (base.Enabled && e.Button == MouseButtons.Left)
 		{
 			if (base.CanFocus)
 			{
@@ -273,7 +273,7 @@ internal class GreenSlider : Control
 
 	protected override void OnMouseUp(MouseEventArgs e)
 	{
-		if (drag)
+		if (drag && e.Button == MouseButtons.Left)
 		{
 			drag = false;
 			base.Capture = false;

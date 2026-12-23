@@ -179,6 +179,16 @@ internal sealed class TrayFlyout : Form
 		base.Activate();
 	}
 
+	protected override bool ProcessDialogKey(Keys keyData)
+	{
+		if (keyData == Keys.Escape)
+		{
+			Close();
+			return true;
+		}
+		return base.ProcessDialogKey(keyData);
+	}
+
 	private void Reload()
 	{
 		if (popupOpen)

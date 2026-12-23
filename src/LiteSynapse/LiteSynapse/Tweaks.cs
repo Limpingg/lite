@@ -522,6 +522,7 @@ internal static class Tweaks
 			What = "Stops Windows quietly turning a game's exclusive fullscreen into a borderless window. " +
 				"Exclusive fullscreen hands the display to the game and takes the desktop compositor out of the " +
 				"path, which can help older games; modern borderless games are usually about as fast.",
+			Cost = "Alt-tabbing out of a fullscreen game can black the screen for a moment, and the volume pop-up may not show over it.",
 			Source = "fr33thy",
 			Values = new[]
 			{

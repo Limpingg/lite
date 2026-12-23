@@ -58,6 +58,30 @@ public class InputQuietTests
 		Assert.Equal(50, now);
 	}
 
+	[Fact]
+	public void GoingBackToTheUsersSlotWaitsToo()
+	{
+		string table = Path.Combine(Path.GetTempPath(), "litesynapse-quiet-" + Guid.NewGuid().ToString("N") + ".json");
+		try
+		{
+			RazerDevice dev = new RazerDevice { ActiveSlot = 3 };
+			LiveProfile live = new LiveProfile(table);
+			Assert.Null(live.Apply(dev, Profile("a")));
+			int before = -1;
+			live.BeforeSwitch = () => before = dev.SlotSwitches.Count;
+			Assert.Null(live.Restore(dev));
+			Assert.Equal(1, before);
+			Assert.Equal(2, dev.SlotSwitches.Count);
+			before = -1;
+			Assert.Null(live.Restore(dev));
+			Assert.Equal(-1, before);
+		}
+		finally
+		{
+			File.Delete(table);
+		}
+	}
+
 	private static MouseProfile Profile(string name)
 	{
 		return new MouseProfile { Name = name, Dpi = 800, DpiStages = new List<int> { 800 }, DpiActive = 1 };
