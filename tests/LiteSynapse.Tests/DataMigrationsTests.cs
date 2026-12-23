@@ -37,6 +37,38 @@ public class DataMigrationsTests : IDisposable
 	}
 
 	[Fact]
+	public void Every_profile_runs_at_800_dpi()
+	{
+		// As on a PC that already had version 1.
+		store.MigrationVersion = 1;
+		DataMigrations.Result r = DataMigrations.Run(store, games);
+		Assert.Equal(14, r.Dpi);
+		Assert.Equal(0, r.Lighting + r.Buttons + r.Exes);
+		Assert.All(store.Mouse, (MouseProfile p) =>
+		{
+			Assert.Equal(800, p.Dpi);
+			// What the mouse itself is told.
+			Assert.Equal(800, OnboardMemory.ActiveDpi(p));
+		});
+		Assert.Equal(new[] { 400, 800 }, Mouse("DEADLOCK").DpiStages);
+	}
+
+	[Fact]
+	public void A_dpi_set_by_hand_stays_and_400_can_be_picked_again()
+	{
+		store.MigrationVersion = 1;
+		ProfileOps.SetDpiStages(Mouse("Halo"), new List<int> { 1200 }, 1);
+		ProfileOps.SetDpiStages(Mouse("metro"), new List<int> { 400 }, 1);
+		DataMigrations.Run(store, games);
+		Assert.Equal(1200, OnboardMemory.ActiveDpi(Mouse("Halo")));
+		Assert.Equal(800, OnboardMemory.ActiveDpi(Mouse("metro")));
+
+		ProfileOps.SetDpiStages(Mouse("phas"), new List<int> { 400, 800 }, 1);
+		Assert.False(DataMigrations.Run(store, games).Changed);
+		Assert.Equal(400, Mouse("phas").Dpi);
+	}
+
+	[Fact]
 	public void Real_data_gets_the_expected_additions()
 	{
 		Assert.Equal(0, store.MigrationVersion);
@@ -109,7 +141,9 @@ public class DataMigrationsTests : IDisposable
 			foreach (MouseProfile o in original.Mouse)
 			{
 				MouseProfile m = Mouse(o.Name);
-				Assert.Equal((o.PollingRate, o.Dpi, o.DpiActive, o.ClickSwap), (m.PollingRate, m.Dpi, m.DpiActive, m.ClickSwap));
+				// The one change the user asked for: 400 DPI became 800, the next stage in the same list.
+				(int dpi, int active) = (o.Dpi == 400) ? (800, 2) : (o.Dpi, o.DpiActive);
+				Assert.Equal((o.PollingRate, dpi, active, o.ClickSwap), (m.PollingRate, m.Dpi, m.DpiActive, m.ClickSwap));
 				Assert.Equal(o.DpiStages, m.DpiStages);
 				foreach (var (id, t) in o.Buttons)
 				{

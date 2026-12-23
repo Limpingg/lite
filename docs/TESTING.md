@@ -1,5 +1,10 @@
 # Testing LiteSynapse
 
+## Build 43 (1.2.32): 800 DPI everywhere
+
+- The 14 game profiles that were still at 400 DPI are set to 800 once, at the first start. A DPI changed by hand stays.
+  The log says `data migration 2: ... 800 DPI on 14 profiles`.
+
 ## Build 42 (1.2.31): the mouse is left alone while it is in use
 
 - A slot switch waits until no button or key is held (at most 1 s). Clicking a game's window used to switch the slot while

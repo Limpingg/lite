@@ -4,11 +4,12 @@ using System.Linq;
 
 namespace LiteSynapse;
 
-// One-time, add-only fixes for data imported by earlier versions. Nothing the user set is removed or overwritten:
-// a value is only added where the field is empty. ProfileStore.MigrationVersion records what has run.
+// One-time fixes for data imported by earlier versions. ProfileStore.MigrationVersion records what has run.
+// Version 1 only adds: a value is only filled in where the field is empty. Version 2 changes a DPI the user asked to
+// have changed.
 internal static class DataMigrations
 {
-	public const int CurrentVersion = 1;
+	public const int CurrentVersion = 2;
 
 	internal sealed class Result
 	{
@@ -18,13 +19,15 @@ internal static class DataMigrations
 
 		public int Exes;
 
+		public int Dpi;
+
 		public bool VersionChanged;
 
-		public bool Changed => VersionChanged || Lighting + Buttons + Exes > 0;
+		public bool Changed => VersionChanged || Lighting + Buttons + Exes + Dpi > 0;
 
 		public override string ToString()
 		{
-			return $"lighting on {Lighting} profiles, {Buttons} buttons, {Exes} game exes";
+			return $"lighting on {Lighting} profiles, {Buttons} buttons, {Exes} game exes, 800 DPI on {Dpi} profiles";
 		}
 	}
 
@@ -117,9 +120,13 @@ internal static class DataMigrations
 		{
 			return r;
 		}
-		AddLighting(store, r);
-		AddButtons(store, r);
-		AddGameExes(games, r);
+		if (store.MigrationVersion < 1)
+		{
+			AddLighting(store, r);
+			AddButtons(store, r);
+			AddGameExes(games, r);
+		}
+		SetDpi800(store, r);
 		store.MigrationVersion = CurrentVersion;
 		r.VersionChanged = true;
 		return r;
@@ -140,6 +147,36 @@ internal static class DataMigrations
 			return new MouseLightingSettings { Effect = "spectrum", Brightness = 100 };
 		}
 		return null;
+	}
+
+	// Version 2: these profiles came from Synapse at 400 DPI and all others at 800, so the pointer changed speed with
+	// the game. The user asked for 800 everywhere. One that is not at 400 any more was changed by hand and stays.
+	private static readonly string[] Dpi400Profiles = new string[14]
+	{
+		"cyberpunk", "deadrising", "dealer", "Deceit", "DEADLOCK", "fortnite", "Fallout76", "Halo", "metro", "MarvelRivals",
+		"phas", "rogue", "splitgate", "SPECTRE"
+	};
+
+	private static void SetDpi800(ProfileStore store, Result r)
+	{
+		foreach (MouseProfile p in store.Mouse ?? new List<MouseProfile>())
+		{
+			if (p == null || p.Dpi != 400 || Array.IndexOf(Dpi400Profiles, p.Name) < 0)
+			{
+				continue;
+			}
+			// The 800 stage becomes the active one; 400 stays in the list for the mouse's DPI buttons.
+			List<int> stages = p.DpiStages ??= new List<int>();
+			int at = stages.IndexOf(800);
+			if (at < 0 && stages.Count > 0)
+			{
+				at = Math.Clamp(p.DpiActive, 1, stages.Count) - 1;
+				stages[at] = 800;
+			}
+			p.DpiActive = Math.Max(at, 0) + 1;
+			p.Dpi = 800;
+			r.Dpi++;
+		}
 	}
 
 	private static void AddLighting(ProfileStore store, Result r)
