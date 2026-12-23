@@ -89,19 +89,9 @@ internal class Card : Panel
 		Theme.Quality(g);
 		// Rounded, with a hairline edge: the corners show whatever the card sits on.
 		Color behind = base.Parent?.BackColor ?? Theme.Bg;
-		g.Clear((behind.A == 255) ? behind : Theme.Bg);
-		using (GraphicsPath path = Theme.Round(new RectangleF(0.5f, 0.5f, base.Width - 1.5f, base.Height - 1.5f), Theme.Radius))
-		{
-			using (SolidBrush fill = new SolidBrush(base.BackColor))
-			{
-				g.FillPath(fill, path);
-			}
-			// A card that opens something (the home page ones) lights its edge under the pointer.
-			using (Pen edge = new Pen((hover && base.Cursor == Cursors.Hand) ? Theme.GreenDim : Theme.Edge, 1f))
-			{
-				g.DrawPath(edge, path);
-			}
-		}
+		// A card that opens something (the home page ones) lights its edge under the pointer.
+		Picture.RoundedFace(g, base.Size, (behind.A == 255) ? behind : Theme.Bg, base.BackColor,
+			(hover && base.Cursor == Cursors.Hand) ? Theme.GreenDim : Theme.Edge, Theme.Radius);
 		Tx.Left(g, Title.ToUpperInvariant(), Theme.P(11f, (FontStyle)0), Theme.Green, new RectangleF(Theme.Px(40f), Theme.Px(34f), base.Width - Theme.Px(90f), Theme.Px(24f)));
 		if (base.Focused && base.Enabled && base.Cursor == Cursors.Hand)
 		{

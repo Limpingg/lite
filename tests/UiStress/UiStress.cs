@@ -451,7 +451,20 @@ internal static class UiStress
 	public static int Bench(int times)
 	{
 		Service svc = new Service { DryRun = true };
+		// The whole window, from nothing to painted: the first is what a click on the tray icon costs after sign-in.
+		for (int n = 0; n < times; n++)
+		{
+			UiHost.ShowWindow(svc);
+			OnUi("open", () => Application.OpenForms.OfType<MainForm>().First().Close());
+			Thread.Sleep(300);
+			OpenOnce(svc, n);
+			Thread.Sleep(300);
+		}
 		UiHost.ShowWindow(svc, 0, 0);
+		// The pages are made ready while nobody touches the mouse: "first" is what a person gets after that.
+		Thread.Sleep(5000);
+		Dictionary<string, List<double>> go = new Dictionary<string, List<double>>();
+		Dictionary<string, List<double>> paint = new Dictionary<string, List<double>>();
 		Dictionary<string, List<double>> all = new Dictionary<string, List<double>>();
 		for (int n = 0; n < times; n++)
 		{
@@ -462,13 +475,26 @@ internal static class UiStress
 					MainForm m = Application.OpenForms.OfType<MainForm>().First();
 					Stopwatch sw = Stopwatch.StartNew();
 					m.Goto(page, tab);
+					double went = sw.Elapsed.TotalMilliseconds;
 					m.Refresh();
 					string key = page + "." + tab;
+					if (!go.ContainsKey(key))
+					{
+						go[key] = new List<double>();
+					}
+					go[key].Add(went);
 					if (!all.ContainsKey(key))
 					{
 						all[key] = new List<double>();
 					}
 					all[key].Add(sw.Elapsed.TotalMilliseconds);
+					sw.Restart();
+					m.Refresh();
+					if (!paint.ContainsKey(key))
+					{
+						paint[key] = new List<double>();
+					}
+					paint[key].Add(sw.Elapsed.TotalMilliseconds);
 				});
 				Thread.Sleep(60);
 			}
@@ -476,7 +502,7 @@ internal static class UiStress
 		foreach (KeyValuePair<string, List<double>> t in all)
 		{
 			List<double> later = t.Value.Skip(1).OrderBy((double d) => d).ToList();
-			Console.WriteLine($"page {t.Key}  first {t.Value[0],7:0.0} ms   then {later[later.Count / 2],6:0.0} ms");
+			Console.WriteLine($"page {t.Key}  first {t.Value[0],7:0.0} ms   then {later[later.Count / 2],6:0.0} ms   (switch {go[t.Key].Skip(1).OrderBy((double d) => d).ElementAt((go[t.Key].Count - 1) / 2),6:0.0}, first {go[t.Key][0],6:0.0})   repaint {paint[t.Key].OrderBy((double d) => d).ElementAt(paint[t.Key].Count / 2),6:0.0} ms");
 		}
 		OnUi("windows", () => Console.WriteLine("controls on the games page: " + Count(Application.OpenForms.OfType<MainForm>().First())));
 		return 0;
@@ -486,6 +512,31 @@ internal static class UiStress
 			m.Goto(2, 0);
 			return All(m).Count();
 		}
+	}
+
+	private static void OpenOnce(Service svc, int n)
+	{
+		using ManualResetEventSlim done = new ManualResetEventSlim();
+		Thread t = new Thread(() =>
+		{
+			long a0 = GC.GetAllocatedBytesForCurrentThread();
+			Stopwatch sw = Stopwatch.StartNew();
+			MainForm m = new MainForm(svc);
+			double built = sw.Elapsed.TotalMilliseconds;
+			m.Show();
+			m.Refresh();
+			double shown = sw.Elapsed.TotalMilliseconds;
+			int controls = All(m).Count();
+			long kb = (GC.GetAllocatedBytesForCurrentThread() - a0) / 1024;
+			sw.Restart();
+			m.Close();
+			m.Dispose();
+			Console.WriteLine($"window {n}: built {built,6:0.0} ms, on screen {shown,6:0.0} ms, closed {sw.Elapsed.TotalMilliseconds,5:0.0} ms, {controls} controls, {kb} KB");
+			done.Set();
+		});
+		t.SetApartmentState(ApartmentState.STA);
+		t.Start();
+		done.Wait(20000);
 	}
 
 	public static int Run(int first, int rounds, int steps)

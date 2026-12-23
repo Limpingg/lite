@@ -36,12 +36,116 @@ internal class MouseTopView : MouseView
 	{
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
-		Theme.DotGrid(g, base.ClientRectangle);
 		hits.Clear();
 		float s = Math.Clamp((float)base.Height / 340f, Theme.Px(0.8f), Theme.Px(1.6f));
 		float cx = (float)base.Width / 2f;
 		float cy = (float)base.Height / 2f - Theme.Px(4f);
-		PointF[] body = new PointF[10]
+		body.Draw(g, base.Size, (Graphics to) => DrawBody(to, cx, cy, s));
+		Font f = Theme.P(11f, (FontStyle)0);
+		float gap = 190f * s;
+		float rowH = Math.Clamp((float)base.Height / 7.6f, Theme.Px(38f), Theme.Px(56f));
+		float top = cy - 140f * s + Theme.Px(6f);
+		Callout[] items = Items;
+		foreach (Callout c in items)
+		{
+			string text = TextFor(c);
+			bool mapped = c.Editable && Profile != null && Profile.Buttons.ContainsKey(c.Id);
+			bool hot = Hot(c.Id);
+			float y2 = top + (float)c.Row * rowH;
+			PointF tgt = P(c.Target.X, c.Target.Y);
+			SizeF size = Tx.Measure(text, f);
+			float anchor = (c.Left ? (cx - gap) : (cx + gap));
+			RectangleF rect = (c.Left ? new RectangleF(anchor - Theme.Px(16f) - size.Width, y2 - size.Height / 2f, size.Width, size.Height) : new RectangleF(anchor + Theme.Px(16f), y2 - size.Height / 2f, size.Width, size.Height));
+			if (hot)
+			{
+				GraphicsPath hp = Theme.Round(RectangleF.Inflate(rect, Theme.Px(9f), Theme.Px(4f)), Theme.Px(4f));
+				try
+				{
+					SolidBrush hb2 = new SolidBrush(Color.FromArgb(14, 14, 14));
+					try
+					{
+						g.FillPath((Brush)(object)hb2, hp);
+					}
+					finally
+					{
+						((IDisposable)hb2)?.Dispose();
+					}
+				}
+				finally
+				{
+					((IDisposable)hp)?.Dispose();
+				}
+			}
+			Color col;
+			if (c.Id == "LeftClick")
+			{
+				col = Theme.Dim;
+			}
+			else
+			{
+				col = (mapped ? Theme.Green : Theme.Text);
+			}
+			Tx.Left(g, text, f, col, RectangleF.Inflate(rect, Theme.Px(2f), Theme.Px(2f)));
+			float elbow = (c.Left ? (anchor + Theme.Px(48f)) : (anchor - Theme.Px(48f)));
+			Pen lpen = new Pen(hot ? Theme.Green : Color.FromArgb(96, 96, 96), hot ? Theme.Px(1.4f) : Theme.Px(1f));
+			try
+			{
+				g.DrawLine(lpen, anchor, y2, elbow, y2);
+				g.DrawLine(lpen, elbow, y2, tgt.X, tgt.Y);
+				SolidBrush dot = new SolidBrush(hot ? Theme.Green : Color.FromArgb(150, 150, 150));
+				try
+				{
+					g.FillEllipse((Brush)(object)dot, anchor - Theme.Px(3f), y2 - Theme.Px(3f), Theme.Px(6f), Theme.Px(6f));
+					if (hot)
+					{
+						Pen rp = new Pen(Theme.Green, Theme.Px(2f));
+						try
+						{
+							g.DrawEllipse(rp, tgt.X - Theme.Px(6f), tgt.Y - Theme.Px(6f), Theme.Px(12f), Theme.Px(12f));
+						}
+						finally
+						{
+							((IDisposable)rp)?.Dispose();
+						}
+					}
+					else
+					{
+						g.FillEllipse((Brush)(object)dot, tgt.X - Theme.Px(2.5f), tgt.Y - Theme.Px(2.5f), Theme.Px(5f), Theme.Px(5f));
+					}
+					hits.Add((RectangleF.Inflate(rect, Theme.Px(14f), Theme.Px(9f)), c.Id));
+				}
+				finally
+				{
+					((IDisposable)dot)?.Dispose();
+				}
+			}
+			finally
+			{
+				((IDisposable)lpen)?.Dispose();
+			}
+		}
+		PointF P(float x, float num)
+		{
+			return new PointF(cx + x * s, cy + num * s);
+		}
+	}
+
+	private readonly Picture body = new Picture();
+
+	protected override void Dispose(bool disposing)
+	{
+		if (disposing)
+		{
+			body.Dispose();
+		}
+		base.Dispose(disposing);
+	}
+
+	// The mouse without its labels: the same picture until the window changes size.
+	private void DrawBody(Graphics g, float cx, float cy, float s)
+	{
+		Theme.DotGrid(g, base.ClientRectangle);
+		PointF[] outline = new PointF[10]
 		{
 			P(-50f, -128f),
 			P(4f, -140f),
@@ -57,7 +161,7 @@ internal class MouseTopView : MouseView
 		GraphicsPath path = new GraphicsPath();
 		try
 		{
-			path.AddClosedCurve(body, 0.55f);
+			path.AddClosedCurve(outline, 0.55f);
 			SolidBrush sh = new SolidBrush(Color.FromArgb(70, 0, 0, 0));
 			try
 			{
@@ -218,95 +322,6 @@ internal class MouseTopView : MouseView
 				finally
 				{
 					((IDisposable)lp)?.Dispose();
-				}
-				Font f = Theme.P(11f, (FontStyle)0);
-				try
-				{
-					float gap = 190f * s;
-					float rowH = Math.Clamp((float)base.Height / 7.6f, Theme.Px(38f), Theme.Px(56f));
-					float top = cy - 140f * s + Theme.Px(6f);
-					Callout[] items = Items;
-					foreach (Callout c in items)
-					{
-						string text = TextFor(c);
-						bool mapped = c.Editable && Profile != null && Profile.Buttons.ContainsKey(c.Id);
-						bool hot = Hot(c.Id);
-						float y2 = top + (float)c.Row * rowH;
-						PointF tgt = P(c.Target.X, c.Target.Y);
-						SizeF size = Tx.Measure(text, f);
-						float anchor = (c.Left ? (cx - gap) : (cx + gap));
-						RectangleF rect = (c.Left ? new RectangleF(anchor - Theme.Px(16f) - size.Width, y2 - size.Height / 2f, size.Width, size.Height) : new RectangleF(anchor + Theme.Px(16f), y2 - size.Height / 2f, size.Width, size.Height));
-						if (hot)
-						{
-							GraphicsPath hp = Theme.Round(RectangleF.Inflate(rect, Theme.Px(9f), Theme.Px(4f)), Theme.Px(4f));
-							try
-							{
-								SolidBrush hb2 = new SolidBrush(Color.FromArgb(14, 14, 14));
-								try
-								{
-									g.FillPath((Brush)(object)hb2, hp);
-								}
-								finally
-								{
-									((IDisposable)hb2)?.Dispose();
-								}
-							}
-							finally
-							{
-								((IDisposable)hp)?.Dispose();
-							}
-						}
-						Color col;
-						if (c.Id == "LeftClick")
-						{
-							col = Theme.Dim;
-						}
-						else
-						{
-							col = (mapped ? Theme.Green : Theme.Text);
-						}
-						Tx.Left(g, text, f, col, RectangleF.Inflate(rect, Theme.Px(2f), Theme.Px(2f)));
-						float elbow = (c.Left ? (anchor + Theme.Px(48f)) : (anchor - Theme.Px(48f)));
-						Pen lpen = new Pen(hot ? Theme.Green : Color.FromArgb(96, 96, 96), hot ? Theme.Px(1.4f) : Theme.Px(1f));
-						try
-						{
-							g.DrawLine(lpen, anchor, y2, elbow, y2);
-							g.DrawLine(lpen, elbow, y2, tgt.X, tgt.Y);
-							SolidBrush dot = new SolidBrush(hot ? Theme.Green : Color.FromArgb(150, 150, 150));
-							try
-							{
-								g.FillEllipse((Brush)(object)dot, anchor - Theme.Px(3f), y2 - Theme.Px(3f), Theme.Px(6f), Theme.Px(6f));
-								if (hot)
-								{
-									Pen rp = new Pen(Theme.Green, Theme.Px(2f));
-									try
-									{
-										g.DrawEllipse(rp, tgt.X - Theme.Px(6f), tgt.Y - Theme.Px(6f), Theme.Px(12f), Theme.Px(12f));
-									}
-									finally
-									{
-										((IDisposable)rp)?.Dispose();
-									}
-								}
-								else
-								{
-									g.FillEllipse((Brush)(object)dot, tgt.X - Theme.Px(2.5f), tgt.Y - Theme.Px(2.5f), Theme.Px(5f), Theme.Px(5f));
-								}
-								hits.Add((RectangleF.Inflate(rect, Theme.Px(14f), Theme.Px(9f)), c.Id));
-							}
-							finally
-							{
-								((IDisposable)dot)?.Dispose();
-							}
-						}
-						finally
-						{
-							((IDisposable)lpen)?.Dispose();
-						}
-					}
-				}
-				finally
-				{
 				}
 			}
 			finally

@@ -43,6 +43,7 @@
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\ServiceCatalog.cs" Link="App\ServiceCatalog.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\LiveProfile.cs" Link="App\LiveProfile.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\InputQuiet.cs" Link="App\InputQuiet.cs" />
+    <Compile Include="..\..\src\LiteSynapse\LiteSynapse\LogTail.cs" Link="App\LogTail.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\MacroEdit.cs" Link="App\MacroEdit.cs" />
   </ItemGroup>
   <ItemGroup>

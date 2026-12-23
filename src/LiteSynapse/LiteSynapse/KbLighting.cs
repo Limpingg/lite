@@ -19,7 +19,7 @@ internal static class KbLighting
 
 	private const byte B = 0xFF;
 
-	// The effect if the keyboard has it, otherwise "static" (e.g. reactive or starlight saved by test build 1).
+	// The effect if the keyboard has it, otherwise "static" (e.g. reactive or starlight saved by the first test version).
 	public static string Normalize(string effect)
 	{
 		return Array.Find(Effects, (string e) => string.Equals(e, effect, StringComparison.OrdinalIgnoreCase)) ?? "static";

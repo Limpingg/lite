@@ -6,7 +6,7 @@ using Xunit;
 
 namespace LiteSynapse.Tests;
 
-// FIX DEAD RAZER DEVICES and the gate on TURN ON RAZER SERVICES (build 22): the decisions, the words, and the shipped
+// FIX DEAD RAZER DEVICES and the gate on TURN ON RAZER SERVICES (version 1.2.11): the decisions, the words, and the shipped
 // recovery script.
 public class FixInputTests
 {

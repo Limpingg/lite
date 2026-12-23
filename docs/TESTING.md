@@ -1,6 +1,25 @@
 # Testing LiteSynapse
 
-## Build 44 (1.2.33): 30 review rounds
+## 1.2.34: faster pages, versions only
+
+Milliseconds in Wine on the build machine, 1.2.33 -> 1.2.34 (`uibench 6`); Windows itself is not measured yet.
+
+| Page | First opening, switch | First opening with drawing | Later, switch | Later with drawing |
+|---|---|---|---|---|
+| Linked Games | 291 -> 27 | 359 -> 92 | 86 -> 14 | 163 -> 77 |
+| Settings | 309 -> 75 | 351 -> 122 | 272 -> 74 | 312 -> 126 |
+| Macro | 106 -> 44 | 143 -> 98 | 20 -> 10 | 56 -> 51 |
+| Naga, Performance | 61 -> 5 | 102 -> 50 | 12 -> 4 | 48 -> 45 |
+| Naga, Calibration | 64 -> 11 | 94 -> 39 | 57 -> 8 | 83 -> 33 |
+| Naga, Customize | 100 -> 31 | 144 -> 77 | 42 -> 15 | 83 -> 34 |
+
+- Pages stay in the window and are hidden; the page area is not drawn or laid out while they change places.
+- While nobody touches the mouse or keyboard, and no game runs, the pages not opened yet are made ready behind the one shown.
+- The drawing of the mouse and the rounded cards are drawn once and copied (`Picture.cs`); the log box only gets new lines (`LogTail.cs`).
+- Opening the window (about 0.11 s) did not change, and neither did what runs during a game.
+- Build numbers are gone from the window, the log, these notes and the installer's name: only the version is left.
+
+## 1.2.33: 30 review rounds
 
 - Macros: clicking the selected macro again keeps unsaved steps; editing a step does not move the list; waits can be set with
   the mouse alone; volume and media keys play back as themselves; the page says where macros really run.
@@ -14,12 +33,12 @@
 
 Check on the real PC: record Volume Down into a macro and run it in Notepad; RESYNC MOUSE; wheel-click on the DPI slider.
 
-## Build 43 (1.2.32): 800 DPI everywhere
+## 1.2.32: 800 DPI everywhere
 
 - The 14 game profiles that were still at 400 DPI are set to 800 once, at the first start. A DPI changed by hand stays.
   The log says `data migration 2: ... 800 DPI on 14 profiles`.
 
-## Build 42 (1.2.31): the mouse is left alone while it is in use
+## 1.2.31: the mouse is left alone while it is in use
 
 - A slot switch waits until no button or key is held (at most 1 s). Clicking a game's window used to switch the slot while
   the click was still down, which could lose the click or leave a key stuck.
@@ -29,7 +48,7 @@ Check on the real PC: record Volume Down into a macro and run it in Notepad; RES
 Check on the real PC: alt-tab in and out of a game by clicking, with a side button held; nothing sticks. The log says
 `slot switch waited ... ms for a held button`.
 
-## Build 41 (1.2.30): 100 random sessions, faster pages
+## 1.2.30: 100 random sessions, faster pages
 
 - `tests/UiStress` drives the real window through random sessions under Wine; `RandomizedTests` does the same for the
   onboard slots, the anti-cheat block and the profile lists (100 seeds each).
@@ -40,17 +59,17 @@ Check on the real PC: alt-tab in and out of a game by clicking, with a side butt
 
 Check on the real PC: LINKED GAMES scrolls smoothly, and every row has its buttons.
 
-## Build 40 (1.2.29): the interface follows Windows display scaling
+## 1.2.29: the interface follows Windows display scaling
 
 - At 125 % and 150 % the text grew but the spacing, buttons and pictures did not, so pages looked cramped. Everything goes
-  through one factor now (`Theme.Px`), read once at start. At 100 % every page is pixel for pixel what build 39 showed.
+  through one factor now (`Theme.Px`), read once at start. At 100 % every page is pixel for pixel what version 1.2.28 showed.
 - The app uses the main monitor's scaling. On a monitor with another scaling Windows stretches it, so it can look soft there.
 - Performance: a row's text no longer runs under its switch.
 - After changing the scaling in Windows, exit LiteSynapse from the tray and start it again (or sign out and in).
 
 Check on the real PC: the window, the tray panel, the profile menu and + ADD GAME menu at the scaling in use.
 
-## Build 39 (1.2.28): five review rounds - interface, Performance pages, background service
+## 1.2.28: five review rounds - interface, Performance pages, background service
 
 **Try these on the real PC first** (they could not be tried in the build container):
 1. Naga > FIND A BUTTON: press each kind of button; the drawing shows it.
@@ -79,7 +98,7 @@ Check on the real PC: the window, the tray panel, the profile menu and + ADD GAM
 - If the mouse refuses a game's profile, a tray message says so after the game has left the front.
 - Renaming a profile writes it to the mouse on the desktop, not at the next game start.
 - The low-latency GC mode is really on in linked games now (it needed `ConcurrentGarbageCollection`). Not measured on
-  Windows yet: compare the idle private bytes with build 38, and look for `low-latency garbage collection was not accepted`.
+  Windows yet: compare the idle private bytes with version 1.2.27, and look for `low-latency garbage collection was not accepted`.
 - Closing the window gives its memory back to Windows. Not measured on Windows yet: compare private bytes 5 s after closing.
 
 ### Performance pages
@@ -112,7 +131,7 @@ Check on the real PC: the window, the tray panel, the profile menu and + ADD GAM
 - The record of what the PC had before (`perf-applied.json`) is saved with a `.bak`, which is used when the file is broken.
 - Contact Data and Windows Image Acquisition go back to Manual, unless this PC had them on Automatic.
 
-## Build 38 (1.2.27): Snap Tap removed, nothing in software in anti-cheat games, review fixes
+## 1.2.27: Snap Tap removed, nothing in software in anti-cheat games, review fixes
 
 **Removed.** Snap Tap, its settings, and the Competitive safe switch. While CS2 or another anti-cheat game is in front the
 keyboard hook is removed and no key is sent; the buttons come from the mouse's own memory. There is no override.
@@ -136,7 +155,7 @@ Tab and Esc. Button drawings, the button editor, the profile menu and the Perfor
 **To check on the real mouse (not possible in the build container):** all of the lighting page; a side button running a macro
 (F13-F24); Ctrl/Shift/Alt with a key on a button; the profile switch when CS2 starts and ends.
 
-## Build 37 (1.2.26): macros on the Naga's side buttons
+## 1.2.26: macros on the Naga's side buttons
 
 Macros could only be started with the arrow keys, which a one-handed player with the hand on the mouse cannot reach.
 A side button can now run one: Naga page > click a side button > M (macro) > pick it > SAVE. Stored as
@@ -149,17 +168,17 @@ A side button bound by hand to the literal key F13-F24 shares that trigger with 
 NOT yet confirmed on the real mouse: that the Naga accepts F13-F24 as onboard keys. To test: bind a macro that types
 "abc" to side button 1, turn on Run macros anywhere, press it in Notepad. The log says "macros side button 1 = ...".
 
-## Build 36 (1.2.25): 8-round bug hunt - 9 confirmed fixes
+## 1.2.25: 8-round bug hunt - 9 confirmed fixes
 
 An 8-round adversarial bug hunt (each finding independently verified: 18 raw -> 9 confirmed, 9 refuted).
 
-- **Keyboard controls re-fired on auto-repeat (regression from builds 34-35).** The new OnKeyDown handlers ran on
+- **Keyboard controls re-fired on auto-repeat (regression from 1.2.23 and 1.2.24).** The new OnKeyDown handlers ran on
   every WM_KEYDOWN, so *holding* Space/Enter on a focused control re-fired it ~30x/s. On a Settings toggle that
   machine-gunned heavy work (onboard HID writes for "Run selected profiles on the mouse", Task Scheduler churn for
   "Start with Windows", engine reloads) and left the switch in a random state; on the delete-game button it would
   repeat. Fixed by acting on key-UP (one activation per physical press) across Toggle, PillButton, ChoiceButton,
   IconBtn, ThumbButton, Card - matching how WinForms' own buttons work.
-- **Post-game memory reclaim could hitch desktop typing (build 33).** With "Run macros/Snap Tap anywhere" on, the
+- **Post-game memory reclaim could hitch desktop typing (version 1.2.22).** With "Run macros/Snap Tap anywhere" on, the
   keyboard hook stays armed on the desktop; the reclaim's blocking compacting GC would pause the armed hook thread.
   Added the `EngineBusy` guard (mirrors UiHost.ReleaseMemory) so it never runs while the hook is live. Also dropped
   the working-set trim (`SetProcessWorkingSetSize(-1,-1)`) - it paged out the warmed-up hook/output code, the exact
@@ -180,11 +199,11 @@ An 8-round adversarial bug hunt (each finding independently verified: 18 raw -> 
 
 672 tests.
 
-## Build 35 (1.2.24): full keyboard operability (usable with no mouse)
+## 1.2.24: full keyboard operability (usable with no mouse)
 
 From a multi-agent map + design of every clickable custom control. The window is now operable from the keyboard
 alone (fallback if the mouse breaks). Shared `Theme.FocusRing` helper draws a green focus ring; each control mirrors
-the build-34 Toggle pattern (TabStop + Selectable, IsInputKey, Space/Enter activation, OnGotFocus/LostFocus
+the version 1.2.23 Toggle pattern (TabStop + Selectable, IsInputKey, Space/Enter activation, OnGotFocus/LostFocus
 Invalidate, Focus() on click).
 
 - **Tab strips** (TopTabs, PillTabs): Tab reaches the strip; Left/Right (and Home/End) move the ring through the
@@ -211,7 +230,7 @@ To test with no mouse: open the app (ring on the top tabs), Tab/arrows to move, 
 page, Space/Enter on buttons and toggles, arrows on the DPI slider, Enter on the profile dropdown then arrows+Enter.
 670 tests.
 
-## Build 34 (1.2.23): UI fixes (toggle render bug + honesty/usability)
+## 1.2.23: UI fixes (toggle render bug + honesty/usability)
 
 First batch from a multi-agent UI review. The headline is the user-reported Settings bug.
 
@@ -240,7 +259,7 @@ picker (the lighting backend already exists, the page is just a stub), device-in
 page auto-scroll for small screens, the keyboard PERFORMANCE→SNAP TAP rename (shares a title path), and the
 DPI-clutch button (touches the input hot path). 670 tests.
 
-## Build 33 (1.2.22): post-game memory reclaim + tiny leak audit
+## 1.2.22: post-game memory reclaim + tiny leak audit
 
 Done in response to "reset its memory after every Counter-Strike so it doesn't fill up / leak." A verified
 multi-agent leak audit (4 finders by dimension, each finding adversarially re-checked) came back almost clean:
@@ -260,7 +279,7 @@ This is deliberately gated so a blocking GC can never hitch a match:
 - At run time it re-checks `gameInFront`/`InGame` and the live foreground window, and bails if any linked game is
   up - the same guard `UiHost.ReleaseMemory` already uses on window close.
 - Runs on the desktop only, at most once per real game-leave; never touches the device, so it can't collide with
-  the mouse restore on the wire. Pairs with build 32's change (low-latency GC mode held only during a real game).
+  the mouse restore on the wire. Pairs with version 1.2.21's change (low-latency GC mode held only during a real game).
 
 No new P/Invoke: reuses the already-declared `SetProcessWorkingSetSize` + current-process pseudo-handle.
 
@@ -268,9 +287,9 @@ To test: play CS2, close it (or alt-tab away and stay away > 3s), watch LiteSyna
 Manager a few seconds later and `post-game memory reclaim` appear in the log. Alt-tab out and straight back in -
 no reclaim, no hitch. 670 tests.
 
-## Build 32 (1.2.21): slot-3 self-heal + Snap Tap is its own off-game switch
+## 1.2.21: slot-3 self-heal + Snap Tap is its own off-game switch
 
-Three things, all from logs and the build-30 review:
+Three things, all from logs and the version 1.2.19 review:
 
 **Recurring "could not activate slot 3" log spam (fixed).** The seed `onboard.json` shipped `{"3": "CS2"}`,
 which told LiteSynapse the user's own profile lived on slot 3. Some mice (the Naga Left-Handed here) do not have a
@@ -279,23 +298,23 @@ Two fixes: (1) the seed is now empty `{}`, so a fresh install discovers the retu
 instead of guessing; (2) `LiveProfile.Restore` now self-heals - if the mouse rejects the remembered return slot it
 forgets that slot (file + table) and leaves the mouse on its valid live slot, instead of retrying it forever.
 
-**Snap Tap no longer rides on "Run macros anywhere" (build-30 review, MAJOR).** Before, turning on Run macros
+**Snap Tap no longer rides on "Run macros anywhere" (version 1.2.19 review, MAJOR).** Before, turning on Run macros
 anywhere armed the *whole* keyboard profile off-game, so Snap Tap's A/D last-input-wins corrupted typing in work
 apps ("ad" dropping/swapping a letter). Now Run macros anywhere arms only the arrow-key macros off-game. Snap Tap
 off-game is a separate switch, **"Run Snap Tap everywhere too"**, off by default. Snap Tap inside a game is
 unchanged (always on when the profile has it).
 
-**Low-latency GC held only during a real game (build-30 review, MAJOR).** The hook stays armed on the desktop for
+**Low-latency GC held only during a real game (version 1.2.19 review, MAJOR).** The hook stays armed on the desktop for
 Run macros anywhere, and the GC `SustainedLowLatency` mode used to be held the whole time the hook was live - so a
 tray session suppressed gen-2 collections for days. Now the mode is held only while a linked game is actually in
 front (the hot path is unchanged - during a match it behaves exactly as before); on the desktop the GC is normal.
-(Correction: until concurrent GC was turned on after build 38, .NET ignored this mode, so it never had an effect.)
+(Correction: until concurrent GC was turned on after version 1.2.27, .NET ignored this mode, so it never had an effect.)
 
 To test: with a mouse whose slot 3 is unset, start/exit a game - the log no longer repeats the slot-3 error. Bind a
 macro to an arrow key, Run macros anywhere ON, Snap Tap everywhere OFF: the macro fires in Notepad but typing "ad"
 is untouched. Turn Snap Tap everywhere ON: "ad" now behaves last-key-wins. 670 tests.
 
-## Build 30 (1.2.19): Run macros anywhere
+## 1.2.19: Run macros anywhere
 
 The whole reason macros "weren't injecting" outside a game: they were only armed while a linked game was the
 foreground window (the engine used the keyboard profile only `inGame`), and they were deliberately suppressed on
@@ -319,7 +338,7 @@ the profile/keys with that in mind. (Expanding the bindable keys is a possible f
 To test: bind a macro to an arrow key, turn Run macros anywhere ON, press it in Notepad - it types. Open CS2, tab
 to Notepad (CS2 in background) - still fires into Notepad. Focus CS2 with Competitive safe ON - blocked. 669 tests.
 
-## Build 29 (1.2.18): clearer macro / anti-cheat guardrails
+## 1.2.18: clearer macro / anti-cheat guardrails
 
 From an external review that pushed toward more safety (not evasion). Added the sound parts:
 
@@ -337,7 +356,7 @@ way to tell official matchmaking from a community server outside the game, which
 per-mode. Keybinds are captured (not typed) so they cannot be invalid, and macro steps are range-checked on import,
 so the review's validation points were already covered.
 
-## Build 28 (1.2.17): zero-spike pass (perf/stability review)
+## 1.2.17: zero-spike pass (perf/stability review)
 
 A four-reviewer adversarial pass (input latency, frametime/stutter, stability/leaks, recent-build regressions), each
 finding verified against "does it actually cost a frame or crash in-game." The keyboard-hook hot path came back
@@ -349,7 +368,7 @@ worthwhile items were confirmed and fixed:
   thread. SustainedLowLatency is the mode for a window held open a whole match - gen-2 still runs when it must, but
   concurrently in the background, so it never stops input. (The engine allocates almost nothing in-game, so
   collections are rare either way; this makes the rare one not a stall.) Correction: it had no effect until concurrent GC
-  was turned on after build 38.
+  was turned on after version 1.2.27.
 - **No full mouse-memory rewrite while a game is in front.** The forced first write after start/reconnect
   (~30 USB control transfers) now waits until no game is the foreground window; while a game is in front LiteSynapse
   only does the cheap slot switch (the records still match across an ordinary reconnect, since onboard memory
@@ -358,11 +377,11 @@ worthwhile items were confirmed and fixed:
 
 No change to the hot path, the power plan or mshidkmdf. 667 tests pass.
 
-## Build 27 (1.2.16): the sign-in task heals itself - no manual step
+## 1.2.16: the sign-in task heals itself - no manual step
 
-Build 26 stopped the blank window but, if the task had been disabled or changed by hand (e.g. a troubleshooting
+Version 1.2.15 stopped the blank window but, if the task had been disabled or changed by hand (e.g. a troubleshooting
 script), a plain install did not always turn it back on - the task was treated as "the user turned it off".
-Build 27 fixes that: at every start, if LiteSynapse's own "Start with Windows" setting says on but the task is not
+Version 1.2.16 fixes that: at every start, if LiteSynapse's own "Start with Windows" setting says on but the task is not
 on (disabled, deleted, or changed outside LiteSynapse), it registers the task again. Turning it off still works -
 do it from Settings, which is what records the setting. So installing the build is enough; no toggle, now or later.
 
@@ -370,11 +389,11 @@ To test: disable or delete the LiteSynapse-<SID> task by hand, start LiteSynapse
 (log: "the sign-in task was off or changed outside LiteSynapse; registered it again"). Turn it off in Settings and
 it stays off.
 
-## Build 26 (1.2.15): no blank window at sign-in
+## 1.2.15: no blank window at sign-in
 
 The "Start LiteSynapse with Windows" task used to flash a blank PowerShell window at every sign-in. That window is
 PowerShell: the task launches it (hidden) to verify LiteSynapse.exe before starting it, and -WindowStyle Hidden
-hides the console only after it has already appeared. Build 26 launches the same launcher through
+hides the console only after it has already appeared. Version 1.2.15 launches the same launcher through
 `conhost.exe --headless`, which runs it attached to a console that is never shown, so there is no window at all.
 The hash check, the planted-DLL refusal and the .NET-variable scrubbing are unchanged; only the window is gone.
 (The app is also built with StartupHookSupport=false, closing the DOTNET_STARTUP_HOOKS vector at compile time.)
@@ -387,7 +406,7 @@ To test: with "Start with Windows" on, reboot - LiteSynapse appears in the tray 
 reads `start with Windows: on (sign-in task, as administrator)`. In Task Scheduler the task's action is
 `conhost.exe` with `--headless "...powershell.exe" ... -EncodedCommand ...`.
 
-## Build 25 (1.2.14): macro editor hardening (from the build-23 review)
+## 1.2.14: macro editor hardening (from the version 1.2.12 review)
 
 Confirmed findings from the adversarial review of the macro editor, all fixed:
 
@@ -400,7 +419,7 @@ Confirmed findings from the adversarial review of the macro editor, all fixed:
 - **EXPORT writes what is on screen**, including unsaved edits, not the last-saved version.
 - **Record dialog buttons** no longer overlap or clip (CLEAR left, DONE and CANCEL right-aligned).
 
-## Build 24 (1.2.13): import Razer Synapse macros
+## 1.2.13: import Razer Synapse macros
 
 The macro page's IMPORT now reads Razer Synapse's own macro files, not only LiteSynapse's:
 
@@ -414,7 +433,7 @@ the file. Then in LiteSynapse: MACRO > IMPORT, and pick it. A name that already 
 added as "name (2)". Keyboard steps and waits come across; mouse-button steps in a Synapse macro are not read yet
 (add those with ADD MOUSE).
 
-## Build 23 (1.2.12): a real macro editor, start-up page fixes, click-swap that lands
+## 1.2.12: a real macro editor, start-up page fixes, click-swap that lands
 
 - **MACRO page is a full editor now.** Left: your macros, with NEW, DUPLICATE, RENAME, DELETE, IMPORT, EXPORT.
   Right: the selected macro's steps, with RECORD, ADD KEY, ADD MOUSE, ADD DELAY, ADD TEXT, MOVE UP / DOWN,
@@ -439,13 +458,13 @@ sequence; SAVE makes it live (bind it on the BlackWidow page, press the key in N
 EXPORT then IMPORT the `.json` round-trips. Performance > START-UP shows GoXLR / MSI Afterburner as HELPING, not
 "Worth a look". A left-handed (swapped) mouse profile comes up swapped after a restart.
 
-## Build 22 (1.2.11): FIX DEAD RAZER DEVICES, and TURN ON RAZER SERVICES made safe
+## 1.2.11: FIX DEAD RAZER DEVICES, and TURN ON RAZER SERVICES made safe
 
 What happened: with Razer's filter drivers removed (the driver guide) and Synapse still installed, TURN ON RAZER
 SERVICES started Razer's services, those installed Razer's driver on the fly, and after the restart the Naga and
 the BlackWidow Lite were dead at sign-in (lit for a moment at boot, then dark). A Synapse reinstall did not repair
 the device entries; removing Razer's driver and the entries, so Windows set the devices up again on its own
-drivers, did (tools/FixRazer2.bat). Build 22 puts that into the app and closes the door it came through:
+drivers, did (tools/FixRazer2.bat). Version 1.2.11 puts that into the app and closes the door it came through:
 
 - **Performance > RAZER > FIX DEAD RAZER DEVICES**: runs `tools\fix-razer-input.ps1` (the FixRazer2 script,
   checked against the copy built into the exe) in a visible administrator PowerShell window. It lists every Razer
@@ -466,7 +485,7 @@ with Synapse installed and the filter drivers removed says "Not turned on: ..." 
 `razer restore: refused`). FIX DEAD RAZER DEVICES asks, opens the PowerShell window, LiteSynapse closes, the
 window ends with the green verdict, `FixRazer2-log.txt` is on the Desktop.
 
-## Build 21 (1.2.10): TURN ON RAZER SERVICES (undo the cleanup)
+## 1.2.10: TURN ON RAZER SERVICES (undo the cleanup)
 
 Performance > RAZER now has a **TURN ON RAZER SERVICES** button next to TURN OFF, so anything LiteSynapse disabled
 can be put back if you want to run Razer Synapse again:
@@ -478,7 +497,7 @@ can be put back if you want to run Razer Synapse again:
 - It does not add anything to LiteSynapse's own input path. Running Synapse again is what brings Synapse's
   behaviour back.
 
-## Build 20 (1.2.9): upgrade-path hardening (from the build 18 review)
+## 1.2.9: upgrade-path hardening (from the version 1.2.7 review)
 
 No change for a normal upgrade; these cover the edges an adversarial review found:
 
@@ -494,9 +513,9 @@ No change for a normal upgrade; these cover the edges an adversarial review foun
 is why the macro reads "Windows took 0 of 8" in CS2. Use a one-key jump bind (`bind "mouse5" "+jump"`) and release
 the grenade by hand; the macro stays for offline practice (Competitive safe OFF).
 
-## Build 19 (1.2.8): RESYNC MOUSE undoes everything Synapse changed
+## 1.2.8: RESYNC MOUSE undoes everything Synapse changed
 
-Build 17's RESYNC MOUSE only wrote the slot again, and the tilt stayed swapped: Razer Synapse also remaps the buttons
+Version 1.2.6's RESYNC MOUSE only wrote the slot again, and the tilt stayed swapped: Razer Synapse also remaps the buttons
 through Razer's filter driver (live while it runs, and in what it leaves in the driver), which the mouse's memory
 cannot override. RESYNC MOUSE now, in order:
 
@@ -508,9 +527,9 @@ cannot override. RESYNC MOUSE now, in order:
 The message after it says what it did. If Windows could not restart the mouse, it says so: unplug it, plug it back
 in and press RESYNC MOUSE again. A restart of Windows clears the filter driver too.
 
-## Build 18 (1.2.7): installed in Program Files, profiles in your AppData
+## 1.2.7: installed in Program Files, profiles in your AppData
 
-LiteSynapse runs as administrator (build 17), so its program files now live where only an administrator can change
+LiteSynapse runs as administrator (version 1.2.6), so its program files now live where only an administrator can change
 them: `C:\Program Files\LiteSynapse`. Your profiles, settings and log move to `%LOCALAPPDATA%\LiteSynapse\data`
 (Settings > OPEN CONFIG FOLDER opens it).
 
@@ -525,7 +544,7 @@ macros work, and LiteSynapse starts at sign-in.
 - The sign-in task is registered again for the new path. Apps & features lists LiteSynapse for the machine.
 - There is no folder choice in Setup any more: Program Files is the point.
 
-## Build 17 (1.2.6): LiteSynapse runs as administrator, so macros reach CS2; RESYNC MOUSE
+## 1.2.6: LiteSynapse runs as administrator, so macros reach CS2; RESYNC MOUSE
 
 **Tilt left / right swapped after opening Razer Synapse:** Synapse writes its own profiles into the Naga's memory
 and can leave it in driver mode. LiteSynapse still had slot 1 recorded as "CS2", so it switched to it without
@@ -548,10 +567,10 @@ writing ("switched, no write") and the mouse ran Synapse's version. Fixes:
   exe before it runs.
 - The installer opens the .NET download page through Explorer (not as administrator), does not hang when .NET is
   missing, and the uninstaller removes the sign-in task even if LiteSynapse itself cannot run.
-- Still to do (build 18): install into Program Files, so the program folder is not writable without administrator
+- Still to do (version 1.2.7): install into Program Files, so the program folder is not writable without administrator
   rights at all. Until then the hash check above is what protects the sign-in task.
 
-**Why:** build 16's log showed every macro firing and Windows refusing every key it sent
+**Why:** version 1.2.5's log showed every macro firing and Windows refusing every key it sent
 (`macro "W Jumpthrow": Windows took 0 of 8 key events (error 0)`). Windows only lets a program send keys into a
 window whose program has the same rights or fewer. Running as administrator, LiteSynapse can send keys into any game.
 
@@ -565,11 +584,11 @@ The macro lines should now say `Windows took 8 of 8` / `6 of 6`.
 - The installer runs as administrator too: it has to close an elevated LiteSynapse and register or remove the task.
   Uninstalling removes the task.
 - The version and build are in the title bar, next to GENERAL in Settings, and at the top of every session in the log
-  (`LiteSynapse 1.2.6 · build 17 started`).
+  (`LiteSynapse 1.2.6 started`).
 - On a standard (non-admin) Windows account, the UAC prompt asks for an administrator's password and LiteSynapse then
   runs as that account, with that account's profiles. This build is meant for an admin account.
 
-## Build 16 (1.2.5): your power plan is left alone, Competitive safe is easy to find, macros are logged
+## 1.2.5: your power plan is left alone, Competitive safe is easy to find, macros are logged
 
 **What to check first:** open CS2 (offline practice), press **Up arrow** and **Right arrow** a few times, leave CS2,
 then open Settings and read the log. Send the lines that start with `keyboard hook on:` and `macro "`.
@@ -611,7 +630,7 @@ then open Settings and read the log. Send the lines that start with `keyboard ho
 - PowerShell progress messages (the screens of `#< CLIXML ... Preparing modules for first use`) are switched off at
   the source and no longer logged.
 
-## Build 15 (1.2.4): a Performance tab that says ON/OFF and HELPING/HURTING, and reads back what is set
+## 1.2.4: a Performance tab that says ON/OFF and HELPING/HURTING, and reads back what is set
 
 **What to check first:** open Performance > WINDOWS on your already-tuned PC (builds up to 38: press **CHECK AS ADMIN**
 once).
@@ -640,7 +659,7 @@ optimizer did not set, or set differently - read the row before switching it.
 
 - Eight settings are commands with no readable value and always read blank. They are now read where
   Windows allows it (power plan, hibernation, Nagle, NIC power saving, DEP, HPET), read with administrator
-  rights by **CHECK AS ADMIN** (CHECK AGAIN after build 38) and at the end of every APPLY (dynamic tick, HPET, DEP, TCP auto-tuning),
+  rights by **CHECK AS ADMIN** (CHECK AGAIN after version 1.2.27) and at the end of every APPLY (dynamic tick, HPET, DEP, TCP auto-tuning),
   and otherwise show what LiteSynapse last set, saying so.
 - A setting that needs a restart and was changed this session says "takes effect after a restart".
 - Values another optimizer chose that are as good as ours count as applied (for example a priority of 2A
@@ -650,7 +669,7 @@ optimizer did not set, or set differently - read the row before switching it.
 - Start-up entries you turned off in Task Manager - including machine-wide ones and Startup-folder
   shortcuts - read OFF.
 - The Device page lists the mouse and keyboard without admin rights, reads them back in the same admin
-  run that changes them, and had CHECK AS ADMIN up to build 38.
+  run that changes them, and had CHECK AS ADMIN up to version 1.2.27.
 - The result line under the buttons names what did **not** change first, then the restart notice.
 
 ### Your CPU (Ryzen 9 7950X3D)
@@ -711,7 +730,7 @@ keeps Snap Tap and macros out of anti-cheat games. Leave it off only for offline
 Nothing here was seen on a real screen before shipping (it was built on Linux). A screenshot of anything
 clipped or wrong is the fastest fix.
 
-## Build 14 (1.2.3): latency audit, bug check, modern look
+## 1.2.3: latency audit, bug check, modern look
 
 **What to check first:** the window looks different (below), and nothing about play should feel different
 at all. If anything about input timing changed, that is a bug: say so.
@@ -739,9 +758,9 @@ at all. If anything about input timing changed, that is a bug: say so.
 None of the look was seen on a real screen before shipping (it was built on Linux). If anything is clipped,
 misaligned or hard to read, a screenshot of it is the fastest fix.
 
-## Build 13 (1.2.2)
+## 1.2.2
 
-Build 13 (1.2.2) is the first build with **no WebView2**. The window is WinForms throughout, which is the
+Version 1.2.2 is the first build with **no WebView2**. The window is WinForms throughout, which is the
 change to look at first: if frame times in CS2 were worse with the window open before, they should not be now,
 because nothing renders a browser any more.
 
@@ -900,13 +919,13 @@ no new tweak is applied; each step restores a Windows default.
 | 4 | **Settings → System scan → Scan now** | The "Harmful settings from other tools" card appears |
 | 5 | If it finds nothing | Good — nothing has messed with your PC. The card says so. |
 | 6 | If it finds something | Read the reason, tick it, **Repair selected**, restart |
-| 7 | Everything from build 9 | Unchanged |
+| 7 | Everything from version 1.1.8 | Unchanged |
 
 **Don't test Snap Tap or macros in Valve matchmaking or FACEIT.**
 
 ---
 
-# LiteSynapse 1.1.8 test build 9: System scan
+# LiteSynapse 1.1.8: System scan
 
 New tab: **Settings → System scan**. It looks at everything that starts with Windows, the background services
 worth turning off, and what is using your connection — and lets you switch things off from one list.
@@ -981,7 +1000,7 @@ log, Windows Update or the HID stack.
 | 6 | Open Task Manager → Startup apps | That entry shows as Disabled |
 | 7 | Tick a service (e.g. telemetry) and the Windows Update uploads box | One UAC prompt, then both are off |
 | 8 | **Scan again** | The changes show up |
-| 9 | Everything from build 8 | Unchanged |
+| 9 | Everything from version 1.1.7 | Unchanged |
 
 **Don't test Snap Tap or macros in Valve matchmaking or FACEIT.**
 
@@ -995,7 +1014,7 @@ log, Windows Update or the HID stack.
 
 ---
 
-# LiteSynapse 1.1.7 test build 8: Razer off for good, and the mouse at its fastest
+# LiteSynapse 1.1.7: Razer off for good, and the mouse at its fastest
 
 Settings → Performance now has two cards: **Device latency** (new) and **Razer leftovers** (wider).
 
@@ -1037,7 +1056,7 @@ DPI advice (400 at 1080p, 800 at 1440p, 1600 at 4K) is your call per profile.
 
 ## Also in this build
 
-The optimization work from build 7 is in here too: one command to the mouse per game switch, repeated
+The optimization work from version 1.1.6 is in here too: one command to the mouse per game switch, repeated
 foreground events cost nothing, device work below your game's threads, and memory given back when the window
 closes.
 
@@ -1077,9 +1096,9 @@ Everything here is reversible in Windows:
 
 ---
 
-# LiteSynapse 1.1.6 test build 7: the optimization pass
+# LiteSynapse 1.1.6: the optimization pass
 
-Build 7 is about doing less: fewer commands to the mouse, less work when a game comes to the front, and less
+Version 1.1.6 is about doing less: fewer commands to the mouse, less work when a game comes to the front, and less
 memory held while you play. Nothing about how you use it changed.
 
 ## Fewer commands to the mouse
@@ -1092,7 +1111,7 @@ the slot switch.
   the DPI command is not needed. LiteSynapse just remembers the value.
 - The polling rate is not part of a slot (its command carries no slot number), so a slot switch cannot change
   it and it is no longer re-sent afterwards.
-- The lighting is already in the slot too (build 6 stopped re-sending it after a switch).
+- The lighting is already in the slot too (version 1.1.5 stopped re-sending it after a switch).
 
 So an alt-tab into CS2 and back is about 10 ms of USB traffic instead of about 90 ms, and none of it lands
 while the game is loading its first frames.
@@ -1142,7 +1161,7 @@ is plugged in, or you use the window.
 | 4 | Open Task Manager, watch LiteSynapse while playing | 0% CPU except at the moment of a switch |
 | 5 | Open the window, close it, look at the memory column | It drops back after closing |
 | 6 | **Settings → Performance → Check now** | Still finds the services, the task and the autostart |
-| 7 | Everything from build 6 | Unchanged |
+| 7 | Everything from version 1.1.5 | Unchanged |
 
 **Don't test Snap Tap or macros in Valve matchmaking or FACEIT.**
 
@@ -1152,9 +1171,9 @@ is plugged in, or you use the window.
 
 ---
 
-# LiteSynapse 1.1.5 test build 6: what to try
+# LiteSynapse 1.1.5: what to try
 
-Build 6 is the bug-test build: two full review rounds over the whole app (CS2 and anti-cheat, latency,
+Version 1.1.5 is the bug-test build: two full review rounds over the whole app (CS2 and anti-cheat, latency,
 Windows, the mouse protocol, threading, the window), each finding checked a second time before it was fixed.
 Nothing here changes how you use LiteSynapse; it fixes things that could have bitten you.
 
@@ -1218,9 +1237,9 @@ multi-action binds on its official servers. Use a practice or offline server.
 
 ---
 
-# LiteSynapse 1.1.4 test build 5: what to try
+# LiteSynapse 1.1.4: what to try
 
-New in build 5: **lighting per zone**. **Mouse → Lighting** has a **Zone** row: All, Scroll wheel, Logo, Side panel.
+New in version 1.1.4: **lighting per zone**. **Mouse → Lighting** has a **Zone** row: All, Scroll wheel, Logo, Side panel.
 
 - Pick a zone, then an effect, color and brightness: only that zone changes. A green dot marks zones with their
   own lighting, and **Same as the rest** puts a zone back in line with the others.
@@ -1235,15 +1254,15 @@ New in build 5: **lighting per zone**. **Mouse → Lighting** has a **Zone** row
 | 3 | Zone **All** → green | Every zone is green again |
 | 4 | Switch to another profile and back | Each profile keeps its own zone colors |
 
-Everything from build 4 below still applies.
+Everything from version 1.1.3 below still applies.
 
 ---
 
-# LiteSynapse 1.1.3 test build 4: what to try
+# LiteSynapse 1.1.3: what to try
 
-Build 4 fixes what your build 2 and 3 logs showed:
+Version 1.1.3 fixes what your 1.1.1 and 1.1.2 logs showed:
 
-- **Your own slots stay untouched.** Build 3 kept running from slot 3 when it held the same profile, and color
+- **Your own slots stay untouched.** Version 1.1.2 kept running from slot 3 when it held the same profile, and color
   clicks were saved into it. Now LiteSynapse always runs from its own slots 1 and 2 and puts the mouse back on
   your slot when you exit.
 - **Warns when Razer Synapse is running.** Synapse can change the lights and switch slots behind LiteSynapse's
@@ -1252,7 +1271,7 @@ Build 4 fixes what your build 2 and 3 logs showed:
   "LiteSynapse" switches back.
 - Quieter log: no "0F/84 failed" lines from Detect zones, Razer checks logged only when something changed.
 
-Everything from build 3 below still applies.
+Everything from version 1.1.2 below still applies.
 
 ## Install
 
@@ -1262,7 +1281,7 @@ Everything from build 3 below still applies.
 2. Quit Razer Synapse fully (tray icon → **Quit**) so it can't fight over the mouse and keyboard.
 3. Click **Finish** with "Launch" ticked.
 
-## What changed in build 3
+## What changed in version 1.1.2
 
 - **Buttons are what they are, and you remap them.** No button calibration anymore: the Calibration tab is gone
   and **Mouse → Buttons** is now **Customize**, like Synapse.
@@ -1278,7 +1297,7 @@ Everything from build 3 below still applies.
 - **New logo** (your round "RzR optimizer" badge, background removed) on the tray icon, the taskbar, the
   installer and the sidebar. The tray uses a simplified version because the text is too small to read at that size.
 
-## From build 2 (still applies)
+## From version 1.1.1 (still applies)
 
 - The mouse runs the profile LiteSynapse shows. On the desktop that's your starting profile; in a linked game,
   the game's profile; after you click a profile, that one. Remaps, DPI, polling and lighting apply right away.

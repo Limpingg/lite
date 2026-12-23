@@ -450,7 +450,7 @@ internal class MainForm : Form
 		};
 		MainForm mainForm = this;
 		this.app = app;
-		base.Text = "LiteSynapse " + AppInfo.Text;
+		base.Text = "LiteSynapse " + AppInfo.Version;
 		base.Icon = AppIcon.Icon();
 		// Remembered size, scaled for this display's DPI and clamped to the work area: at 125% on a 1366x768
 		// laptop the old fixed 1180x780 opened taller than the screen every time.
@@ -522,6 +522,7 @@ internal class MainForm : Form
 		BuildMemory();
 		top.Changed += () =>
 		{
+			mainForm.HoldPage();
 			mainForm.SetPills();
 			mainForm.ShowPage();
 		};
@@ -568,7 +569,8 @@ internal class MainForm : Form
 		base.FormClosed += (object? _1, FormClosedEventArgs _2) =>
 		{
 			app.Changed -= onChanged;
-			// Only the page on screen belongs to the window; the others keep their window handles, and so their memory.
+			warm?.Dispose();
+			// Pages that were never opened do not belong to the window, which so does not dispose them.
 			foreach (Panel page in new Panel[10] { pHome, pMacro, pGames, pSettings, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib, pKbCustom, pKbLight })
 			{
 				if (page.Parent == null)
@@ -580,6 +582,9 @@ internal class MainForm : Form
 			StopFinding();
 			tips.Dispose();
 		};
+		host.Controls.Add(assign);
+		host.Controls.Add(memPanel);
+		assign.Hide();
 		SetPills();
 		ShowPage();
 	}
@@ -595,6 +600,7 @@ internal class MainForm : Form
 		base.OnShown(e);
 		shownState = base.WindowState;
 		HookForeground();
+		StartWarming();
 		// Put focus on the top tab strip so there is a visible focus ring to Tab from - the window is usable
 		// with no mouse (the user's fallback if the mouse breaks).
 		if (top.CanFocus)
@@ -686,6 +692,99 @@ internal class MainForm : Form
 		return new Size(Math.Min(size.Width, area.Width), Math.Min(size.Height, area.Height));
 	}
 
+	// ---- Pages made ready ahead ------------------------------------------------------------------------
+
+	private System.Windows.Forms.Timer warm;
+
+	// The first opening of a page is the slow one: Windows makes a window for every control on it. While nobody touches the
+	// mouse or keyboard, the pages that were not opened yet get that behind them, one small step at a time.
+	private void StartWarming()
+	{
+		if (warm != null)
+		{
+			return;
+		}
+		Queue<Action> steps = new Queue<Action>();
+		foreach (Panel page in new Panel[9] { pMacro, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib, pKbCustom, pKbLight, pSettings, pGames })
+		{
+			steps.Enqueue(() => Warm(page));
+		}
+		steps.Enqueue(FillCalibration);
+		steps.Enqueue(() => perf ??= new PerfPage(app, this));
+		steps.Enqueue(() => Warm(perf.Page(0)));
+		steps.Enqueue(() =>
+		{
+			if (shownLog == null)
+			{
+				LoadLog();
+			}
+		});
+		steps.Enqueue(() =>
+		{
+			if (shownPage != pGames && gamesShown == null)
+			{
+				FillGames();
+				foreach (GameRowPanel row in GameRows().Where((GameRowPanel r) => r.Fill != null && r.Top < 2 * gamesList.ClientSize.Height).ToList())
+				{
+					steps.Enqueue(() =>
+					{
+						if (!row.IsDisposed)
+						{
+							row.EnsureFilled();
+							MakeWindows(row);
+						}
+					});
+				}
+			}
+		});
+		warm = new System.Windows.Forms.Timer { Interval = 60 };
+		warm.Tick += (object _, EventArgs _) =>
+		{
+			if (closing || steps.Count == 0)
+			{
+				warm.Stop();
+				return;
+			}
+			// Never during a game, and not under someone's hands: it can wait.
+			if (app.InGame || !base.Visible || base.WindowState == FormWindowState.Minimized || !base.CanFocus || Native.InputIdleMs() < 250)
+			{
+				return;
+			}
+			try
+			{
+				steps.Dequeue()();
+			}
+			catch (Exception ex)
+			{
+				Cfg.Log("window: page made ready ahead: " + ex.Message);
+			}
+		};
+		warm.Start();
+	}
+
+	private void Warm(Panel page)
+	{
+		if (page.Parent != null)
+		{
+			return;
+		}
+		page.Visible = false;
+		page.Bounds = host.ClientRectangle;
+		host.Controls.Add(page);
+		MakeWindows(page);
+		page.PerformLayout();
+	}
+
+	// Asking for a control's handle is what makes its window.
+	private static void MakeWindows(Control c)
+	{
+		_ = c.Handle;
+		foreach (Control child in c.Controls)
+		{
+			MakeWindows(child);
+		}
+	}
+
 	// ---- Close when a game comes to the front ----------------------------------------------------------
 
 	// The whole point of this app is that nothing of it costs anything while you play, and a window sitting
@@ -761,6 +860,7 @@ internal class MainForm : Form
 	{
 		top.Selected = page;
 		((Control)top).Invalidate();
+		HoldPage();
 		SetPills();
 		pills.Selected = Math.Min(tab, Math.Max(0, pills.Items.Length - 1));
 		((Control)pills).Invalidate();
@@ -838,7 +938,67 @@ internal class MainForm : Form
 		};
 	}
 
+	// The page on screen.
+	private Panel shownPage;
+
+	// The page area is neither drawn nor laid out: from HoldPage until the new page is in place.
+	private bool pageHeld;
+
+	private bool pageUndrawn;
+
+	// Before a page change that also shows or hides the bar above: the old page would be laid out for the new height just to
+	// be hidden, and Windows works out what is visible again for every control that comes or goes.
+	private void HoldPage()
+	{
+		if (pageHeld)
+		{
+			return;
+		}
+		pageHeld = true;
+		host.SuspendLayout();
+		pageUndrawn = host.IsHandleCreated && host.Visible;
+		if (pageUndrawn)
+		{
+			Native.PauseDrawing(host.Handle);
+		}
+	}
+
+	private void ReleasePage()
+	{
+		if (!pageHeld)
+		{
+			return;
+		}
+		pageHeld = false;
+		host.ResumeLayout(performLayout: true);
+		if (pageUndrawn)
+		{
+			Native.ResumeDrawing(host.Handle);
+		}
+	}
+
 	private void ShowPage()
+	{
+		HoldPage();
+		try
+		{
+			SwitchPage();
+		}
+		finally
+		{
+			ReleasePage();
+		}
+		((Control)memBtn).Visible = IsMouse;
+		if (top.Selected == PagePerf)
+		{
+			ShowAutoOff();
+			perf.Show(pills.Selected);
+			return;
+		}
+		LoadAll();
+	}
+
+	private void SwitchPage()
 	{
 		if (top.Selected == PagePerf)
 		{
@@ -866,20 +1026,21 @@ internal class MainForm : Form
 			}, 
 		};
 		StopFinding();
-		((Control)host).Controls.Clear();
-		((Control)host).Controls.Add((Control)(object)page);
-		((Control)host).Controls.Add((Control)(object)assign);
-		((Control)host).Controls.Add((Control)(object)memPanel);
+		if (page != shownPage)
+		{
+			// Pages stay in the window and are only hidden: taking one out and putting it back makes Windows move and lay out
+			// every control on it. The new one is there before the old one goes, so nothing shows through.
+			Panel old = shownPage;
+			shownPage = page;
+			page.Visible = true;
+			if (page.Parent != host)
+			{
+				host.Controls.Add(page);
+			}
+			old?.Hide();
+		}
 		((Control)assign).Hide();
 		((Control)memPanel).Hide();
-		((Control)memBtn).Visible = IsMouse;
-		if (top.Selected == PagePerf)
-		{
-			ShowAutoOff();
-			perf.Show(pills.Selected);
-			return;
-		}
-		LoadAll();
 	}
 
 	// Windows tools by full path: LiteSynapse runs as administrator, and a bare name is looked up in its own
@@ -1144,11 +1305,17 @@ internal class MainForm : Form
 			PillButton pick = Ui.Fit(new PillButton { Text = "PICK GAME" }, Px(24));
 			PillButton edit = Ui.Fit(new PillButton { Text = "EDIT" }, Px(24));
 			PillButton del = Ui.Fit(new PillButton { Text = "REMOVE" }, Px(24));
-			ToolTip tip = new ToolTip();
-			tip.SetToolTip(pick, "Add a game that is running now");
-			tip.SetToolTip(edit, "Type the game's program files");
-			tip.SetToolTip(del, "Stop loading this profile by itself");
-			row.Disposed += (object _, EventArgs _) => tip.Dispose();
+			// The window's one tooltip: one for each row is a window for each row.
+			tips.SetToolTip(pick, "Add a game that is running now");
+			tips.SetToolTip(edit, "Type the game's program files");
+			tips.SetToolTip(del, "Stop loading this profile by itself");
+			row.Disposed += (object _, EventArgs _) =>
+			{
+				// Or it would keep the buttons of rows that are gone.
+				tips.SetToolTip(pick, null);
+				tips.SetToolTip(edit, null);
+				tips.SetToolTip(del, null);
+			};
 			pick.Click += (object _, EventArgs _) => PickProgram(g);
 			edit.Click += (object _, EventArgs _) => EditPrograms(g);
 			del.Click += (object _, EventArgs _) =>
@@ -1326,7 +1493,7 @@ internal class MainForm : Form
 		((Control)card).Height = Px(300);
 		Card card2 = card;
 		// Which build this is, beside the card's title.
-		Label ver = Lbl("LiteSynapse " + AppInfo.Text, Theme.Dim, 9.5f);
+		Label ver = Lbl("LiteSynapse " + AppInfo.Version, Theme.Dim, 9.5f);
 		((Control)ver).BackColor = Theme.Card;
 		((Control)ver).Location = new Point(Px(40) + (int)Tx.Measure("GENERAL", Theme.P(11f, (FontStyle)0)).Width + Px(18), Px(37));
 		((Control)card2).Controls.Add((Control)(object)ver);
@@ -2937,25 +3104,7 @@ internal class MainForm : Form
 			// Only when it is on screen: this runs on every page and profile change, and filling the table is slow.
 			if (IsMouse && pills.Selected == 3)
 			{
-				gridCalib.Rows.Clear();
-				string[] buttonIds = InputEngine.ButtonIds;
-				foreach (string id in buttonIds)
-				{
-					DataGridViewRowCollection rows = gridCalib.Rows;
-					string text2 = ((!id.StartsWith("Side")) ? (id switch
-					{
-						"TiltL" => "Wheel tilt left", 
-						"TiltR" => "Wheel tilt right", 
-						"Scroll" => "Scroll click", 
-						"M1" => "M1 (upper)", 
-						_ => "M2 (lower)", 
-					}) : ("Side " + id.Substring(4)));
-					rows.Add(new object[2]
-					{
-						text2,
-						CalibratedLabel(id) ?? "not calibrated"
-					});
-				}
+				FillCalibration();
 			}
 			// The profile's own values, not HID reads: this runs on the UI thread on every profile change (also
 			// while a game is in front), and every device transfer belongs to the Service's device worker.
@@ -2972,7 +3121,19 @@ internal class MainForm : Form
 			if (top.Selected == 5)
 			{
 				ShowSettingsState();
-				LoadLog();
+				if (shownLog == null && IsHandleCreated)
+				{
+					// The first time Windows has to wrap all of it: after the page is on screen.
+					BeginInvoke(() =>
+					{
+						Update();
+						LoadLog();
+					});
+				}
+				else
+				{
+					LoadLog();
+				}
 			}
 			if (top.Selected == 2)
 			{
@@ -3059,6 +3220,44 @@ internal class MainForm : Form
 		gamesList.Invalidate(invalidateChildren: true);
 	}
 
+	private void FillCalibration()
+	{
+		List<object[]> want = new List<object[]>();
+		string[] buttonIds = InputEngine.ButtonIds;
+		foreach (string id in buttonIds)
+		{
+			string text2 = ((!id.StartsWith("Side")) ? (id switch
+			{
+				"TiltL" => "Wheel tilt left", 
+				"TiltR" => "Wheel tilt right", 
+				"Scroll" => "Scroll click", 
+				"M1" => "M1 (upper)", 
+				_ => "M2 (lower)", 
+			}) : ("Side " + id.Substring(4)));
+			want.Add(new object[2]
+			{
+				text2,
+				CalibratedLabel(id) ?? "not calibrated"
+			});
+		}
+		// Usually it already says all this, and making the rows again is slow.
+		if (gridCalib.Rows.Count != want.Count)
+		{
+			gridCalib.Rows.Clear();
+			want.ForEach((object[] r) => gridCalib.Rows.Add(r));
+		}
+		for (int i = 0; i < want.Count; i++)
+		{
+			if (!Equals(gridCalib.Rows[i].Cells[1].Value, want[i][1]))
+			{
+				gridCalib.Rows[i].Cells[1].Value = want[i][1];
+			}
+		}
+	}
+
+	// What the log box holds.
+	private string shownLog;
+
 	private void LoadLog()
 	{
 		// Not while minimised, hidden or with a game in front: a game starting raises several changes at once,
@@ -3072,13 +3271,26 @@ internal class MainForm : Form
 			if (!File.Exists(Cfg.LogFile))
 			{
 				((Control)txtLog).Text = "(empty)";
+				shownLog = null;
 				return;
 			}
 			// Only the last lines, not the whole file (it grows to 1 MB): this is the UI thread.
 			string text = Cfg.ReadLogTail(200).Replace("\n", Environment.NewLine);
-			if (text != ((Control)txtLog).Text)
+			// Usually nothing or a few lines are new. Now and then from scratch, so the box does not grow for ever.
+			string added = (shownLog?.Length < 300000) ? LogTail.Added(shownLog, text) : null;
+			if (added == "")
+			{
+				return;
+			}
+			if (added != null)
+			{
+				txtLog.AppendText(added);
+				shownLog += added;
+			}
+			else
 			{
 				((Control)txtLog).Text = text;
+				shownLog = text;
 				((TextBoxBase)txtLog).SelectionStart = ((TextBoxBase)txtLog).TextLength;
 				((TextBoxBase)txtLog).ScrollToCaret();
 			}

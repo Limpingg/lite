@@ -129,6 +129,27 @@ internal static class Native
 	[DllImport("user32")]
 	private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
 
+	[DllImport("user32", EntryPoint = "SendMessageW")]
+	private static extern nint SendMessage(nint h, int message, nint w, nint l);
+
+	[DllImport("user32")]
+	private static extern bool RedrawWindow(nint h, nint area, nint region, uint flags);
+
+	private const int WmSetRedraw = 0x000B;
+
+	// The window and everything in it is not drawn until ResumeDrawing, which draws all of it once.
+	public static void PauseDrawing(nint h)
+	{
+		SendMessage(h, WmSetRedraw, 0, 0);
+	}
+
+	public static void ResumeDrawing(nint h)
+	{
+		SendMessage(h, WmSetRedraw, 1, 0);
+		// RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME (scroll bars and borders too).
+		RedrawWindow(h, 0, 0, 0x0001 | 0x0004 | 0x0080 | 0x0400);
+	}
+
 	// Milliseconds since the last mouse or keyboard input.
 	public static int InputIdleMs()
 	{

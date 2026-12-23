@@ -684,7 +684,7 @@ Section "${APP_NAME}" SecMain
       !insertmacro LOG "Moved from the per-user install in $OldInstall: program files removed, data folder kept as a backup"
     ${EndIf}
   ${EndIf}
-  ; The old per-user Apps & features entry (the new one is under HKLM): always, including a build-17 install that
+  ; The old per-user Apps & features entry (the new one is under HKLM): always, including a version 1.2.6 install that
   ; was in this same Program Files folder, so the list never shows two LiteSynapse entries.
   DeleteRegKey HKCU "${UNINST_KEY}"
 

@@ -12,11 +12,83 @@ internal class MouseSideView : MouseView
 	{
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
-		Theme.DotGrid(g, base.ClientRectangle);
 		hits.Clear();
 		float cx = (float)base.Width / 2f;
 		float cy = (float)base.Height / 2f - Theme.Px(4f);
 		float s = Math.Clamp((float)base.Height / 380f, Theme.Px(0.8f), Theme.Px(1.5f));
+		body.Draw(g, base.Size, (Graphics to) => DrawBody(to, cx, cy, s));
+		Font f = Theme.P(12f, (FontStyle)1);
+		try
+		{
+			Font cf = Theme.P(10f, (FontStyle)1);
+			try
+			{
+				SolidBrush cb = new SolidBrush(Color.FromArgb(24, 24, 24));
+				try
+				{
+					float rowGap = Math.Min(Theme.Px(58f), (float)(base.Height - Theme.Px(90)) / 6f);
+					float top = cy - rowGap * 2.5f;
+					for (int i = 0; i < 12; i++)
+					{
+						bool left = i < 6;
+						int row = (left ? i : (i - 6));
+						float y = top + (float)row * rowGap;
+						float ccx = (left ? (cx - 175f * Math.Max(s, Theme.Px(0.9f))) : (cx + 175f * Math.Max(s, Theme.Px(0.9f))));
+						string id = "Side" + (i + 1);
+						bool hot = Hot(id);
+						RectangleF circle = new RectangleF(ccx - Theme.Px(16f), y - Theme.Px(16f), Theme.Px(32f), Theme.Px(32f));
+						g.FillEllipse((Brush)(object)cb, circle);
+						Pen rp2 = new Pen(hot ? Theme.Green : Color.FromArgb(120, 120, 120), hot ? Theme.Px(2f) : Theme.Px(1.3f));
+						try
+						{
+							g.DrawEllipse(rp2, circle);
+						}
+						finally
+						{
+							((IDisposable)rp2)?.Dispose();
+						}
+						Tx.Center(g, (i + 1).ToString(), cf, Color.White, circle);
+						bool mapped = Profile != null && Profile.Buttons.ContainsKey(id);
+						string text = KeyLabels.For(Profile, id, BaseLabel?.Invoke(id) ?? KeyLabels.Factory(id));
+						bool deadMacro = mapped && ProtectedGame && KeyTarget.IsMacro(Profile.Buttons[id].Key);
+						SizeF size = Tx.Measure(text, f);
+						// A long macro name stays inside the window and ends in "...".
+						size.Width = Math.Min(size.Width, Math.Max(Theme.Px(40f), left ? (ccx - Theme.Px(36f)) : (base.Width - ccx - Theme.Px(36f))));
+						float tx = (left ? (ccx - Theme.Px(28f) - size.Width) : (ccx + Theme.Px(28f)));
+						RectangleF rect2 = new RectangleF(tx, y - size.Height / 2f, size.Width, size.Height);
+						Tx.Left(g, text, f, deadMacro ? Theme.Amber : mapped ? Theme.Green : Theme.Text, RectangleF.Inflate(rect2, Theme.Px(2f), Theme.Px(2f)));
+						hits.Add((RectangleF.Union(RectangleF.Inflate(rect2, Theme.Px(8f), Theme.Px(6f)), circle), id));
+					}
+				}
+				finally
+				{
+					((IDisposable)cb)?.Dispose();
+				}
+			}
+			finally
+			{
+			}
+		}
+		finally
+		{
+		}
+	}
+
+	private readonly Picture body = new Picture();
+
+	protected override void Dispose(bool disposing)
+	{
+		if (disposing)
+		{
+			body.Dispose();
+		}
+		base.Dispose(disposing);
+	}
+
+	// The mouse without its labels: the same picture until the window changes size.
+	private void DrawBody(Graphics g, float cx, float cy, float s)
+	{
+		Theme.DotGrid(g, base.ClientRectangle);
 		GraphicsPath path = new GraphicsPath();
 		try
 		{
@@ -77,61 +149,6 @@ internal class MouseSideView : MouseView
 							((IDisposable)rp)?.Dispose();
 						}
 					}
-				}
-				Font f = Theme.P(12f, (FontStyle)1);
-				try
-				{
-					Font cf = Theme.P(10f, (FontStyle)1);
-					try
-					{
-						SolidBrush cb = new SolidBrush(Color.FromArgb(24, 24, 24));
-						try
-						{
-							float rowGap = Math.Min(Theme.Px(58f), (float)(base.Height - Theme.Px(90)) / 6f);
-							float top = cy - rowGap * 2.5f;
-							for (int i = 0; i < 12; i++)
-							{
-								bool left = i < 6;
-								int row = (left ? i : (i - 6));
-								float y = top + (float)row * rowGap;
-								float ccx = (left ? (cx - 175f * Math.Max(s, Theme.Px(0.9f))) : (cx + 175f * Math.Max(s, Theme.Px(0.9f))));
-								string id = "Side" + (i + 1);
-								bool hot = Hot(id);
-								RectangleF circle = new RectangleF(ccx - Theme.Px(16f), y - Theme.Px(16f), Theme.Px(32f), Theme.Px(32f));
-								g.FillEllipse((Brush)(object)cb, circle);
-								Pen rp2 = new Pen(hot ? Theme.Green : Color.FromArgb(120, 120, 120), hot ? Theme.Px(2f) : Theme.Px(1.3f));
-								try
-								{
-									g.DrawEllipse(rp2, circle);
-								}
-								finally
-								{
-									((IDisposable)rp2)?.Dispose();
-								}
-								Tx.Center(g, (i + 1).ToString(), cf, Color.White, circle);
-								bool mapped = Profile != null && Profile.Buttons.ContainsKey(id);
-								string text = KeyLabels.For(Profile, id, BaseLabel?.Invoke(id) ?? KeyLabels.Factory(id));
-								bool deadMacro = mapped && ProtectedGame && KeyTarget.IsMacro(Profile.Buttons[id].Key);
-								SizeF size = Tx.Measure(text, f);
-								// A long macro name stays inside the window and ends in "...".
-								size.Width = Math.Min(size.Width, Math.Max(Theme.Px(40f), left ? (ccx - Theme.Px(36f)) : (base.Width - ccx - Theme.Px(36f))));
-								float tx = (left ? (ccx - Theme.Px(28f) - size.Width) : (ccx + Theme.Px(28f)));
-								RectangleF rect2 = new RectangleF(tx, y - size.Height / 2f, size.Width, size.Height);
-								Tx.Left(g, text, f, deadMacro ? Theme.Amber : mapped ? Theme.Green : Theme.Text, RectangleF.Inflate(rect2, Theme.Px(2f), Theme.Px(2f)));
-								hits.Add((RectangleF.Union(RectangleF.Inflate(rect2, Theme.Px(8f), Theme.Px(6f)), circle), id));
-							}
-						}
-						finally
-						{
-							((IDisposable)cb)?.Dispose();
-						}
-					}
-					finally
-					{
-					}
-				}
-				finally
-				{
 				}
 			}
 			finally

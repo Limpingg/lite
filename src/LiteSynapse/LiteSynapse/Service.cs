@@ -275,7 +275,7 @@ internal sealed class Service
 		ActiveMouse = DefaultMouse;
 		ActiveKeyboard = DefaultKeyboard;
 		lastGameProfile = settings.LastGameProfile;
-		Cfg.Log("LiteSynapse " + AppInfo.Text + " started" + (selfElevated ? ", running as administrator" : ""));
+		Cfg.Log("LiteSynapse " + AppInfo.Version + " started" + (selfElevated ? ", running as administrator" : ""));
 	}
 
 	private static bool SafeIsElevated()
@@ -397,7 +397,7 @@ internal sealed class Service
 				rule.KeyboardProfile = "";
 			}
 		}
-		// Test build 1 offered reactive and starlight, which the BlackWidow Lite does not have: show static instead.
+		// The first test version offered reactive and starlight, which the BlackWidow Lite does not have: show static instead.
 		bool effectsFixed = false;
 		foreach (KbProfile kb in s.Keyboard)
 		{
