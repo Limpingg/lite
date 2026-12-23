@@ -40,7 +40,11 @@ internal class Toggle : PressControl
 		Theme.Quality(g);
 		g.Clear(Behind);
 		// Windows 11 style: off is an outlined track with a grey knob, on is the accent with a dark knob.
-		using GraphicsPath path = Theme.Round(new RectangleF(Theme.Px(1f), Theme.Px(2f), base.Width - Theme.Px(3f), base.Height - Theme.Px(5f)), (base.Height - Theme.Px(5f)) / 2f);
+		// The track's box, in whole pixels at every scale. Off, the path is the middle of its outline, half a line in,
+		// so that the outline lies on whole pixels inside the box instead of across its edge.
+		RectangleF track = new RectangleF(Theme.Px(1), Theme.Px(2), base.Width - Theme.Px(3), base.Height - Theme.Px(5));
+		float line = Theme.Whole(1f);
+		using GraphicsPath path = on ? Theme.Round(track, track.Height / 2f) : Theme.Round(Theme.Inside(track, line), (track.Height - line) / 2f);
 		// A switch that cannot be used must not look like one that can: muted, whatever its position.
 		Color onColor = base.Enabled ? Theme.Green : Theme.GreenDark;
 		using (SolidBrush fill = new SolidBrush(on ? onColor : Theme.Raised))
@@ -49,19 +53,19 @@ internal class Toggle : PressControl
 		}
 		if (!on)
 		{
-			using Pen edge = new Pen(Color.FromArgb(110, 110, 116), Theme.Px(1f));
+			using Pen edge = new Pen(Color.FromArgb(110, 110, 116), line);
 			g.DrawPath(edge, path);
 		}
-		float d = base.Height - Theme.Px(11f);
-		float x = on ? (base.Width - d - Theme.Px(6f)) : Theme.Px(5f);
+		// The knob, the same distance from the track's edge above, below and at its side.
+		float d = track.Height - 2 * Theme.Px(3);
+		float x = on ? (track.Right - Theme.Px(4) - d) : (track.X + Theme.Px(4));
 		using SolidBrush knob = new SolidBrush(on ? Color.Black : (base.Enabled ? Color.FromArgb(200, 200, 205) : Color.FromArgb(110, 110, 116)));
-		g.FillEllipse(knob, x, Theme.Px(5f), d, d);
+		g.FillEllipse(knob, x, track.Y + Theme.Px(3), d, d);
 		// Keyboard focus ring: a faint accent outline around the whole switch, only when it has focus.
 		if (base.Focused && base.Enabled)
 		{
-			using GraphicsPath ring = Theme.Round(new RectangleF(Theme.Px(0.5f), Theme.Px(1f), base.Width - Theme.Px(2f), base.Height - Theme.Px(3f)), (base.Height - Theme.Px(3f)) / 2f);
-			using Pen rp = new Pen(Theme.Green, Theme.Px(1.4f));
-			g.DrawPath(rp, ring);
+			RectangleF around = RectangleF.Inflate(track, Theme.Px(1), Theme.Px(1));
+			Theme.FocusRing(g, around, around.Height / 2f);
 		}
 	}
 

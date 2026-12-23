@@ -5,11 +5,15 @@ namespace LiteSynapse;
 
 internal static class Icons
 {
+	// An SD card, 16 x 21 pixels at scale 1, its top left corner at x, y. All of it is put on whole pixels: the card's
+	// edges, the four contacts and the label. Drawn at fractions, each contact was a grey smear of a different kind.
 	public static void SdCard(Graphics g, float x, float y, float scale, Color body, Color? dot = null)
 	{
-		float w = 16f * scale;
-		float h = 21f * scale;
-		float c = 5f * scale;
+		x = Pixel(x);
+		y = Pixel(y);
+		float w = Pixel(16f * scale);
+		float h = Pixel(21f * scale);
+		float c = Pixel(5f * scale);
 		PointF[] pts = new PointF[5]
 		{
 			new PointF(x, y + c),
@@ -27,23 +31,20 @@ internal static class Icons
 		{
 			((IDisposable)b)?.Dispose();
 		}
-		Pen pin = new Pen(Color.FromArgb(70, 70, 70), Math.Max(1f, 1.6f * scale));
-		try
-		{
-			for (int i = 0; i < 4; i++)
-			{
-				float px = x + (3.2f + (float)i * 3.2f) * scale;
-				g.DrawLine(pin, px, y + 2.5f * scale, px, y + 8f * scale);
-			}
-		}
-		finally
-		{
-			((IDisposable)pin)?.Dispose();
-		}
 		SolidBrush lab = new SolidBrush(Color.FromArgb(70, 70, 70));
 		try
 		{
-			g.FillRectangle((Brush)(object)lab, x + 3f * scale, y + 12f * scale, 10f * scale, 5.5f * scale);
+			// Four contacts, each as wide as the others and as far apart, the row of them in the middle of the card.
+			(float pin, float step, float first) = Pixels.Contacts(scale, w);
+			first += x;
+			float top = y + Pixel(2.5f * scale);
+			float bottom = y + Pixel(8f * scale);
+			for (int i = 0; i < 4; i++)
+			{
+				g.FillRectangle((Brush)(object)lab, first + (float)i * step, top, pin, bottom - top);
+			}
+			float side = Pixel(3f * scale);
+			g.FillRectangle((Brush)(object)lab, x + side, y + Pixel(12f * scale), w - 2f * side, Pixel(5.5f * scale));
 		}
 		finally
 		{
@@ -73,5 +74,10 @@ internal static class Icons
 		{
 			((IDisposable)ring)?.Dispose();
 		}
+	}
+
+	private static float Pixel(float v)
+	{
+		return (float)Math.Round(v, MidpointRounding.AwayFromZero);
 	}
 }

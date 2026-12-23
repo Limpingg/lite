@@ -22,11 +22,11 @@ internal sealed class MacroPage : Panel
 
 	private readonly ListBox lstSteps = new ListBox();
 
-	private readonly Label lblName = new Label();
+	private readonly Label lblName = new SmoothLabel();
 
-	private readonly Label lblInfo = new Label();
+	private readonly Label lblInfo = new SmoothLabel();
 
-	private readonly Label lblBinds = new Label();
+	private readonly Label lblBinds = new SmoothLabel();
 
 	private readonly PillButton btnSave;
 
@@ -808,6 +808,7 @@ internal sealed class MacroPage : Panel
 				return;
 			}
 			bool sel = (d.State & DrawItemState.Selected) != 0;
+			Theme.Type(d.Graphics);
 			using (SolidBrush bg = new SolidBrush(sel ? Color.FromArgb(40, 40, 40) : Theme.Card))
 			{
 				d.Graphics.FillRectangle((Brush)(object)bg, d.Bounds);

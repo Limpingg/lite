@@ -19,7 +19,7 @@ internal static class MacroCapture
 		vk = 0;
 		ext = false;
 		Form dlg = Dialog("Add a key", Theme.Px(380), Theme.Px(260));
-		Label help = new Label
+		Label help = new SmoothLabel
 		{
 			Text = "Press the key to add. It is added as a press and a release.",
 			AutoSize = false,
@@ -93,7 +93,7 @@ internal static class MacroCapture
 	public static DialogResult AskRecording(IWin32Window owner, string macro)
 	{
 		using Form dlg = Dialog("Recording done", Theme.Px(360), Theme.Px(210));
-		dlg.Controls.Add(new Label
+		dlg.Controls.Add(new SmoothLabel
 		{
 			Text = "\"" + macro + "\" already has steps.",
 			AutoSize = false,
@@ -141,7 +141,7 @@ internal static class MacroCapture
 			Size = new Size(Theme.Px(412), Theme.Px(150)),
 			Text = "Press keys and mouse buttons here.\nThey are recorded in order.\n\nHold Esc for a second to leave this box."
 		};
-		Label count = new Label
+		Label count = new SmoothLabel
 		{
 			Location = new Point(Theme.Px(24), Theme.Px(210)),
 			Size = new Size(Theme.Px(412), Theme.Px(24)),
@@ -229,7 +229,7 @@ internal static class MacroCapture
 		area.MouseUp += (object _, MouseEventArgs e) => AddMouse(e.Button, down: false);
 
 		// Timing choice.
-		Label tLbl = new Label { Text = "Timing:", Location = new Point(Theme.Px(24), Theme.Px(244)), AutoSize = true, ForeColor = Theme.Text, Font = Theme.P(10f, (FontStyle)1), BackColor = Color.Transparent };
+		Label tLbl = new SmoothLabel { Text = "Timing:", Location = new Point(Theme.Px(24), Theme.Px(244)), AutoSize = true, ForeColor = Theme.Text, Font = Theme.P(10f, (FontStyle)1), BackColor = Color.Transparent };
 		RadioButton rRec = Radio("Keep the real timing", Theme.Px(24), Theme.Px(272), true);
 		RadioButton rNone = Radio("No waits (all at once)", Theme.Px(24), Theme.Px(300), false);
 		RadioButton rFix = Radio("Fixed 20 ms between steps", Theme.Px(24), Theme.Px(328), false);
@@ -308,6 +308,7 @@ internal static class MacroCapture
 
 		protected override void OnPaint(PaintEventArgs e)
 		{
+			Theme.Type(e.Graphics);
 			e.Graphics.Clear(Color.FromArgb(18, 18, 18));
 			using (Pen p = new Pen(Focused ? Theme.Green : Theme.Edge))
 			{
@@ -349,7 +350,7 @@ internal static class MacroCapture
 
 	private static RadioButton Radio(string text, int x, int y, bool on)
 	{
-		return new RadioButton
+		return new SmoothRadio
 		{
 			Text = text,
 			Location = new Point(x, y),

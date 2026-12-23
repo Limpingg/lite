@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Windows.Forms;
 
 namespace LiteSynapse;
@@ -105,10 +106,100 @@ internal static class Theme
 		return f;
 	}
 
+	// Smooth shapes, and smooth text (see Type). Once at the start of a paint.
+	//
+	// With this pixel offset a whole coordinate is the edge between two pixels, not the middle of one. A filled shape
+	// along whole numbers therefore ends exactly on pixels. A line does not: a pen draws half its width to each side, so
+	// a 1 px line along whole numbers lies half on one row of pixels and half on the next, two grey rows instead of one
+	// clean one. Lines go half a pixel further in: use Inside for an outline and Mid for a single line.
 	public static void Quality(Graphics g)
 	{
 		g.SmoothingMode = (SmoothingMode)4;
 		g.PixelOffsetMode = (PixelOffsetMode)2;
+		if (clearType)
+		{
+			g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+		}
+	}
+
+	// ---- Text ----------------------------------------------------------------------------------------------
+
+	// Windows draws our text (TextRenderer), and smooths it as its setting "Smooth edges of screen fonts" says: with
+	// ClearType, with plain grey smoothing, or not at all. "Adjust for best performance" picks not at all, and small
+	// text is then jagged. Where the setting is anything but ClearType, every Graphics we draw text on asks for
+	// ClearType itself. Where it is ClearType already nothing is asked: the text comes out the same, and Windows keeps
+	// one copy of each font instead of one for measuring and one for drawing.
+	private static bool clearType;
+
+	// Reads the Windows setting: when a window thread starts, not in a paint.
+	public static void ReadTextSetting()
+	{
+		clearType = !(SystemInformation.IsFontSmoothingEnabled && SystemInformation.FontSmoothingType == 2);
+	}
+
+	// For a paint that has text and no shapes. Quality does the same.
+	public static void Type(Graphics g)
+	{
+		if (clearType)
+		{
+			g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+		}
+	}
+
+	// True while our text asks for ClearType itself.
+	public static bool AsksForClearType => clearType;
+
+	// ---- Lines on whole pixels -----------------------------------------------------------------------------
+
+	// ---- Lines on whole pixels (the arithmetic and the reasons are in Pixels) ---------------------------------
+
+	// The path a pen of this width follows to draw the outline of r inside r: its outer edge on the edge of r and, for
+	// a width in whole pixels, every straight part exactly on pixels.
+	public static RectangleF Inside(RectangleF r, float pen)
+	{
+		return new RectangleF(r.X + Pixels.Inset(pen), r.Y + Pixels.Inset(pen), r.Width - pen, r.Height - pen);
+	}
+
+	public static RectangleF Inside(Size size, float pen)
+	{
+		return Inside(new RectangleF(0f, 0f, size.Width, size.Height), pen);
+	}
+
+	// A straight frame along the inside of the edge of an area this size.
+	public static void Frame(Graphics g, Pen pen, int width, int height)
+	{
+		RectangleF r = Inside(new RectangleF(0f, 0f, width, height), pen.Width);
+		g.DrawRectangle(pen, r.X, r.Y, r.Width, r.Height);
+	}
+
+	// Where a 1 px pen draws to fill the row (or the column) of pixels with this number.
+	public static float Mid(int pixel)
+	{
+		return Pixels.Mid(pixel);
+	}
+
+	// A pen width in whole pixels, for a line that is `width` wide at 100 %: 1 px stays 1 px up to 125 % and is 2 px
+	// from 150 %. A line 1.25 or 1.5 px wide can only be drawn as a blur.
+	public static float Whole(float width)
+	{
+		return Math.Max(1f, (float)Math.Round(width * Scale, MidpointRounding.AwayFromZero));
+	}
+
+	// The middle of a line this thick, moved by half a pixel at most so that the line starts on a whole pixel. A line
+	// whole pixels thick then covers whole pixels and nothing else.
+	public static float Snap(float middle, float width)
+	{
+		return Pixels.Snap(middle, width);
+	}
+
+	// The same for an outline this thick whose middle follows r: moved so that its outer edge lies on whole pixels.
+	public static RectangleF Sharp(RectangleF r, float pen)
+	{
+		float x = (float)Math.Round(r.X - pen / 2f, MidpointRounding.AwayFromZero);
+		float y = (float)Math.Round(r.Y - pen / 2f, MidpointRounding.AwayFromZero);
+		float w = (float)Math.Round(r.Width + pen, MidpointRounding.AwayFromZero);
+		float h = (float)Math.Round(r.Height + pen, MidpointRounding.AwayFromZero);
+		return Inside(new RectangleF(x, y, w, h), pen);
 	}
 
 	public static GraphicsPath Round(RectangleF r, float rad)
@@ -138,9 +229,13 @@ internal static class Theme
 		g.DrawPath(rp, path);
 	}
 
+	// The ring just inside r, whose corners have this radius: its outer edge on the edge of r, the same on all sides.
 	public static void FocusRing(Graphics g, RectangleF r, float radius)
 	{
-		using GraphicsPath path = Round(r, radius);
+		float pen = Px(1.4f);
+		RectangleF middle = Inside(r, pen);
+		radius = Math.Max(0f, Math.Min(radius - pen / 2f, Math.Min(middle.Width, middle.Height) / 2f));
+		using GraphicsPath path = Round(middle, radius);
 		FocusRing(g, path);
 	}
 

@@ -13,4 +13,11 @@ internal class NoFocusButton : Button
 		base.ForeColor = Theme.Text;
 		base.FlatAppearance.BorderColor = Theme.Line;
 	}
+
+	// See Smooth.cs.
+	protected override void OnPaint(PaintEventArgs pevent)
+	{
+		Theme.Type(pevent.Graphics);
+		base.OnPaint(pevent);
+	}
 }

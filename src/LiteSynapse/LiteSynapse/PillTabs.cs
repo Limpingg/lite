@@ -113,7 +113,8 @@ internal class PillTabs : Control
 		if (!ReferenceEquals(measuredFor, Items))
 		{
 			Font f = Theme.P(9.5f, (FontStyle)0);
-			widths = Items.Select((string i) => Tx.Measure(i, f).Width + Theme.Px(38f)).ToArray();
+			// Whole pixels: the pills are laid side by side, and one that starts at a fraction has blurred sides.
+			widths = Items.Select((string i) => Tx.Measure(i, f).Width + Theme.Px(38)).ToArray();
 			measuredFor = Items;
 		}
 		return widths;
@@ -131,10 +132,10 @@ internal class PillTabs : Control
 		{
 			for (int i = 0; i < Items.Length; i++)
 			{
-				RectangleF r = new RectangleF(x, Theme.Px(3f), w[i], base.Height - Theme.Px(6f));
+				RectangleF r = new RectangleF(x, Theme.Px(3), w[i], base.Height - 2 * Theme.Px(3));
 				if (i == Selected)
 				{
-					GraphicsPath p = Theme.Round(r, (base.Height - Theme.Px(6f)) / 2f);
+					GraphicsPath p = Theme.Round(r, r.Height / 2f);
 					try
 					{
 						SolidBrush fb = new SolidBrush(Theme.Green);
@@ -233,6 +234,8 @@ internal class PillTabs : Control
 		{
 			xr += w[i];
 		}
-		Theme.FocusRing(g, new RectangleF(xr, Theme.Px(3f), w[focusIdx], base.Height - Theme.Px(6f)), (base.Height - Theme.Px(6f)) / 2f);
+		// Along the pill's edge, half of it outside: the chosen pill is green like the ring, which shows only there.
+		using GraphicsPath ring = Theme.Round(new RectangleF(xr, Theme.Px(3), w[focusIdx], base.Height - 2 * Theme.Px(3)), (base.Height - 2 * Theme.Px(3)) / 2f);
+		Theme.FocusRing(g, ring);
 	}
 }

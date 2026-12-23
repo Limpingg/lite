@@ -146,6 +146,7 @@ internal static class Program
 			AttachConsole(-1);
 			ApplicationConfiguration.Initialize();
 			Theme.SetScale(Native.SystemDpi());
+			Theme.ReadTextSetting();
 			return UiTests.Run((args.Length >= 2) ? args[1] : null);
 		}
 #if UISTRESS
@@ -163,6 +164,7 @@ internal static class Program
 			AttachConsole(-1);
 			ApplicationConfiguration.Initialize();
 			Theme.SetScale(Native.SystemDpi());
+			Theme.ReadTextSetting();
 			return Tests.Run();
 		}
 		if (args.Length >= 1 && args[0] == "selftest")

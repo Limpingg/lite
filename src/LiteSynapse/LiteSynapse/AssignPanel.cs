@@ -279,8 +279,9 @@ internal class AssignPanel : Panel
 		}
 		using (Pen edge = new Pen(Color.FromArgb(90, 90, 90)))
 		{
-			g.DrawRectangle(edge, 0, 0, base.Width - 1, base.Height - 1);
-			g.DrawLine(edge, 1, Theme.Px(42), base.Width - 2, Theme.Px(42));
+			// 1 px lines through the middle of their pixels: on the pixels' edges each was two pixels of half the colour.
+			Theme.Frame(g, edge, base.Width, base.Height);
+			g.DrawLine(edge, 1, Theme.Mid(Theme.Px(42)), base.Width - 1, Theme.Mid(Theme.Px(42)));
 		}
 		using (Pen x = new Pen(Color.Silver, Theme.Px(1.6f)))
 		{

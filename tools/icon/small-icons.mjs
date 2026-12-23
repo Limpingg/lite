@@ -1,11 +1,11 @@
 // Renders the small app/tray icon frames (16..64 px) of the round logo as PNGs.
 //
-//   node tools/icon/small-icons.mjs <outDir>
+//   node tools/icon/small-icons.mjs <outDir> [size ...]
 //
 // The logo (tools/icon/logo-original.png) has thin rings and "RzR optimizer" text that disappear below 128 px, so
 // the small frames are drawn as vectors in the same style: dark disc, green rings with nodes, the rounded square with
 // a check mark, with fewer details the smaller the icon gets. make-icon.py calls this; it uses the Playwright copy
-// that tools/ui-preview installs.
+// that tools/ui-preview installs. Without Playwright's own browser, set CHROME to an installed Chrome or Chromium.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
@@ -69,11 +69,12 @@ export function logoSvg(S) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const outDir = resolve(process.argv[2] || join(here, 'out'));
+  const sizes = process.argv.length > 3 ? process.argv.slice(3).map(Number) : SIZES;
   mkdirSync(outDir, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   try {
     const page = await browser.newPage({ deviceScaleFactor: 1 });
-    for (const S of SIZES) {
+    for (const S of sizes) {
       await page.setViewportSize({ width: S, height: S });
       await page.setContent(`<!doctype html><style>html,body{margin:0;background:transparent}svg{display:block}</style>${logoSvg(S)}`);
       await page.screenshot({ path: join(outDir, `icon-${S}.png`), omitBackground: true, clip: { x: 0, y: 0, width: S, height: S } });
@@ -81,5 +82,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   } finally {
     await browser.close();
   }
-  console.log(`${SIZES.length} small frames in ${outDir}`);
+  console.log(`${sizes.length} small frames in ${outDir}`);
 }

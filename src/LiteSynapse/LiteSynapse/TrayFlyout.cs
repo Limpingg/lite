@@ -32,6 +32,9 @@ internal sealed class TrayFlyout : Form
 
 	private Bitmap logo;
 
+	// The same logo for the bottom line, as its own 36 px frame: the 40 px one drawn smaller came out soft.
+	private Bitmap logoSmall;
+
 	internal DarkCombo MouseCombo => cbMouse;
 
 	internal Toggle AutoToggle => auto;
@@ -71,6 +74,8 @@ internal sealed class TrayFlyout : Form
 		Toggle toggle = new Toggle();
 		((Control)toggle).Location = new Point(Theme.Px(300), Theme.Px(230));
 		((Control)toggle).BackColor = Color.FromArgb(30, 30, 30);
+		// It lies on the lighter box this panel paints: without this its corners were squares of the panel's own colour.
+		toggle.Backdrop = Color.FromArgb(30, 30, 30);
 		auto = toggle;
 		IconBtn iconBtn = new IconBtn
 		{
@@ -97,6 +102,7 @@ internal sealed class TrayFlyout : Form
 		int y = ((cursor.Y > area.Top + area.Height / 2) ? (area.Bottom - H - Theme.Px(8)) : (area.Top + Theme.Px(8)));
 		base.Location = new Point(x, y);
 		logo = AppIcon.Make(Theme.Px(40));
+		logoSmall = AppIcon.Make(Theme.Px(36));
 		base.Controls.AddRange(new Control[3] { cbMouse, auto, gear });
 		cbMouse.SelectedIndexChanged += () =>
 		{
@@ -149,6 +155,7 @@ internal sealed class TrayFlyout : Form
 		{
 			svc.Changed -= changed;
 			((Image)trayFlyout.logo).Dispose();
+			trayFlyout.logoSmall.Dispose();
 		};
 		Reload();
 	}
@@ -272,7 +279,9 @@ internal sealed class TrayFlyout : Form
 		Pen p = new Pen(Color.FromArgb(40, 40, 40));
 		try
 		{
-			g.DrawLine(p, 0, Theme.Px(72), W, Theme.Px(72));
+			// The 1 px lines of this panel go through the middle of their pixels. Drawn on the pixels' edges, as before,
+			// each one was two rows of half the colour.
+			g.DrawLine(p, 0, Theme.Mid(Theme.Px(72)), W, Theme.Mid(Theme.Px(72)));
 		}
 		finally
 		{
@@ -285,8 +294,8 @@ internal sealed class TrayFlyout : Form
 			Pen p2 = new Pen(Color.FromArgb(50, 50, 50));
 			try
 			{
-				g.DrawLine(p2, Theme.Px(20), Theme.Px(91), Theme.Px(128), Theme.Px(91));
-				g.DrawLine(p2, Theme.Px(232), Theme.Px(91), Theme.Px(340), Theme.Px(91));
+				g.DrawLine(p2, Theme.Px(20), Theme.Mid(Theme.Px(91)), Theme.Px(128), Theme.Mid(Theme.Px(91)));
+				g.DrawLine(p2, Theme.Px(232), Theme.Mid(Theme.Px(91)), Theme.Px(340), Theme.Mid(Theme.Px(91)));
 			}
 			finally
 			{
@@ -308,7 +317,7 @@ internal sealed class TrayFlyout : Form
 		Pen p3 = new Pen(Color.FromArgb(40, 40, 40));
 		try
 		{
-			g.DrawLine(p3, 0, Theme.Px(182), W, Theme.Px(182));
+			g.DrawLine(p3, 0, Theme.Mid(Theme.Px(182)), W, Theme.Mid(Theme.Px(182)));
 		}
 		finally
 		{
@@ -376,13 +385,13 @@ internal sealed class TrayFlyout : Form
 		Pen p4 = new Pen(Color.FromArgb(40, 40, 40));
 		try
 		{
-			g.DrawLine(p4, 0, Theme.Px(296), W, Theme.Px(296));
+			g.DrawLine(p4, 0, Theme.Mid(Theme.Px(296)), W, Theme.Mid(Theme.Px(296)));
 		}
 		finally
 		{
 			((IDisposable)p4)?.Dispose();
 		}
-		g.DrawImage((Image)(object)logo, Theme.Px(102), Theme.Px(306), Theme.Px(36), Theme.Px(36));
+		g.DrawImage((Image)(object)logoSmall, Theme.Px(102), Theme.Px(306), Theme.Px(36), Theme.Px(36));
 		Font f9 = Theme.P(10.5f, (FontStyle)1);
 		try
 		{
@@ -402,7 +411,7 @@ internal sealed class TrayFlyout : Form
 		Pen p5 = new Pen(Color.FromArgb(70, 70, 70));
 		try
 		{
-			g.DrawRectangle(p5, 0, 0, W - 1, H - 1);
+			Theme.Frame(g, p5, W, H);
 		}
 		finally
 		{

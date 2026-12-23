@@ -15,7 +15,7 @@ using static LiteSynapse.Theme;
 
 namespace LiteSynapse;
 
-internal class MainForm : Form
+internal class MainForm : AppWindow
 {
 	private readonly Service app;
 
@@ -195,7 +195,7 @@ internal class MainForm : Form
 		((Control)topTabs).Dock = (DockStyle)1;
 		((Control)topTabs).Height = Px(40);
 		top = topTabs;
-		lblTitle = new Label
+		lblTitle = new SmoothLabel
 		{
 			Dock = (DockStyle)5,
 			TextAlign = (ContentAlignment)32,
@@ -251,7 +251,7 @@ internal class MainForm : Form
 		((Control)iconBtn).BackColor = Theme.Bg;
 		memBtn = iconBtn;
 		memCombos = new DarkCombo[6];
-		memStatus = new Label
+		memStatus = new SmoothLabel
 		{
 			ForeColor = Theme.Dim,
 			BackColor = Color.Transparent,
@@ -287,7 +287,7 @@ internal class MainForm : Form
 		{
 			Side = true
 		};
-		lblCalibWarn = new Label
+		lblCalibWarn = new SmoothLabel
 		{
 			AutoSize = true,
 			ForeColor = Theme.Amber,
@@ -295,7 +295,7 @@ internal class MainForm : Form
 			Font = Theme.F(9.5f, (FontStyle)0),
 			Cursor = Cursors.Hand
 		};
-		lblDpi = new Label
+		lblDpi = new SmoothLabel
 		{
 			AutoSize = true,
 			ForeColor = Theme.Text,
@@ -324,7 +324,7 @@ internal class MainForm : Form
 		((Control)choiceButton3).Tag = 1000;
 		array[2] = choiceButton3;
 		polls = array;
-		gridCalib = new DataGridView
+		gridCalib = new SmoothGrid
 		{
 			Dock = (DockStyle)5
 		};
@@ -356,6 +356,7 @@ internal class MainForm : Form
 			ForeColor = Theme.Text,
 			Font = Theme.F(10.5f, (FontStyle)0)
 		};
+		Smooth.Native(txtSearch);
 		txtLog = new TextBox
 		{
 			Dock = (DockStyle)5,
@@ -367,6 +368,7 @@ internal class MainForm : Form
 			Font = new Font("Consolas", 9.5f),
 			ScrollBars = (ScrollBars)2
 		};
+		Smooth.Native(txtLog);
 		Toggle toggle4 = new Toggle();
 		((Control)toggle4).BackColor = Theme.Card;
 		tgAuto = toggle4;
@@ -385,7 +387,6 @@ internal class MainForm : Form
 		MainForm mainForm = this;
 		this.app = app;
 		base.Text = "LiteSynapse " + AppInfo.Version;
-		base.Icon = AppIcon.Icon();
 		// Remembered size, scaled for this display's DPI and clamped to the work area: at 125% on a 1366x768
 		// laptop the old fixed 1180x780 opened taller than the screen every time.
 		host.Resize += (object _, EventArgs _) => PlacePanels();
@@ -995,7 +996,7 @@ internal class MainForm : Form
 
 	private static Label Lbl(string t, Color? c = null, float size = 10f, bool bold = false)
 	{
-		return new Label
+		return new SmoothLabel
 		{
 			Text = t,
 			AutoSize = true,
@@ -1251,7 +1252,7 @@ internal class MainForm : Form
 			QueueFillNearRows();
 			Graphics graphics = pe.Graphics;
 			Theme.Quality(graphics);
-			using (GraphicsPath edge = Theme.Round(new RectangleF(0.5f, 0.5f, row.Width - 2, row.Height - 2), Px(6f)))
+			using (GraphicsPath edge = Theme.Round(Theme.Inside(row.Size, 1f), Px(6f)))
 			using (Pen line = new Pen(Color.FromArgb(46, 46, 46)))
 			{
 				graphics.DrawPath(line, edge);
@@ -1691,7 +1692,7 @@ internal class MainForm : Form
 		((Control)hmin).Location = new Point(Px(150), Px(120));
 		Label hmax = Lbl("20000", Theme.Text);
 		((Control)hmax).Location = new Point(Px(400), Px(120));
-		Label badge = new Label
+		Label badge = new SmoothLabel
 		{
 			Text = "1",
 			Size = new Size(Px(30), Px(30)),
@@ -1704,6 +1705,7 @@ internal class MainForm : Form
 		((Control)badge).Paint += (object _, PaintEventArgs pe) =>
 		{
 			pe.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+			Theme.Type(pe.Graphics);
 			using SolidBrush green = new SolidBrush(Theme.Green);
 			pe.Graphics.FillEllipse(green, 0, 0, Px(30) - 1, Px(30) - 1);
 			Tx.Center(pe.Graphics, "1", Theme.P(10f, FontStyle.Bold), Color.Black, new RectangleF(0f, 0f, Px(30f), Px(30f)));
@@ -1774,7 +1776,7 @@ internal class MainForm : Form
 			pe.Graphics.FillRectangle(grey, 0, Px(19), Px(17), Px(17));
 			pe.Graphics.FillRectangle(grey, Px(19), Px(19), Px(17), Px(17));
 		};
-		LinkLabel link = new LinkLabel
+		LinkLabel link = new SmoothLink
 		{
 			Text = "Open Windows Mouse Properties",
 			AutoSize = true,
@@ -2057,7 +2059,7 @@ internal class MainForm : Form
 			Pen val = new Pen(Color.FromArgb(90, 90, 90));
 			try
 			{
-				graphics.DrawRectangle(val, 0, 0, ((Control)memPanel).Width - 1, ((Control)memPanel).Height - 1);
+				Theme.Frame(graphics, val, ((Control)memPanel).Width, ((Control)memPanel).Height);
 			}
 			finally
 			{
@@ -3036,6 +3038,7 @@ internal class MainForm : Form
 			Font = Theme.P(11f)
 		};
 		DarkScroll.Apply(list);
+		Smooth.Native(list);
 		Label note = Lbl("Looking for running games...", Theme.Dim, 9.5f);
 		note.AutoSize = false;
 		note.Dock = DockStyle.Top;

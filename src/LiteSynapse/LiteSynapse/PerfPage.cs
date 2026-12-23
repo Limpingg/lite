@@ -247,7 +247,7 @@ internal sealed class PerfPage
 			BackColor = Theme.Bg,
 			Padding = new Padding(0)
 		};
-		head.Controls.Add(new Label
+		head.Controls.Add(new SmoothLabel
 		{
 			Text = title,
 			AutoSize = true,
@@ -257,7 +257,7 @@ internal sealed class PerfPage
 			Location = new Point(Theme.Px(18), Theme.Px(12))
 		});
 		// How many rows are hurting and helping, next to the title: the page's answer at a glance.
-		Label count = new Label
+		Label count = new SmoothLabel
 		{
 			Text = "",
 			AutoSize = true,
@@ -268,7 +268,7 @@ internal sealed class PerfPage
 		};
 		head.Controls.Add(count);
 		totals[index] = count;
-		Label text = new Label
+		Label text = new SmoothLabel
 		{
 			Text = blurb + (switches ? "\n" + Legend : ""),
 			AutoSize = false,
@@ -300,7 +300,7 @@ internal sealed class PerfPage
 				counted.Add((index, b, a.Some, a.None, a.Counts));
 			}
 		}
-		Label note = new Label
+		Label note = new SmoothLabel
 		{
 			Text = "",
 			ForeColor = Theme.Green,

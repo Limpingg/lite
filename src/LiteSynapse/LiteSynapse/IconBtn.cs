@@ -52,7 +52,8 @@ internal class IconBtn : PressControl
 			SolidBrush b = new SolidBrush(Color.FromArgb(48, 48, 48));
 			try
 			{
-				g.FillEllipse((Brush)(object)b, Theme.Px(1f), Theme.Px(1f), base.Width - Theme.Px(3f), base.Height - Theme.Px(3f));
+				// Centred on the button, like its glyph: one pixel (at 100 %) in from every side.
+				g.FillEllipse((Brush)(object)b, Theme.Px(1f), Theme.Px(1f), base.Width - Theme.Px(2f), base.Height - Theme.Px(2f));
 			}
 			finally
 			{
@@ -64,7 +65,7 @@ internal class IconBtn : PressControl
 		if (base.Focused && base.Enabled)
 		{
 			using Pen rp = new Pen(Theme.Green, Theme.Px(1.4f));
-			g.DrawEllipse(rp, Theme.Px(1f), Theme.Px(1f), base.Width - Theme.Px(3f), base.Height - Theme.Px(3f));
+			g.DrawEllipse(rp, Theme.Inside(base.Size, rp.Width));
 		}
 		if (Sd)
 		{

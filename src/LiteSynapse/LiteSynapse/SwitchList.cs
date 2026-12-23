@@ -506,15 +506,18 @@ internal sealed class SwitchList : Control
 			Tx.Wrap(g, r.Desc, small, Theme.Dim, new RectangleF(Pad, y + Theme.Px(34f), width - Pad * 2, r.DescH));
 		}
 		using Pen p = new Pen(Color.FromArgb(52, 52, 56));
-		g.DrawLine(p, Pad, y + r.H - Theme.Px(4), width - Pad, y + r.H - Theme.Px(4));
+		float line = Theme.Mid(y + r.H - Theme.Px(4));
+		g.DrawLine(p, Pad, line, width - Pad, line);
 	}
 
 	private void PaintItem(Graphics g, Row r, int y, int width, bool isHover, bool isSelected)
 	{
-		RectangleF box = new RectangleF(Theme.Px(4f), y + Theme.Px(2f), width - Theme.Px(8f), r.H - Theme.Px(4f));
+		RectangleF box = new RectangleF(Theme.Px(4), y + Theme.Px(2), width - 2 * Theme.Px(4), r.H - 2 * Theme.Px(2));
 		if (isHover || r.Pending)
 		{
-			using GraphicsPath hp = Theme.Round(box, Theme.Px(8f));
+			// With an outline, the path is the middle of that line, which lies just inside the box.
+			float outline = Theme.Px(1.2f);
+			using GraphicsPath hp = Theme.Round(r.Pending ? Theme.Inside(box, outline) : box, Theme.Px(8f));
 			if (isHover)
 			{
 				using SolidBrush hb = new SolidBrush(Color.FromArgb(38, 38, 42));
@@ -523,19 +526,20 @@ internal sealed class SwitchList : Control
 			if (r.Pending)
 			{
 				// Outlined in the colour of where it is going, so a change that costs something stands out.
-				using Pen pp = new Pen(VerdictColor(r.VerdictOf(r.Want.Value)), Theme.Px(1.2f));
+				using Pen pp = new Pen(VerdictColor(r.VerdictOf(r.Want.Value)), outline);
 				g.DrawPath(pp, hp);
 			}
 		}
 		if (isSelected)
 		{
-			using GraphicsPath sel = Theme.Round(new RectangleF(Theme.Px(5f), y + Theme.Px(10f), Theme.Px(3f), r.H - Theme.Px(20f)), Theme.Px(1.5f));
+			using GraphicsPath sel = Theme.Round(new RectangleF(Theme.Px(5), y + Theme.Px(10), Theme.Px(3), r.H - 2 * Theme.Px(10)), Theme.Px(3) / 2f);
 			using SolidBrush sb = new SolidBrush(Focused ? Theme.Green : Theme.Dim);
 			g.FillPath(sb, sel);
 			if (Focused)
 			{
 				// Inside the pending outline, which has to stay visible.
-				Theme.FocusRing(g, RectangleF.Inflate(box, -Theme.Px(3f), -Theme.Px(3f)), Theme.Px(6f));
+				using GraphicsPath ring = Theme.Round(RectangleF.Inflate(box, -Theme.Px(3), -Theme.Px(3)), Theme.Px(6f));
+				Theme.FocusRing(g, ring);
 			}
 		}
 		Font title = Theme.P(10.5f);
@@ -544,7 +548,7 @@ internal sealed class SwitchList : Control
 		// The badge: ON/OFF and helping/hurting, in one place, in one colour.
 		if (r.State.Length > 0)
 		{
-			PaintBadge(g, BadgeText(r), r.BadgeTextW, VerdictColor(r.Verdict), pill, Pad, y + Theme.Px(12f), badgeW);
+			PaintBadge(g, BadgeText(r), r.BadgeTextW, VerdictColor(r.Verdict), pill, Pad, y + Theme.Px(12), badgeW);
 		}
 		int tx = Pad + badgeW + Theme.Px(12);
 		int textRight = width - Pad - (r.Can ? RightW : 0);
@@ -552,7 +556,7 @@ internal sealed class SwitchList : Control
 		if (r.Badge.Length > 0)
 		{
 			float bx = tx + Math.Min(r.TitleW + Theme.Px(10f), Math.Max(Theme.Px(40f), textRight - tx - Theme.Px(140f)));
-			PaintTag(g, r.Badge, r.TagW, RiskColor(r.Risk), pill, bx, y + Theme.Px(12f));
+			PaintTag(g, r.Badge, r.TagW, RiskColor(r.Risk), pill, (float)Math.Round(bx), y + Theme.Px(12));
 		}
 		if (r.Can)
 		{
@@ -590,45 +594,49 @@ internal sealed class SwitchList : Control
 		string text = side.HasValue ? (side.Value ? "ON" : "OFF") : "?";
 		Color tint = side.HasValue ? VerdictColor(r.VerdictOf(side.Value)) : UnknownColor;
 		Tx.Right(g, text, label, tint, new RectangleF(x - Theme.Px(52f), y, Theme.Px(46f), SwitchH));
-		using GraphicsPath track = Theme.Round(new RectangleF(x + Theme.Px(1f), y + Theme.Px(2f), SwitchW - Theme.Px(3f), SwitchH - Theme.Px(5f)), (SwitchH - Theme.Px(5f)) / 2f);
+		// As in Toggle: the track's box in whole pixels and, when it is outlined, the outline on whole pixels inside it.
+		RectangleF box = new RectangleF(x + Theme.Px(1), y + Theme.Px(2), SwitchW - Theme.Px(3), SwitchH - Theme.Px(5));
+		float line = Theme.Whole(1f);
 		bool on = side == true;
+		using GraphicsPath track = on ? Theme.Round(box, box.Height / 2f) : Theme.Round(Theme.Inside(box, line), (box.Height - line) / 2f);
 		using (SolidBrush fill = new SolidBrush(on ? tint : Theme.Raised))
 		{
 			g.FillPath(fill, track);
 		}
 		if (!on)
 		{
-			using Pen edge = new Pen(side.HasValue ? tint : Color.FromArgb(110, 110, 116), Theme.Px(1f));
+			using Pen edge = new Pen(side.HasValue ? tint : Color.FromArgb(110, 110, 116), line);
 			g.DrawPath(edge, track);
 		}
-		float d = SwitchH - Theme.Px(11f);
-		float kx = !side.HasValue ? (x + (SwitchW - d) / 2f) : (on ? (x + SwitchW - d - Theme.Px(6f)) : (x + Theme.Px(5f)));
+		float d = box.Height - 2 * Theme.Px(3);
+		float kx = !side.HasValue ? (box.X + (box.Width - d) / 2f) : (on ? (box.Right - Theme.Px(4) - d) : (box.X + Theme.Px(4)));
 		using SolidBrush knob = new SolidBrush(on ? Color.Black : Color.FromArgb(200, 200, 205));
-		g.FillEllipse(knob, kx, y + Theme.Px(5f), d, d);
+		g.FillEllipse(knob, kx, box.Y + Theme.Px(3), d, d);
 	}
 
 	private static void PaintBadge(Graphics g, string text, float textW, Color colour, Font f, float x, float y, float maxWidth)
 	{
-		float w = Math.Min(maxWidth, textW + Theme.Px(18f));
-		using (GraphicsPath path = Theme.Round(new RectangleF(x, y, w, Theme.Px(18f)), Theme.Px(9f)))
+		float w = Math.Min(maxWidth, textW + Theme.Px(18));
+		// The path is the middle of the 1 px outline, which lies on the outermost pixels of the pill.
+		using (GraphicsPath path = Theme.Round(Theme.Inside(new RectangleF(x, y, w, Theme.Px(18)), 1f), Theme.Px(9f)))
 		{
 			using SolidBrush b = new SolidBrush(Color.FromArgb(46, colour.R, colour.G, colour.B));
 			g.FillPath(b, path);
 			using Pen p = new Pen(colour, 1f);
 			g.DrawPath(p, path);
 		}
-		Tx.Center(g, text, f, colour, new RectangleF(x, y, w, Theme.Px(18f)));
+		Tx.Center(g, text, f, colour, new RectangleF(x, y, w, Theme.Px(18)));
 	}
 
 	private static void PaintTag(Graphics g, string text, float textW, Color colour, Font f, float x, float y)
 	{
-		float w = textW + Theme.Px(12f);
-		using (GraphicsPath path = Theme.Round(new RectangleF(x, y + Theme.Px(1f), w, Theme.Px(16f)), Theme.Px(8f)))
+		float w = textW + Theme.Px(12);
+		using (GraphicsPath path = Theme.Round(Theme.Inside(new RectangleF(x, y + Theme.Px(1), w, Theme.Px(16)), 1f), Theme.Px(8f)))
 		{
 			using Pen p = new Pen(Color.FromArgb(150, colour.R, colour.G, colour.B), 1f);
 			g.DrawPath(p, path);
 		}
-		Tx.Center(g, text, f, colour, new RectangleF(x, y + Theme.Px(1f), w, Theme.Px(16f)));
+		Tx.Center(g, text, f, colour, new RectangleF(x, y + Theme.Px(1), w, Theme.Px(16)));
 	}
 
 	private static Color RiskColor(string risk)

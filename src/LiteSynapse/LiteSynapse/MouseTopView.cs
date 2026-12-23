@@ -98,15 +98,18 @@ internal class MouseTopView : MouseView
 			}
 			Tx.Left(g, text, f, col, RectangleF.Inflate(rect, Theme.Px(2f), Theme.Px(2f)));
 			float elbow = (c.Left ? (anchor + Theme.Px(48f)) : (anchor - Theme.Px(48f)));
-			Pen lpen = new Pen(hot ? Theme.Green : Color.FromArgb(96, 96, 96), hot ? Theme.Px(1.4f) : Theme.Px(1f));
+			// The level part of the line lies on whole rows of pixels: between two rows it is a grey blur.
+			float hair = Theme.Whole(1f);
+			float level = Theme.Snap(y2, hair);
+			Pen lpen = new Pen(hot ? Theme.Green : Color.FromArgb(96, 96, 96), hot ? Theme.Px(1.4f) : hair);
 			try
 			{
-				g.DrawLine(lpen, anchor, y2, elbow, y2);
-				g.DrawLine(lpen, elbow, y2, tgt.X, tgt.Y);
+				g.DrawLine(lpen, anchor, level, elbow, level);
+				g.DrawLine(lpen, elbow, level, tgt.X, tgt.Y);
 				SolidBrush dot = new SolidBrush(hot ? Theme.Green : Color.FromArgb(150, 150, 150));
 				try
 				{
-					g.FillEllipse((Brush)(object)dot, anchor - Theme.Px(3f), y2 - Theme.Px(3f), Theme.Px(6f), Theme.Px(6f));
+					g.FillEllipse((Brush)(object)dot, anchor - Theme.Px(3f), level - Theme.Px(3f), Theme.Px(6f), Theme.Px(6f));
 					if (hot)
 					{
 						Pen rp = new Pen(Theme.Green, Theme.Px(2f));
@@ -241,13 +244,17 @@ internal class MouseTopView : MouseView
 		Pen seam = new Pen(Color.FromArgb(18, 18, 18), Theme.Px(2f));
 		try
 		{
-			g.DrawLine(seam, P(0f, -139f), P(0f, -100f));
-			g.DrawLine(seam, P(-60f, -50f), P(-9f, -50f));
-			g.DrawLine(seam, P(66f, -50f), P(9f, -50f));
+			// The picture is drawn at any size, so its parts fall between pixels. Its straight lines are moved onto
+			// whole pixels (by half a pixel at most): the seams, and the outlines of the wheel and of the keys.
+			float seamX = Theme.Snap(cx, seam.Width);
+			float seamY = Theme.Snap(cy - 50f * s, seam.Width);
+			g.DrawLine(seam, seamX, cy - 139f * s, seamX, cy - 100f * s);
+			g.DrawLine(seam, cx - 60f * s, seamY, cx - 9f * s, seamY);
+			g.DrawLine(seam, cx + 66f * s, seamY, cx + 9f * s, seamY);
 			Pen gp = new Pen(Theme.Green, Theme.Px(2f));
 			try
 			{
-				GraphicsPath wp = Theme.Round(new RectangleF(cx - 7f * s, cy - 100f * s, 14f * s, 56f * s), 6f * s);
+				GraphicsPath wp = Theme.Round(Theme.Sharp(new RectangleF(cx - 7f * s, cy - 100f * s, 14f * s, 56f * s), gp.Width), 6f * s);
 				try
 				{
 					SolidBrush wb = new SolidBrush(Color.FromArgb(70, 68, 214, 44));
@@ -268,7 +275,7 @@ internal class MouseTopView : MouseView
 				float[] array = new float[2] { -34f, -17f };
 				foreach (float y in array)
 				{
-					GraphicsPath bp = Theme.Round(new RectangleF(cx - 7f * s, cy + y * s - 6f * s, 14f * s, 12f * s), 3f * s);
+					GraphicsPath bp = Theme.Round(Theme.Sharp(new RectangleF(cx - 7f * s, cy + y * s - 6f * s, 14f * s, 12f * s), Theme.Px(1.2f)), 3f * s);
 					try
 					{
 						SolidBrush bb = new SolidBrush(Color.FromArgb(20, 20, 20));
@@ -298,7 +305,7 @@ internal class MouseTopView : MouseView
 				for (int j = 0; j < 4; j++)
 				{
 					PointF k = P(78f + (float)j * 1.5f, -10 + j * 17);
-					GraphicsPath kp = Theme.Round(new RectangleF(k.X - 6f * s, k.Y - 5f * s, 12f * s, 10f * s), 2f * s);
+					GraphicsPath kp = Theme.Round(Theme.Sharp(new RectangleF(k.X - 6f * s, k.Y - 5f * s, 12f * s, 10f * s), Theme.Px(1.2f)), 2f * s);
 					try
 					{
 						SolidBrush kb = new SolidBrush(Color.FromArgb(40, 68, 214, 44));

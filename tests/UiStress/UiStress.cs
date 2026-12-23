@@ -224,6 +224,10 @@ internal static class UiStress
 			return;
 		}
 		string page = PageName(f);
+		if (AppIcon.Check(f) is string icon)
+		{
+			Problem($"[{page}] {icon} (window \"{f.Text}\")");
+		}
 		foreach (Control parent in All(f).Append(f).ToList())
 		{
 			List<Control> kids = parent.Controls.Cast<Control>().Where((Control c) => c.Visible && c.Width > 1 && c.Height > 1).ToList();

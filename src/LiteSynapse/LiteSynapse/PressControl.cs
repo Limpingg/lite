@@ -26,11 +26,18 @@ internal abstract class PressControl : Control
 		SetStyle(ControlStyles.StandardDoubleClick, value: false);
 	}
 
+	// Set where the control lies on something its parent painted in another colour than the parent's own.
+	public Color? Backdrop { get; set; }
+
 	// The colour behind this control, for the corners of a round button.
 	protected Color Behind
 	{
 		get
 		{
+			if (Backdrop.HasValue)
+			{
+				return Backdrop.Value;
+			}
 			for (Control c = base.Parent; c != null; c = c.Parent)
 			{
 				if (c.BackColor.A == 255)

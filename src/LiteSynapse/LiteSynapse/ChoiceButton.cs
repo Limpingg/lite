@@ -35,7 +35,7 @@ internal class ChoiceButton : PressControl
 		Theme.Quality(g);
 		g.Clear(Behind);
 		// Rounded; the chosen one is tinted with the accent as well as outlined in it.
-		using GraphicsPath path = Theme.Round(new RectangleF(0.5f, 0.5f, base.Width - 1.5f, base.Height - 1.5f), Theme.Px(6f));
+		using GraphicsPath path = Theme.Round(Theme.Inside(base.Size, 1f), Theme.Px(6f));
 		Color fill = Selected ? Color.FromArgb(30, 58, 26) : (hover && base.Enabled ? Theme.Hover : Theme.Raised);
 		using (SolidBrush b = new SolidBrush(fill))
 		{
@@ -49,7 +49,7 @@ internal class ChoiceButton : PressControl
 		Tx.Center(g, base.Text, base.Font, text, new RectangleF(0f, 0f, base.Width, base.Height));
 		if (base.Focused && base.Enabled)
 		{
-			Theme.FocusRing(g, new RectangleF(Theme.Px(0.5f), Theme.Px(0.5f), base.Width - Theme.Px(1.5f), base.Height - Theme.Px(1.5f)), Theme.Px(6f));
+			Theme.FocusRing(g, new RectangleF(0f, 0f, base.Width, base.Height), Theme.Px(6f) + 0.5f);
 		}
 	}
 

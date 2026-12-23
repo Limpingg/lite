@@ -127,7 +127,9 @@ internal sealed class Picture : IDisposable
 	private static void DrawFace(Graphics g, Size size, Color behind, Color fill, Color edge, float radius)
 	{
 		g.Clear(behind);
-		using GraphicsPath path = Theme.Round(new RectangleF(0.5f, 0.5f, size.Width - 1.5f, size.Height - 1.5f), radius);
+		// The 1 px edge exactly on the outermost pixels. It used to stop half a pixel short on the right and at the
+		// bottom, where the line then lay across two columns of pixels as a blur.
+		using GraphicsPath path = Theme.Round(Theme.Inside(size, 1f), radius);
 		using SolidBrush inside = new SolidBrush(fill);
 		g.FillPath(inside, path);
 		using Pen line = new Pen(edge, 1f);

@@ -131,7 +131,7 @@ internal static class Ui
 			KeyPreview = true
 		};
 		Dialog(dlg);
-		Label caption = new Label { Text = label, AutoSize = true, Location = new Point(Theme.Px(20), Theme.Px(18)), ForeColor = Theme.Text, Font = Theme.F(10f) };
+		Label caption = new SmoothLabel { Text = label, AutoSize = true, Location = new Point(Theme.Px(20), Theme.Px(18)), ForeColor = Theme.Text, Font = Theme.F(10f) };
 		TextBox box = new TextBox
 		{
 			Text = initial,
@@ -142,6 +142,7 @@ internal static class Ui
 			BorderStyle = BorderStyle.FixedSingle,
 			Font = Theme.F(11f)
 		};
+		Smooth.Native(box);
 		PillButton ok = Fit(new PillButton { Text = "OK", Primary = true }, Theme.Px(60));
 		PillButton cancel = Fit(new PillButton { Text = "CANCEL" });
 		ok.Click += (object _, EventArgs _) => dlg.DialogResult = DialogResult.OK;

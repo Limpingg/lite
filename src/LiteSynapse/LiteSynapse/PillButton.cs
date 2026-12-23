@@ -21,7 +21,8 @@ internal class PillButton : PressControl
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
 		g.Clear(Behind);
-		using GraphicsPath path = Theme.Round(new RectangleF(1f, 1f, base.Width - 3, base.Height - 3), (float)(base.Height - 3) / 2f);
+		// One pixel in from every side, which is where the focus ring goes. The path is the middle of the 1 px edge.
+		using GraphicsPath path = Theme.Round(Theme.Inside(new RectangleF(1f, 1f, base.Width - 2, base.Height - 2), 1f), (float)(base.Height - 3) / 2f);
 		// A filled surface with a hairline edge rather than an empty outline: reads as a button at a glance.
 		// The main button is filled with the accent; a bright green edge is only ever the keyboard focus.
 		bool hot = hover && base.Enabled;
@@ -38,7 +39,7 @@ internal class PillButton : PressControl
 		Tx.Center(g, base.Text, base.Font, c, new RectangleF(0f, 0f, base.Width, base.Height));
 		if (base.Focused && base.Enabled)
 		{
-			Theme.FocusRing(g, new RectangleF(Theme.Px(0.5f), Theme.Px(0.5f), base.Width - Theme.Px(2f), base.Height - Theme.Px(2f)), (base.Height - Theme.Px(2f)) / 2f);
+			Theme.FocusRing(g, new RectangleF(0f, 0f, base.Width, base.Height), base.Height / 2f);
 		}
 	}
 

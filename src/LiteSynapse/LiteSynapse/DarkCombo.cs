@@ -188,7 +188,7 @@ internal class DarkCombo : Control
 		Theme.Quality(g);
 		g.Clear(base.BackColor);
 		// Rounded field, like every other control on the page now.
-		using (GraphicsPath r = Theme.Round(new RectangleF(0.5f, 0.5f, base.Width - 1.5f, base.Height - 1.5f), Theme.Px(6f)))
+		using (GraphicsPath r = Theme.Round(Theme.Inside(base.Size, 1f), Theme.Px(6f)))
 		{
 			using (SolidBrush b = new SolidBrush(base.Enabled ? Color.FromArgb(40, 40, 44) : Color.FromArgb(34, 34, 36)))
 			{
@@ -256,6 +256,7 @@ internal class DarkCombo : Control
 			{
 				return;
 			}
+			Theme.Type(d.Graphics);
 			SolidBrush val = new SolidBrush(((hot >= 0) ? (d.Index == hot) : ((d.State & DrawItemState.Selected) != 0)) ? Color.FromArgb(38, 38, 38) : Color.Black);
 			try
 			{

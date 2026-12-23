@@ -35,6 +35,8 @@ internal class DarkRenderer : ToolStripProfessionalRenderer
 	protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
 	{
 		e.TextColor = Color.White;
+		// Menus draw their text on this Graphics: see Smooth.cs.
+		Theme.Type(e.Graphics);
 		base.OnRenderItemText(e);
 	}
 }

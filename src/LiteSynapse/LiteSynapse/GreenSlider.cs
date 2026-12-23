@@ -162,11 +162,15 @@ internal class GreenSlider : Control
 		// Drawn first: OnPaint returns early when !Bubble, so a ring added after that would never show.
 		if (base.Focused && base.Enabled)
 		{
-			Theme.FocusRing(g, new RectangleF(Theme.Px(0.5f), Theme.Px(0.5f), base.Width - Theme.Px(1.5f), base.Height - Theme.Px(1.5f)), Theme.Px(6f));
+			Theme.FocusRing(g, new RectangleF(0f, 0f, base.Width, base.Height), Theme.Px(6f));
 		}
+		// The track is a whole number of pixels thick and lies on whole rows: its edges are the longest straight lines
+		// here, and half a pixel off they are a blur along the whole slider.
+		float thick = Theme.Whole(4f);
 		float y = ((Bubble || Labels) ? ((float)base.Height / 2f - Theme.Px(2f)) : ((float)base.Height / 2f));
+		y = Theme.Snap(y, thick);
 		Color on = (base.Enabled ? Theme.Green : Theme.GreenDim);
-		Pen track = new Pen(base.Enabled ? Color.FromArgb(70, 70, 70) : Color.FromArgb(48, 48, 48), Theme.Px(4f))
+		Pen track = new Pen(base.Enabled ? Color.FromArgb(70, 70, 70) : Color.FromArgb(48, 48, 48), thick)
 		{
 			StartCap = (LineCap)2,
 			EndCap = (LineCap)2
@@ -174,7 +178,7 @@ internal class GreenSlider : Control
 		try
 		{
 			g.DrawLine(track, Inset, y, (float)(base.Width - Inset), y);
-			Pen fill = new Pen(on, Theme.Px(4f))
+			Pen fill = new Pen(on, thick)
 			{
 				StartCap = (LineCap)2,
 				EndCap = (LineCap)2
@@ -198,7 +202,8 @@ internal class GreenSlider : Control
 						{
 							return;
 						}
-						RectangleF r = new RectangleF(Math.Clamp(X(val) - Theme.Px(17f), 0f, base.Width - Theme.Px(34f)), 0f, Theme.Px(34f), Theme.Px(18f));
+						// On whole pixels: at a fraction its straight sides blur, differently at every step of a drag.
+						RectangleF r = new RectangleF((float)Math.Round(Math.Clamp(X(val) - Theme.Px(17f), 0f, base.Width - Theme.Px(34))), 0f, Theme.Px(34), Theme.Px(18));
 						GraphicsPath p = Theme.Round(r, Theme.Px(3f));
 						try
 						{

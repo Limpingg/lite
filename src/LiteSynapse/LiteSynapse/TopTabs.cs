@@ -181,13 +181,14 @@ internal class TopTabs : Control
 		try
 		{
 			float[] text = textWidths;
-			float glyph = Theme.Px(46f);
-			float padding = Theme.Px(18f);
-			float minPadding = Theme.Px(4f);
+			// Whole pixels throughout, at every scale: a tab that starts at a fraction has blurred sides.
+			float glyph = Theme.Px(46);
+			float padding = Theme.Px(18);
+			float minPadding = Theme.Px(4);
 			// An entry that is no tab takes no room.
 			int tabs = Items.Count(((string text, string glyph) i) => i.text != null);
 			float[] w = text.Select((float t, int i) => (Items[i].text == null) ? 0f : glyph + t + padding).ToArray();
-			float available = base.Width - Theme.Px(8f) - Theme.Px(4f) * Math.Max(0, tabs - 1);
+			float available = base.Width - 2 * Theme.Px(4) - Theme.Px(4) * Math.Max(0, tabs - 1);
 			float total = w.Sum();
 			if (available <= 0f || total <= available)
 			{
@@ -195,7 +196,7 @@ internal class TopTabs : Control
 			}
 			// Take the overflow out of the padding, evenly, no further than the floor.
 			float over = total - available;
-			float give = Math.Min(over / Math.Max(1, tabs), padding - minPadding);
+			float give = Math.Min((float)Math.Ceiling(over / Math.Max(1, tabs)), padding - minPadding);
 			return text.Select((float t, int i) => (Items[i].text == null) ? 0f : glyph + t + padding - give).ToArray();
 		}
 		finally
@@ -209,11 +210,11 @@ internal class TopTabs : Control
 	private float[] Lefts(float[] w)
 	{
 		float[] x = new float[Items.Length];
-		float cur = Theme.Px(4f);
+		float cur = Theme.Px(4);
 		foreach (int i in Order)
 		{
 			x[i] = cur;
-			cur += w[i] + Theme.Px(4f);
+			cur += w[i] + Theme.Px(4);
 		}
 		return x;
 	}
@@ -235,7 +236,7 @@ internal class TopTabs : Control
 				foreach (int i in Order)
 				{
 					float x = xs[i];
-					RectangleF r = new RectangleF(x, Theme.Px(3f), w[i], base.Height - Theme.Px(4f));
+					RectangleF r = new RectangleF(x, Theme.Px(3), w[i], base.Height - Theme.Px(4));
 					bool lifted = dragging && i == downIdx;
 					bool sel = i == Selected;
 					// The selected tab is a soft raised surface with a short accent bar along its bottom, the way
@@ -249,7 +250,7 @@ internal class TopTabs : Control
 					if (sel && !lifted)
 					{
 						float bw = Math.Min(Theme.Px(28f), w[i] - Theme.Px(16f));
-						using GraphicsPath bar = Theme.Round(new RectangleF(x + (w[i] - bw) / 2f, base.Height - Theme.Px(5f), bw, Theme.Px(3f)), Theme.Px(1.5f));
+						using GraphicsPath bar = Theme.Round(new RectangleF(x + (w[i] - bw) / 2f, base.Height - Theme.Px(5), bw, Theme.Px(3)), Theme.Px(3) / 2f);
 						using SolidBrush gb2 = new SolidBrush(Theme.Green);
 						g.FillPath(gb2, bar);
 					}
@@ -272,7 +273,9 @@ internal class TopTabs : Control
 					int fi = (focusIdx >= 0) ? focusIdx : Selected;
 					if (Order.Contains(fi))
 					{
-						Theme.FocusRing(g, new RectangleF(xs[fi], Theme.Px(3f), w[fi], base.Height - Theme.Px(4f)), Theme.Px(6f));
+						// Along the tab's edge, as it always was: further in, it would run into the green bar.
+						using GraphicsPath ring = Theme.Round(new RectangleF(xs[fi], Theme.Px(3), w[fi], base.Height - Theme.Px(4)), Theme.Px(6f));
+						Theme.FocusRing(g, ring);
 					}
 				}
 			}

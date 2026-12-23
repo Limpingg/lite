@@ -89,6 +89,8 @@ internal static class UiHost
 			Theme.SetScale(Native.SystemDpi());
 			inited = true;
 		}
+		// Each time this thread starts: a change of Windows' font smoothing shows the next time the window opens.
+		Theme.ReadTextSetting();
 		// Per thread (this thread is started again after the last window closed): an error in a window is
 		// logged instead of showing the WinForms error dialog.
 		try
@@ -292,7 +294,7 @@ internal static class UiHost
 			string[] hints = (from i in Enumerable.Range(1, 12)
 				select $"side button {i} (grid numbered as in Synapse: 1-6 left column, 7-12 right)").Concat(new string[5] { "scroll wheel click", "M1: the UPPER of the two small buttons behind the wheel", "M2: the LOWER of the two small buttons behind the wheel", "scroll wheel tilt LEFT", "scroll wheel tilt RIGHT" }).ToArray();
 			int step = 0;
-			Form form = new Form
+			Form form = new AppWindow
 			{
 				Text = "Calibrate Naga",
 				Width = Theme.Px(480),
@@ -300,8 +302,7 @@ internal static class UiHost
 				StartPosition = FormStartPosition.CenterScreen,
 				TopMost = true,
 				BackColor = Theme.Bg,
-				ForeColor = Theme.Text,
-				Icon = AppIcon.Icon()
+				ForeColor = Theme.Text
 			};
 			// Owned by the main window, so when that closes itself for a game this goes with it, instead of
 			// staying on top of the game with macros off and in-game presses taken as answers.
@@ -310,7 +311,7 @@ internal static class UiHost
 				form.Owner = main;
 			}
 			Ui.Dialog(form);
-			Label label = new Label
+			Label label = new SmoothLabel
 			{
 				Dock = DockStyle.Top,
 				Height = Theme.Px(92),
@@ -318,7 +319,7 @@ internal static class UiHost
 				Padding = new Padding(Theme.Px(12)),
 				ForeColor = Theme.Text
 			};
-			Label note = new Label
+			Label note = new SmoothLabel
 			{
 				Dock = DockStyle.Top,
 				Height = Theme.Px(48),

@@ -7,6 +7,8 @@
 - 16..64 px: vector frames in the same style from small-icons.mjs (the original's thin rings and text vanish there).
 Writes src/LiteSynapse/icon/icon-<size>.png (embedded in the app for its windows), src/LiteSynapse/app.ico (exe,
 tray and installer icon) and docs/logo.png (the logo at 512 px with a transparent background).
+The app never resizes a small frame: wherever it draws the logo at a size that is not in app.ico, that size gets a
+frame of its own here (PANEL), which goes into the app but not into app.ico.
 Needs Pillow and node with tools/ui-preview's Playwright.
 """
 import io
@@ -26,6 +28,8 @@ ICO = os.path.join(REPO, 'src', 'LiteSynapse', 'app.ico')
 LOGO = os.path.join(REPO, 'docs', 'logo.png')
 SMALL = [16, 20, 24, 32, 40, 48, 64]
 LARGE = [128, 256]
+# The tray panel draws the logo 40 and 36 px large at 100 %: 50 and 45 at 125 %, 60 and 54 at 150 %.
+PANEL = [36, 45, 50, 54, 60]
 
 # The disc in logo-original.png (measured): center and radius in pixels. The mask stays a little inside the edge
 # so none of the black background bleeds into the rim.
@@ -81,8 +85,8 @@ def write_ico(path, frames):
 def main():
     os.makedirs(ICON_DIR, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(['node', os.path.join(HERE, 'small-icons.mjs'), tmp], check=True)
-        small = {s: Image.open(os.path.join(tmp, f'icon-{s}.png')).convert('RGBA') for s in SMALL}
+        subprocess.run(['node', os.path.join(HERE, 'small-icons.mjs'), tmp] + [str(s) for s in SMALL + PANEL], check=True)
+        small = {s: Image.open(os.path.join(tmp, f'icon-{s}.png')).convert('RGBA') for s in SMALL + PANEL}
         for im in small.values():
             im.load()
     disc = cut_disc()
@@ -93,6 +97,9 @@ def main():
         with open(os.path.join(ICON_DIR, f'icon-{s}.png'), 'wb') as f:
             f.write(data)
         frames.append((s, data))
+    for s in PANEL:
+        with open(os.path.join(ICON_DIR, f'icon-{s}.png'), 'wb') as f:
+            f.write(png_bytes(small[s]))
     write_ico(ICO, frames)
     disc.resize((512, 512), Image.LANCZOS).save(LOGO, format='PNG', optimize=True)
     print(f'{len(frames)} frames -> {ICO}')

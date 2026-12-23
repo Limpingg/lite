@@ -164,6 +164,7 @@ internal class KeyCapture : Control
 	protected override void OnPaint(PaintEventArgs e)
 	{
 		Graphics g = e.Graphics;
+		Theme.Type(g);
 		g.Clear(Color.FromArgb(18, 18, 18));
 		using (Pen p = new Pen(base.Focused ? Theme.Green : Color.FromArgb(110, 110, 110)))
 		{

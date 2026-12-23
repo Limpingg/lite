@@ -35,30 +35,36 @@ internal class ThumbButton : PressControl
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
 		g.Clear(base.BackColor);
-		Pen pen = new Pen(Selected ? Theme.Green : Color.FromArgb(95, 95, 95), Theme.Px(2f));
+		// The frame, a whole number of pixels thick, on the outermost pixels of all four sides (it used to stop one
+		// pixel short on the right and at the bottom).
+		Pen pen = new Pen(Selected ? Theme.Green : Color.FromArgb(95, 95, 95), Theme.Whole(2f));
 		try
 		{
-			g.DrawRectangle(pen, Theme.Px(1f), Theme.Px(1f), base.Width - Theme.Px(3f), base.Height - Theme.Px(3f));
+			Theme.Frame(g, pen, base.Width, base.Height);
 			// Inset ring (the Selected state already paints the outer border), drawn before the non-Side branch's
 			// early return so it shows in both views.
 			if (base.Focused && base.Enabled)
 			{
 				using Pen rp = new Pen(Theme.Green, Theme.Px(1.4f));
-				g.DrawRectangle(rp, Theme.Px(4f), Theme.Px(4f), base.Width - Theme.Px(9f), base.Height - Theme.Px(9f));
+				RectangleF ring = Theme.Inside(new RectangleF(Theme.Px(3), Theme.Px(3), base.Width - 2 * Theme.Px(3), base.Height - 2 * Theme.Px(3)), rp.Width);
+				g.DrawRectangle(rp, ring.X, ring.Y, ring.Width, ring.Height);
 			}
 			SolidBrush body = new SolidBrush(Color.FromArgb(70, 70, 70));
 			try
 			{
 				if (!Side)
 				{
-					GraphicsPath p = Theme.Round(new RectangleF(Theme.Px(15f), Theme.Px(8f), Theme.Px(20f), Theme.Px(34f)), Theme.Px(9f));
+					RectangleF mouse = new RectangleF(Theme.Px(15), Theme.Px(8), Theme.Px(20), Theme.Px(34));
+					GraphicsPath p = Theme.Round(mouse, Theme.Px(9f));
 					try
 					{
 						g.FillPath((Brush)(object)body, p);
-						Pen gb = new Pen(Theme.Green, Theme.Px(1.5f));
+						// The wheel: a whole number of pixels wide, on whole columns in the middle of the body.
+						Pen gb = new Pen(Theme.Green, Theme.Whole(1.5f));
 						try
 						{
-							g.DrawLine(gb, Theme.Px(25), Theme.Px(13), Theme.Px(25), Theme.Px(22));
+							float wheel = Theme.Snap(mouse.X + mouse.Width / 2f, gb.Width);
+							g.DrawLine(gb, wheel, Theme.Px(13), wheel, Theme.Px(22));
 							return;
 						}
 						finally
@@ -71,7 +77,7 @@ internal class ThumbButton : PressControl
 						((IDisposable)p)?.Dispose();
 					}
 				}
-				GraphicsPath p2 = Theme.Round(new RectangleF(Theme.Px(17f), Theme.Px(7f), Theme.Px(16f), Theme.Px(36f)), Theme.Px(7f));
+				GraphicsPath p2 = Theme.Round(new RectangleF(Theme.Px(17), Theme.Px(7), Theme.Px(16), Theme.Px(36)), Theme.Px(7f));
 				try
 				{
 					g.FillPath((Brush)(object)body, p2);
