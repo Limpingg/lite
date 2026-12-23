@@ -83,6 +83,10 @@ internal sealed class PerfPage
 		pages[2] = BuildWindows();
 		pages[3] = BuildServices();
 		pages[4] = BuildStartup();
+		foreach (Panel page in pages)
+		{
+			Retained.Attach(page);
+		}
 		// A job started by the window before this one (it closed for a game while an apply ran) is still
 		// running: wait for it rather than offer a second one, and show what it said when it ends.
 		Task<PerfResult> running = app.PerfJob;

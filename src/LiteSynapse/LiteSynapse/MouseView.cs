@@ -31,6 +31,27 @@ internal abstract class MouseView : Control
 	// The button last edited: the arrow keys go on from it when the editor closes.
 	private string edited;
 
+	// Everything the labels show, apart from the pointer.
+	protected abstract string Describe();
+
+	// What Describe said when it was last drawn.
+	private string painted;
+
+	// After a new Profile, BaseLabel or ProtectedGame: draws again if that changes a label.
+	public void ShowChanges()
+	{
+		if (Describe() != painted)
+		{
+			base.Invalidate();
+		}
+	}
+
+	protected override void OnPaint(PaintEventArgs e)
+	{
+		painted = Describe();
+		base.OnPaint(e);
+	}
+
 	protected bool Hot(string id)
 	{
 		return hover == id || found.Contains(id);

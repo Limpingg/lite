@@ -143,11 +143,34 @@ internal static class Native
 		SendMessage(h, WmSetRedraw, 0, 0);
 	}
 
-	public static void ResumeDrawing(nint h)
+	public static void ResumeDrawing(nint h, bool draw = true)
 	{
 		SendMessage(h, WmSetRedraw, 1, 0);
-		// RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME (scroll bars and borders too).
+		if (draw)
+		{
+			DrawAgain(h);
+		}
+	}
+
+	// The window with all in it, its scroll bars and border too.
+	public static void DrawAgain(nint h)
+	{
+		// RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME.
 		RedrawWindow(h, 0, 0, 0x0001 | 0x0004 | 0x0080 | 0x0400);
+	}
+
+	// The window and all in it are on the screen as they should be: Windows does not have to ask for them.
+	public static void Drawn(nint h)
+	{
+		// RDW_VALIDATE | RDW_NOERASE | RDW_ALLCHILDREN | RDW_NOFRAME.
+		RedrawWindow(h, 0, 0, 0x0008 | 0x0020 | 0x0080 | 0x0800);
+	}
+
+	// Only the border with the scroll bars in it.
+	public static void DrawBorder(nint h)
+	{
+		const int WmNcPaint = 0x0085;
+		SendMessage(h, WmNcPaint, 1, 0);
 	}
 
 	// Milliseconds since the last mouse or keyboard input.

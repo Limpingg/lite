@@ -15,6 +15,9 @@ namespace LiteSynapse;
 internal static class UiStress
 {
 	[DllImport("user32")]
+	private static extern bool RedrawWindow(nint h, nint area, nint region, uint flags);
+
+	[DllImport("user32")]
 	private static extern bool PostMessage(nint h, int msg, nint w, nint l);
 
 	[DllImport("gdi32")]
@@ -476,7 +479,8 @@ internal static class UiStress
 					Stopwatch sw = Stopwatch.StartNew();
 					m.Goto(page, tab);
 					double went = sw.Elapsed.TotalMilliseconds;
-					m.Refresh();
+					// Everything that still has to be drawn, now: RDW_UPDATENOW | RDW_ALLCHILDREN.
+					RedrawWindow(m.Handle, 0, 0, 0x0100 | 0x0080);
 					string key = page + "." + tab;
 					if (!go.ContainsKey(key))
 					{
@@ -553,6 +557,16 @@ internal static class UiStress
 			for (int i = 0; i < steps; i++)
 			{
 				Step(svc);
+				OnUi("stale pictures", () =>
+				{
+					foreach (MainForm m in Application.OpenForms.OfType<MainForm>())
+					{
+						foreach (string s in Retained.Stale(m))
+						{
+							Problem("old picture: " + s + " after: " + System.Text.RegularExpressions.Regex.Replace(where, "[0-9]+", "#"));
+						}
+					}
+				});
 			}
 			where = "close";
 			// Dialogs first, then the window.

@@ -306,6 +306,7 @@ internal class TopTabs : Control
 			if (downIdx >= 0)
 			{
 				focusIdx = downIdx;
+				base.Invalidate();
 				if (base.CanFocus)
 				{
 					Focus();

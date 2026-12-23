@@ -2,14 +2,28 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace LiteSynapse;
 
 internal class MouseSideView : MouseView
 {
+	private (string Text, bool Mapped, bool DeadMacro) Label(string id)
+	{
+		bool mapped = Profile != null && Profile.Buttons.ContainsKey(id);
+		return (KeyLabels.For(Profile, id, BaseLabel?.Invoke(id) ?? KeyLabels.Factory(id)), mapped,
+			mapped && ProtectedGame && KeyTarget.IsMacro(Profile.Buttons[id].Key));
+	}
+
+	protected override string Describe()
+	{
+		return string.Join("\n", Enumerable.Range(1, 12).Select((int i) => Label("Side" + i).ToString()));
+	}
+
 	protected override void OnPaint(PaintEventArgs e)
 	{
+		base.OnPaint(e);
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
 		hits.Clear();
@@ -48,9 +62,7 @@ internal class MouseSideView : MouseView
 							((IDisposable)rp2)?.Dispose();
 						}
 						Tx.Center(g, (i + 1).ToString(), cf, Color.White, circle);
-						bool mapped = Profile != null && Profile.Buttons.ContainsKey(id);
-						string text = KeyLabels.For(Profile, id, BaseLabel?.Invoke(id) ?? KeyLabels.Factory(id));
-						bool deadMacro = mapped && ProtectedGame && KeyTarget.IsMacro(Profile.Buttons[id].Key);
+						(string text, bool mapped, bool deadMacro) = Label(id);
 						SizeF size = Tx.Measure(text, f);
 						// A long macro name stays inside the window and ends in "...".
 						size.Width = Math.Min(size.Width, Math.Max(Theme.Px(40f), left ? (ccx - Theme.Px(36f)) : (base.Width - ccx - Theme.Px(36f))));

@@ -7,7 +7,20 @@ namespace LiteSynapse;
 
 internal class ThumbButton : PressControl
 {
-	public bool Selected;
+	private bool selected;
+
+	public bool Selected
+	{
+		get => selected;
+		set
+		{
+			if (selected != value)
+			{
+				selected = value;
+				base.Invalidate();
+			}
+		}
+	}
 
 	public bool Side;
 

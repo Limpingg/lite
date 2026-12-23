@@ -32,8 +32,19 @@ internal class MouseTopView : MouseView
 		return KeyLabels.For(Profile, c.Id, BaseLabel?.Invoke(c.Id) ?? c.Default);
 	}
 
+	private bool Mapped(Callout c)
+	{
+		return c.Editable && Profile != null && Profile.Buttons.ContainsKey(c.Id);
+	}
+
+	protected override string Describe()
+	{
+		return string.Join("\n", Items.Select((Callout c) => TextFor(c) + "\t" + Mapped(c)));
+	}
+
 	protected override void OnPaint(PaintEventArgs e)
 	{
+		base.OnPaint(e);
 		Graphics g = e.Graphics;
 		Theme.Quality(g);
 		hits.Clear();
@@ -49,7 +60,7 @@ internal class MouseTopView : MouseView
 		foreach (Callout c in items)
 		{
 			string text = TextFor(c);
-			bool mapped = c.Editable && Profile != null && Profile.Buttons.ContainsKey(c.Id);
+			bool mapped = Mapped(c);
 			bool hot = Hot(c.Id);
 			float y2 = top + (float)c.Row * rowH;
 			PointF tgt = P(c.Target.X, c.Target.Y);

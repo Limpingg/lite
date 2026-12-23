@@ -86,12 +86,16 @@ internal class DarkCombo : Control
 				base.Invalidate();
 				SelectedIndexChanged?.Invoke();
 			}
-			else
+			else if ((SelectedItem?.ToString() ?? "") != painted)
 			{
+				// The same place in another list.
 				base.Invalidate();
 			}
 		}
 	}
+
+	// The text on it when it was last drawn.
+	private string painted;
 
 	public object SelectedItem
 	{
@@ -193,7 +197,8 @@ internal class DarkCombo : Control
 			using Pen p = new Pen((open || (base.Focused && base.Enabled)) ? Theme.Green : Color.FromArgb(78, 78, 84));
 			g.DrawPath(p, r);
 		}
-		Tx.Left(g, SelectedItem?.ToString() ?? "", base.Font, base.Enabled ? Theme.Text : Theme.Dim, new RectangleF(Theme.Px(10f), 0f, base.Width - Theme.Px(34), base.Height));
+		painted = SelectedItem?.ToString() ?? "";
+		Tx.Left(g, painted, base.Font, base.Enabled ? Theme.Text : Theme.Dim, new RectangleF(Theme.Px(10f), 0f, base.Width - Theme.Px(34), base.Height));
 		float ax = base.Width - Theme.Px(18);
 		float ay = (float)base.Height / 2f;
 		// A thin chevron rather than a filled triangle.

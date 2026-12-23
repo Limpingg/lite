@@ -570,6 +570,7 @@ internal class MainForm : Form
 		{
 			app.Changed -= onChanged;
 			warm?.Dispose();
+			Retained.ForgetPages();
 			// Pages that were never opened do not belong to the window, which so does not dispose them.
 			foreach (Panel page in new Panel[10] { pHome, pMacro, pGames, pSettings, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib, pKbCustom, pKbLight })
 			{
@@ -582,6 +583,10 @@ internal class MainForm : Form
 			StopFinding();
 			tips.Dispose();
 		};
+		foreach (Control part in new Control[13] { top, titleRow, bar, pHome, pMacro, pGames, pSettings, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib, pKbCustom, pKbLight })
+		{
+			Retained.Attach(part);
+		}
 		host.Controls.Add(assign);
 		host.Controls.Add(memPanel);
 		assign.Hide();
@@ -710,6 +715,11 @@ internal class MainForm : Form
 			steps.Enqueue(() => Warm(page));
 		}
 		steps.Enqueue(FillCalibration);
+		steps.Enqueue(() =>
+		{
+			MakeWindows(bar);
+			Retained.Draw(bar);
+		});
 		steps.Enqueue(() => perf ??= new PerfPage(app, this));
 		steps.Enqueue(() => Warm(perf.Page(0)));
 		steps.Enqueue(() =>
@@ -732,6 +742,7 @@ internal class MainForm : Form
 						{
 							row.EnsureFilled();
 							MakeWindows(row);
+							Retained.Draw(row);
 						}
 					});
 				}
@@ -773,6 +784,7 @@ internal class MainForm : Form
 		host.Controls.Add(page);
 		MakeWindows(page);
 		page.PerformLayout();
+		Retained.Draw(page);
 	}
 
 	// Asking for a control's handle is what makes its window.
@@ -963,39 +975,47 @@ internal class MainForm : Form
 		}
 	}
 
-	private void ReleasePage()
-	{
-		if (!pageHeld)
-		{
-			return;
-		}
-		pageHeld = false;
-		host.ResumeLayout(performLayout: true);
-		if (pageUndrawn)
-		{
-			Native.ResumeDrawing(host.Handle);
-		}
-	}
-
 	private void ShowPage()
 	{
 		HoldPage();
 		try
 		{
-			SwitchPage();
+			try
+			{
+				SwitchPage();
+			}
+			finally
+			{
+				pageHeld = false;
+				host.ResumeLayout(performLayout: true);
+			}
+			((Control)memBtn).Visible = IsMouse;
+			if (top.Selected == PagePerf)
+			{
+				ShowAutoOff();
+				perf.Show(pills.Selected);
+			}
+			else
+			{
+				LoadAll();
+			}
 		}
 		finally
 		{
-			ReleasePage();
+			if (pageUndrawn)
+			{
+				pageUndrawn = false;
+				try
+				{
+					Retained.ShowAll(host, shownPage);
+				}
+				catch (Exception ex)
+				{
+					Cfg.Log("window: page shown at once: " + ex.Message);
+					Native.ResumeDrawing(host.Handle);
+				}
+			}
 		}
-		((Control)memBtn).Visible = IsMouse;
-		if (top.Selected == PagePerf)
-		{
-			ShowAutoOff();
-			perf.Show(pills.Selected);
-			return;
-		}
-		LoadAll();
 	}
 
 	private void SwitchPage()
@@ -1145,7 +1165,7 @@ internal class MainForm : Form
 			Height = Px(64),
 			BackColor = Theme.Bg
 		};
-		Panel searchBox = new Panel
+		Panel searchBox = new DrawnPanel
 		{
 			Location = new Point(0, Px(12)),
 			Size = new Size(Px(320), Px(36)),
@@ -1195,9 +1215,14 @@ internal class MainForm : Form
 		return Math.Max(Px(500), ((Control)gamesList).ClientSize.Width - SystemInformation.VerticalScrollBarWidth - Px(6));
 	}
 
+	// A panel with a Paint handler.
+	private sealed class DrawnPanel : Panel, IRetained
+	{
+	}
+
 	// A row of the games list. Its controls (eight windows each, and there can be fifty games) are only made when the
 	// row comes near the visible part, see FillNearRows.
-	private sealed class GameRowPanel : Panel
+	private sealed class GameRowPanel : Panel, IRetained
 	{
 		public Action Fill;
 
@@ -1211,6 +1236,7 @@ internal class MainForm : Form
 			Action fill = Fill;
 			Fill = null;
 			fill?.Invoke();
+			Retained.Attach(this);
 		}
 	}
 
@@ -1793,7 +1819,7 @@ internal class MainForm : Form
 		((Control)card3).Location = new Point(Px(620), Px(186));
 		((Control)card3).Size = new Size(Px(520), Px(130));
 		Card props = card3;
-		Panel win = new Panel
+		Panel win = new DrawnPanel
 		{
 			Location = new Point(Px(40), Px(74)),
 			Size = new Size(Px(36), Px(36)),
@@ -1905,7 +1931,6 @@ internal class MainForm : Form
 		foreach (ChoiceButton b in dpiPresets)
 		{
 			b.Selected = (int)b.Tag == value;
-			b.Invalidate();
 		}
 	}
 
@@ -2068,7 +2093,6 @@ internal class MainForm : Form
 		foreach (ChoiceButton b in nagaEffects)
 		{
 			b.Selected = string.Equals((string)((Control)b).Tag, s.Effect, StringComparison.OrdinalIgnoreCase);
-			((Control)b).Invalidate();
 		}
 		bool colored = MouseLighting.NeedsColor(s.Effect);
 		bool known = NagaPalette.Any(((string Name, string Color) c) => string.Equals(c.Color, s.Color, StringComparison.OrdinalIgnoreCase));
@@ -2077,7 +2101,6 @@ internal class MainForm : Form
 			string tag = (string)((Control)b).Tag;
 			b.Selected = colored && (tag.Length == 0 ? !known : string.Equals(tag, s.Color, StringComparison.OrdinalIgnoreCase));
 			((Control)b).Enabled = colored;
-			((Control)b).Invalidate();
 		}
 		nagaBright.Value = s.Brightness;
 		nagaBrightOn.Checked = s.Brightness > 0;
@@ -3058,8 +3081,8 @@ internal class MainForm : Form
 			sideView.Profile = mp;
 			topView.BaseLabel = (sideView.BaseLabel = BaseLabel);
 			topView.ProtectedGame = sideView.ProtectedGame = app.ProfileProtected(app.ActiveMouse);
-			((Control)topView).Invalidate();
-			((Control)sideView).Invalidate();
+			topView.ShowChanges();
+			sideView.ShowChanges();
 			((Control)lblCalibWarn).Text = LiveLine();
 			ShowStatus();
 			ShowAutoOff();
@@ -3072,7 +3095,6 @@ internal class MainForm : Form
 				foreach (ChoiceButton obj in array)
 				{
 					obj.Selected = (int)((Control)obj).Tag == mp.PollingRate;
-					((Control)obj).Invalidate();
 				}
 				ShowNagaLighting(mp);
 			}
@@ -3172,7 +3194,9 @@ internal class MainForm : Form
 			}
 			foreach (GameRule g in app.Games)
 			{
-				gamesList.Controls.Add(GameRow(g));
+				GameRowPanel row = GameRow(g);
+				Retained.Attach(row);
+				gamesList.Controls.Add(row);
 			}
 			gamesShown = state;
 		}

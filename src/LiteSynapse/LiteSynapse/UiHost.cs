@@ -116,6 +116,7 @@ internal static class UiHost
 			}
 		}
 		inv.Dispose();
+		Retained.EndThread();
 		// Only now: until the message loop had ended, the closed window was still in use and survived the collection.
 		if (reclaimAtEnd && !alive && svcForMemory?.CanReclaim() == true)
 		{
