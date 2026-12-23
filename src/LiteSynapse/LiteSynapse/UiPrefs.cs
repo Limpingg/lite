@@ -21,6 +21,9 @@ public sealed class UiPrefs
 	// Close the window when a linked game comes to the front, so nothing renders while playing.
 	public bool CloseOnGame { get; set; } = true;
 
+	// Pages are kept as finished pictures and copied to the screen (Retained). Off: every control draws itself each time.
+	public bool FastPages { get; set; } = true;
+
 	// Last window size (normal state) and whether it was maximized.
 	public int Width { get; set; } = DefaultWidth;
 

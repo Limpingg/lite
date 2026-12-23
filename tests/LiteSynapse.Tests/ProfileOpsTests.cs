@@ -477,6 +477,18 @@ public class ProfileOpsTests
 		Assert.Equal(900, q.Height);
 	}
 
+	// The switch in Settings that turns the kept page pictures off: on unless the file says otherwise.
+	[Fact]
+	public void FastPagesIsOnUnlessTheFileSaysOff()
+	{
+		Assert.True(new UiPrefs().FastPages);
+		Assert.True(System.Text.Json.JsonSerializer.Deserialize("{\"Width\":1300}", AppJson.File<UiPrefs>()).FastPages);
+		Assert.False(System.Text.Json.JsonSerializer.Deserialize("{\"FastPages\":false}", AppJson.File<UiPrefs>()).FastPages);
+		string written = System.Text.Json.JsonSerializer.Serialize(new UiPrefs { FastPages = false }, AppJson.File<UiPrefs>());
+		Assert.Contains("\"FastPages\": false", written);
+		Assert.False(System.Text.Json.JsonSerializer.Deserialize(written, AppJson.File<UiPrefs>()).FastPages);
+	}
+
 	[Fact]
 	public void AGameWithoutAProfileGetsACopyOfTheStartingOne()
 	{

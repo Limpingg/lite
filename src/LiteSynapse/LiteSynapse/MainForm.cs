@@ -114,6 +114,8 @@ internal class MainForm : AppWindow
 	// from the old HTML window and had no home in this one.
 	private readonly Toggle tgCloseOnGame;
 
+	private readonly Toggle tgFastPages;
+
 	private readonly Toggle tgMacrosEverywhere;
 
 	// What the mouse is set to, side by side on the Home page's Naga card: profile, DPI, polling rate, buttons.
@@ -381,6 +383,7 @@ internal class MainForm : AppWindow
 		Toggle toggle7 = new Toggle();
 		((Control)toggle7).BackColor = Theme.Card;
 		tgCloseOnGame = toggle7;
+		tgFastPages = new Toggle { BackColor = Theme.Card };
 		Toggle toggle9 = new Toggle();
 		((Control)toggle9).BackColor = Theme.Card;
 		tgMacrosEverywhere = toggle9;
@@ -509,6 +512,7 @@ internal class MainForm : AppWindow
 			StopFinding();
 			tips.Dispose();
 		};
+		Retained.Use(prefs.FastPages);
 		foreach (Control part in new Control[11] { top, titleRow, bar, pHome, pMacro, pGames, pSettings, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib })
 		{
 			Retained.Attach(part);
@@ -1490,6 +1494,18 @@ internal class MainForm : AppWindow
 			{
 				prefs.CloseOnGame = tgCloseOnGame.Checked;
 				prefs.Save();
+			}
+		};
+		Row("Fast pages", tgFastPages, "Pages are kept as finished pictures and copied to the screen, which makes changing pages quicker. " +
+			"Turn this off if a page ever looks wrong.");
+		tgFastPages.CheckedChanged += () =>
+		{
+			if (!loading)
+			{
+				prefs.FastPages = tgFastPages.Checked;
+				prefs.Save();
+				Retained.Use(prefs.FastPages);
+				Cfg.Log("window: fast pages " + (prefs.FastPages ? "on" : "off: every page is drawn afresh"));
 			}
 		};
 		tgMacrosEverywhere.CheckedChanged += () =>
@@ -2776,6 +2792,7 @@ internal class MainForm : AppWindow
 			tgAuto.Checked = app.Auto;
 			tgLive.Checked = app.LiveWrite;
 			tgCloseOnGame.Checked = prefs.CloseOnGame;
+			tgFastPages.Checked = prefs.FastPages;
 			tgMacrosEverywhere.Checked = app.MacrosEverywhere;
 			tgStartup.Checked = Service.IsStartup();
 		}

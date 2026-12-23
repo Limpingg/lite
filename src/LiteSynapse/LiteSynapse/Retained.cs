@@ -127,6 +127,28 @@ internal sealed class Retained : NativeWindow
 
 	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, Retained> all = new();
 
+	// Off (Settings, "Fast pages"): no picture is kept and none is used; every control draws itself each time, as Windows
+	// asks for it. The way back in case a page ever looks wrong.
+	public static bool On { get; private set; } = true;
+
+	// On the window's thread. Off gives the memory of this window's pictures back at once.
+	public static void Use(bool on)
+	{
+		On = on;
+		if (on)
+		{
+			return;
+		}
+		ForgetPages();
+		foreach (KeyValuePair<Control, Retained> one in all)
+		{
+			if (!one.Key.IsDisposed && !one.Key.InvokeRequired)
+			{
+				one.Value.Forget();
+			}
+		}
+	}
+
 	// Every control of ours in here that draws all of itself and nothing else. Not the ones Windows draws or scrolls by itself.
 	public static void Attach(Control c)
 	{
@@ -146,6 +168,10 @@ internal sealed class Retained : NativeWindow
 	// Draws the control's picture ahead, while it is hidden.
 	public static void Draw(Control c)
 	{
+		if (!On)
+		{
+			return;
+		}
 		if (all.TryGetValue(c, out Retained r) && !r.Unchanged())
 		{
 			r.Render();
@@ -171,6 +197,11 @@ internal sealed class Retained : NativeWindow
 			return;
 		}
 #endif
+		if (!On)
+		{
+			base.WndProc(ref m);
+			return;
+		}
 		if (m.WParam == 0 && m.Msg == WmPaint && Paint())
 		{
 			m.Result = 0;
@@ -274,6 +305,11 @@ internal sealed class Retained : NativeWindow
 	// Windows itself draws (text boxes, lists, tables, scroll bars) is left to it. Drawing of area was paused.
 	public static void ShowAll(Control area, Control shown)
 	{
+		if (!On)
+		{
+			Native.ResumeDrawing(area.Handle);
+			return;
+		}
 		int w = area.ClientSize.Width, h = area.ClientSize.Height;
 		nint screen = (w > 0 && h > 0) ? GetDCEx(area.Handle, 0, FromCache) : 0;
 		if (screen == 0)
