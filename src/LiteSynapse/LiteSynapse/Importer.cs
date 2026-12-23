@@ -107,7 +107,7 @@ internal static class Importer
 	{
 		if (root is JsonObject o && o.ContainsKey("Buttons"))
 		{
-			MouseProfile p = JsonSerializer.Deserialize<MouseProfile>(text);
+			MouseProfile p = JsonSerializer.Deserialize<MouseProfile>(text, AppJson.Plain);
 			p.Name = MacroEdit.UniqueName(store.Mouse.Select((MouseProfile x) => x.Name), string.IsNullOrWhiteSpace(p.Name) ? Path.GetFileNameWithoutExtension(file) : p.Name);
 			p.Buttons ??= new Dictionary<string, KeyTarget>();
 			store.Mouse.Add(p);

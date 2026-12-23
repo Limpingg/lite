@@ -597,19 +597,6 @@ internal class InputEngine : IDisposable
 		}
 	}
 
-	public void Enable(bool on)
-	{
-		OnEngine(() =>
-		{
-			enabled = on;
-			if (!on)
-			{
-				ReleaseAll();
-			}
-			UpdateRegistration();
-		});
-	}
-
 	// linkedGame: a real linked game is in front. The low-latency GC mode is held only then, so a tray-resident
 	//   "run macros anywhere" session (hook armed on the desktop for macro buttons) does not suppress gen-2 for days.
 	public void SetProfile(MouseProfile mp, IEnumerable<Macro> allMacros, bool inGame, bool linkedGame = true, MouseProfile macroMouse = null)
@@ -686,14 +673,6 @@ internal class InputEngine : IDisposable
 	internal void TestRunMacro(Macro m)
 	{
 		RunMacro(new PreparedMacro(m));
-	}
-
-	internal void TestOutput(int vk, bool down)
-	{
-		OnEngine(() =>
-		{
-			Output(vk, ext: false, down);
-		});
 	}
 
 	// WH_KEYBOARD_LL callback. Runs on the input thread for every keystroke while installed, so it must stay

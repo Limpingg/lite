@@ -487,15 +487,10 @@ internal static class MacroEdit
 		};
 	}
 
-	private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
-	{
-		WriteIndented = true
-	};
-
 	// The export file: the macro as LiteSynapse stores it.
 	public static string ToJson(Macro m)
 	{
-		return JsonSerializer.Serialize(new Macro { Name = m.Name, Steps = m.Steps }, JsonOptions);
+		return JsonSerializer.Serialize(new Macro { Name = m.Name, Steps = m.Steps }, AppJson.Indented);
 	}
 
 	public static Macro FromJson(string json)
@@ -503,7 +498,7 @@ internal static class MacroEdit
 		Macro m;
 		try
 		{
-			m = JsonSerializer.Deserialize<Macro>(json ?? "");
+			m = JsonSerializer.Deserialize<Macro>(json ?? "", AppJson.Plain);
 		}
 		catch (JsonException ex)
 		{

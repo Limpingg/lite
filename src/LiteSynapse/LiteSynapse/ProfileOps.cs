@@ -40,10 +40,38 @@ internal static class ProfileOps
 	// Everything a row of the Linked games page shows, as one text to compare.
 	public static string GamesState(IEnumerable<GameRule> games)
 	{
-		return JsonSerializer.Serialize(new
+		// Written out field by field. JsonSerializer gives the same text for a class without a name, but has to work
+		// that class out while the program runs (reflection), and the first row of the page waited for it.
+		using System.IO.MemoryStream text = new System.IO.MemoryStream();
+		using (Utf8JsonWriter w = new Utf8JsonWriter(text))
 		{
-			games = games.Select(g => new { g.Profile, g.HasAntiCheat, g.Exes })
-		});
+			w.WriteStartObject();
+			w.WriteStartArray("games");
+			foreach (GameRule g in games)
+			{
+				w.WriteStartObject();
+				w.WriteString("Profile", g.Profile);
+				w.WriteBoolean("HasAntiCheat", g.HasAntiCheat);
+				w.WritePropertyName("Exes");
+				if (g.Exes == null)
+				{
+					w.WriteNullValue();
+				}
+				else
+				{
+					w.WriteStartArray();
+					foreach (string exe in g.Exes)
+					{
+						w.WriteStringValue(exe);
+					}
+					w.WriteEndArray();
+				}
+				w.WriteEndObject();
+			}
+			w.WriteEndArray();
+			w.WriteEndObject();
+		}
+		return System.Text.Encoding.UTF8.GetString(text.GetBuffer(), 0, (int)text.Length);
 	}
 
 	// ---- Names -------------------------------------------------------------------------------------------
@@ -137,7 +165,7 @@ internal static class ProfileOps
 	// Deep copy through JSON, as profiles.json stores it (unknown fields included).
 	public static T Clone<T>(T value)
 	{
-		return JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value));
+		return JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, AppJson.Plain), AppJson.Plain);
 	}
 
 	// Renames the profile and every game rule that uses it. A name can be what marks a game as having anti-cheat: its

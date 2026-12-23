@@ -14,6 +14,8 @@
   <ItemGroup>
     <!-- Data model, protocol encoding and data migration. RazerDevice (Windows HID) is replaced by Fakes\RazerDevice.cs. -->
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\Cfg.cs" Link="App\Cfg.cs" />
+    <Compile Include="..\..\src\LiteSynapse\LiteSynapse\AppJson.cs" Link="App\AppJson.cs" />
+    <Compile Include="..\..\src\LiteSynapse\LiteSynapse\BaseKey.cs" Link="App\BaseKey.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\MouseProfile.cs" Link="App\MouseProfile.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\MouseLightingSettings.cs" Link="App\MouseLightingSettings.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\KeyTarget.cs" Link="App\KeyTarget.cs" />

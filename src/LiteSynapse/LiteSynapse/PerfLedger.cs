@@ -73,7 +73,7 @@ internal sealed class PerfLedger
 		map = null;
 		try
 		{
-			map = JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(path));
+			map = JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(path), AppJson.Plain);
 			return map != null;
 		}
 		catch (Exception ex) when (ex is JsonException || ex is IOException || ex is UnauthorizedAccessException)

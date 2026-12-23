@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using System.Runtime;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -205,16 +204,6 @@ internal static class Native
 	[DllImport("user32")]
 	public static extern bool UnhookWinEvent(nint h);
 
-	[DllImport("kernel32")]
-	public static extern bool SetProcessWorkingSetSize(nint h, nint min, nint max);
-
-	// Used to force a full GC and page the working set out when a window closed. That blocked for a moment
-	// and caused page faults right as the user clicked back into a game, so it now only hints the GC.
-	public static void TrimMemory()
-	{
-		GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
-	}
-
 	// Memory reclaim, called ONLY on the desktop (after a linked game has left for good, or the main window closed), and only when the
 	// keyboard hook is NOT armed (Service.CanReclaim). A full compacting gen-2 collection
 	// returns the managed heap; it briefly pauses every managed thread, so it must never land while the hook is
@@ -357,8 +346,6 @@ internal static class Native
 		};
 		return i;
 	}
-
-	public const int WH_MOUSE_LL = 14;
 
 	// Middle mouse button for remapped Naga buttons (software-remap mode only; onboard remaps need nothing).
 	public static void SendMiddleButton(bool down)
@@ -614,11 +601,6 @@ internal static class Native
 		}
 	}
 
-	public static string ForegroundExePath()
-	{
-		return ForegroundExePath(out _);
-	}
-
 	// True when this process runs elevated (as administrator).
 	public static bool IsCurrentProcessElevated()
 	{
@@ -678,38 +660,6 @@ internal static class Native
 		finally
 		{
 			CloseHandle(token);
-		}
-	}
-
-	public static string ForegroundExe()
-	{
-		try
-		{
-			nint w = GetForegroundWindow();
-			if (w == IntPtr.Zero)
-			{
-				return null;
-			}
-			GetWindowThreadProcessId(w, out var pid);
-			nint h = OpenProcess(4096u, inh: false, pid);
-			if (h == IntPtr.Zero)
-			{
-				return null;
-			}
-			try
-			{
-				StringBuilder sb = new StringBuilder(1024);
-				uint n = 1024u;
-				return QueryFullProcessImageName(h, 0u, sb, ref n) ? Path.GetFileName(sb.ToString()) : null;
-			}
-			finally
-			{
-				CloseHandle(h);
-			}
-		}
-		catch
-		{
-			return null;
 		}
 	}
 }

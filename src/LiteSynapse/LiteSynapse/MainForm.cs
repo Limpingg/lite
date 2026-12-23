@@ -682,7 +682,10 @@ internal class MainForm : Form
 				return;
 			}
 			// Never during a game, and not under someone's hands: it can wait.
-			if (app.InGame || !base.Visible || base.WindowState == FormWindowState.Minimized || !base.CanFocus || Native.InputIdleMs() < 250)
+			bool held = app.InGame || !base.Visible || base.WindowState == FormWindowState.Minimized || !base.CanFocus;
+			// A game or a window put away can hold this up for hours: it then looks again once a second, not 16 times.
+			warm.Interval = held ? 1000 : 60;
+			if (held || Native.InputIdleMs() < 250)
 			{
 				return;
 			}
@@ -2621,8 +2624,7 @@ internal class MainForm : Form
 		{
 			n = $"{cur} copy {i++}";
 		}
-		JsonSerializerOptions opt = new JsonSerializerOptions();
-		MouseProfile c = JsonSerializer.Deserialize<MouseProfile>(JsonSerializer.Serialize(app.Store.Mouse.First((MouseProfile p) => p.Name == cur), opt), opt);
+		MouseProfile c = ProfileOps.Clone(app.Store.Mouse.First((MouseProfile p) => p.Name == cur));
 		c.Name = n;
 		app.Edit(() => app.Store.Mouse.Add(c));
 		SaveProfiles();
@@ -2643,7 +2645,8 @@ internal class MainForm : Form
 				MouseProfile p = app.Store.Mouse.First((MouseProfile x) => x.Name == cur);
 				File.WriteAllText(((FileDialog)dlg).FileName, JsonSerializer.Serialize(p, new JsonSerializerOptions
 				{
-					WriteIndented = true
+					WriteIndented = true,
+					TypeInfoResolver = AppJsonContext.Default
 				}));
 			}
 		}

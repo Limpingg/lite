@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Channels;
 
@@ -11,12 +12,6 @@ namespace LiteSynapse;
 public static class Cfg
 {
 	public static readonly string Dir = Init();
-
-	private static readonly JsonSerializerOptions Opt = new JsonSerializerOptions
-	{
-		WriteIndented = true,
-		PropertyNameCaseInsensitive = true
-	};
 
 	public static bool Quiet;
 
@@ -132,6 +127,9 @@ public static class Cfg
 
 	public static T Load<T>(string path) where T : new()
 	{
+		// Asked for before the file is touched: a class AppJsonContext does not list is a mistake in the program and
+		// throws here. Below it would pass for an unreadable file, which is kept aside and loads as empty.
+		JsonTypeInfo<T> type = AppJson.File<T>();
 		try
 		{
 			if (Recover(path))
@@ -140,7 +138,7 @@ public static class Cfg
 			}
 			if (File.Exists(path))
 			{
-				T val = JsonSerializer.Deserialize<T>(File.ReadAllText(path), Opt);
+				T val = JsonSerializer.Deserialize(File.ReadAllText(path), type);
 				return (val != null) ? val : new T();
 			}
 		}
@@ -161,7 +159,7 @@ public static class Cfg
 				string previous = path + ".bak";
 				if (File.Exists(previous))
 				{
-					T old = JsonSerializer.Deserialize<T>(File.ReadAllText(previous), Opt);
+					T old = JsonSerializer.Deserialize(File.ReadAllText(previous), type);
 					if (old != null)
 					{
 						Log("load " + path + ": using the previous copy (" + Path.GetFileName(previous) + ")");
@@ -183,11 +181,12 @@ public static class Cfg
 	// behind it is written lazily - without the flush a power cut could still leave a file of zeros.)
 	public static void Save<T>(string path, T v)
 	{
+		JsonTypeInfo<T> type = AppJson.File<T>();
 		Directory.CreateDirectory(Dir);
 		string tmp = path + ".tmp";
 		using (FileStream fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
 		{
-			JsonSerializer.Serialize(fs, v, Opt);
+			JsonSerializer.Serialize(fs, v, type);
 			fs.Flush(flushToDisk: true);
 		}
 		// A virus scanner or a backup program holding the file for a moment must not lose the change.
