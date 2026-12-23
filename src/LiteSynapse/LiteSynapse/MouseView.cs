@@ -8,7 +8,7 @@ namespace LiteSynapse;
 
 // What the top and side drawings of the mouse share: the button labels that can be clicked, or reached with the arrow
 // keys and opened with Enter.
-internal abstract class MouseView : Control
+internal abstract class MouseView : Control, IShowing
 {
 	public MouseProfile Profile;
 
@@ -33,6 +33,13 @@ internal abstract class MouseView : Control
 
 	// Everything the labels show, apart from the pointer.
 	protected abstract string Describe();
+
+	// The labels come from the profile, which changes without this control being told: a kept picture of it is used only
+	// while they read the same.
+	public string Showing()
+	{
+		return Describe();
+	}
 
 	// What Describe said when it was last drawn.
 	private string painted;

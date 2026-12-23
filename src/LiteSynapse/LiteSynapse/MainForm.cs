@@ -235,7 +235,7 @@ internal class MainForm : AppWindow
 			BackColor = Theme.Bg
 		};
 		assign = new AssignPanel();
-		memPanel = new Panel
+		memPanel = new DrawnPanel
 		{
 			Size = new Size(Px(430), Px(424)),
 			BackColor = Color.FromArgb(24, 24, 24),
@@ -422,7 +422,7 @@ internal class MainForm : AppWindow
 			mainForm.PlacePills();
 		};
 		base.Controls.Add((Control)(object)host);
-		base.Controls.Add((Control)new Panel
+		base.Controls.Add((Control)new LinePanel
 		{
 			Dock = (DockStyle)1,
 			Height = Px(2),
@@ -1176,6 +1176,17 @@ internal class MainForm : AppWindow
 	// A panel with a Paint handler.
 	private sealed class DrawnPanel : Panel, IRetained
 	{
+	}
+
+	// The line under the title and the bar: it moves when the bar comes and goes. It draws its colour when it is
+	// painted, not in the erasing before that. A window that was erased while it waited to be painted and is moved
+	// then is not always erased again where it lands (Wine does not), and the line would stay missing there.
+	private sealed class LinePanel : Panel
+	{
+		public LinePanel()
+		{
+			SetStyle(ControlStyles.AllPaintingInWmPaint, true);
+		}
 	}
 
 	// A row of the games list. Its controls (five windows each, and there can be fifty games) are only made when the

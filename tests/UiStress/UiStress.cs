@@ -86,6 +86,25 @@ internal static class UiStress
 			if (n == 0)
 			{
 				Console.WriteLine("PROBLEM " + text);
+				if (trail.Count > 0)
+				{
+					Console.WriteLine("   the actions before it, oldest first: " + string.Join(" > ", trail));
+				}
+			}
+		}
+	}
+
+	// The last actions with the page and the size of the window after each: printed with a problem, to find it again.
+	private static readonly Queue<string> trail = new Queue<string>();
+
+	private static void Trail(string after, MainForm m)
+	{
+		lock (problems)
+		{
+			trail.Enqueue($"{Short(after)} [{(m == null ? "no window" : PageName(m) + " " + m.ClientSize.Width + "x" + m.ClientSize.Height)}]");
+			while (trail.Count > 8)
+			{
+				trail.Dequeue();
 			}
 		}
 	}
@@ -476,6 +495,7 @@ internal static class UiStress
 		Dictionary<string, List<double>> go = new Dictionary<string, List<double>>();
 		Dictionary<string, List<double>> paint = new Dictionary<string, List<double>>();
 		Dictionary<string, List<double>> all = new Dictionary<string, List<double>>();
+		Dictionary<string, List<double>> drawn = new Dictionary<string, List<double>>();
 		for (int n = 0; n < times; n++)
 		{
 			foreach ((int page, int tab) in new[] { (0, 0), (1, 0), (2, 0), (3, 0), (3, 1), (3, 2), (3, 3), (5, 0), (6, 0), (6, 1) })
@@ -483,12 +503,18 @@ internal static class UiStress
 				OnUi("bench", () =>
 				{
 					MainForm m = Application.OpenForms.OfType<MainForm>().First();
+					long drawings = Retained.Drawings;
 					Stopwatch sw = Stopwatch.StartNew();
 					m.Goto(page, tab);
 					double went = sw.Elapsed.TotalMilliseconds;
 					// Everything that still has to be drawn, now: RDW_UPDATENOW | RDW_ALLCHILDREN.
 					RedrawWindow(m.Handle, 0, 0, 0x0100 | 0x0080);
 					string key = page + "." + tab;
+					if (!drawn.ContainsKey(key))
+					{
+						drawn[key] = new List<double>();
+					}
+					drawn[key].Add(Retained.Drawings - drawings);
 					if (!go.ContainsKey(key))
 					{
 						go[key] = new List<double>();
@@ -512,9 +538,10 @@ internal static class UiStress
 		}
 		foreach (KeyValuePair<string, List<double>> t in all)
 		{
-			List<double> later = t.Value.Skip(1).OrderBy((double d) => d).ToList();
-			Console.WriteLine($"page {t.Key}  first {t.Value[0],7:0.0} ms   then {later[later.Count / 2],6:0.0} ms   (switch {go[t.Key].Skip(1).OrderBy((double d) => d).ElementAt((go[t.Key].Count - 1) / 2),6:0.0}, first {go[t.Key][0],6:0.0})   repaint {paint[t.Key].OrderBy((double d) => d).ElementAt(paint[t.Key].Count / 2),6:0.0} ms");
+			Console.WriteLine($"page {t.Key}  first {t.Value[0],7:0.0} ms   then {Later(t.Value),6:0.0} ms   (switch {Later(go[t.Key]),6:0.0}, first {go[t.Key][0],6:0.0})   repaint {paint[t.Key].OrderBy((double d) => d).ElementAt(paint[t.Key].Count / 2),6:0.0} ms   drawn again {Later(drawn[t.Key]),3:0}");
 		}
+		Console.WriteLine($"changes of Windows' settings seen: {Retained.Settings}");
+		OnUi("scaling", () => Console.WriteLine($"scaling {Application.OpenForms.OfType<MainForm>().First().DeviceDpi * 100 / 96} %"));
 		OnUi("windows", () => Console.WriteLine("controls on the games page: " + Count(Application.OpenForms.OfType<MainForm>().First())));
 		return 0;
 
@@ -522,6 +549,13 @@ internal static class UiStress
 		{
 			m.Goto(2, 0);
 			return All(m).Count();
+		}
+
+		// The middle of all visits but the first; of one visit, that one.
+		static double Later(List<double> visits)
+		{
+			List<double> later = visits.Skip(visits.Count > 1 ? 1 : 0).OrderBy((double d) => d).ToList();
+			return later[later.Count / 2];
 		}
 	}
 
@@ -554,6 +588,8 @@ internal static class UiStress
 	{
 		Service svc = new Service { DryRun = true };
 		new Thread(Answer) { IsBackground = true }.Start();
+		Retained.Judging = true;
+		int acts = 0, scaling = 0;
 		Console.WriteLine("round   ms    GDI  managed KB  resident MB");
 		for (int r = first; r < first + rounds; r++)
 		{
@@ -561,20 +597,26 @@ internal static class UiStress
 			Stopwatch sw = Stopwatch.StartNew();
 			where = "open the window";
 			UiHost.ShowWindow(svc, pages[rnd.Next(pages.Length)], rnd.Next(4));
+			OnUi("scaling", () => scaling = Application.OpenForms.OfType<MainForm>().First().DeviceDpi * 100 / 96);
+			// The pages nobody opened yet get their pictures while the window is left alone: until no more come.
+			where = "pages made ready ahead";
+			for (int i = 0, last = -1, same = 0; i < 40 && same < 3; i++)
+			{
+				Thread.Sleep(150);
+				int n = 0;
+				OnUi("count pictures", () => n = Retained.Pictures());
+				same = (n == last) ? same + 1 : 0;
+				last = n;
+			}
+			StalePictures();
 			for (int i = 0; i < steps; i++)
 			{
 				Step(svc);
-				OnUi("stale pictures", () =>
-				{
-					foreach (MainForm m in Application.OpenForms.OfType<MainForm>())
-					{
-						foreach (string s in Retained.Stale(m))
-						{
-							Problem("old picture: " + s + " after: " + System.Text.RegularExpressions.Regex.Replace(where, "[0-9]+", "#"));
-						}
-					}
-				});
+				acts++;
+				StalePictures();
+				WindowAsDrawn();
 			}
+			EveryPage();
 			where = "close";
 			// Dialogs first, then the window.
 			for (int i = 0; i < 300 && Open(); i++)
@@ -617,12 +659,87 @@ internal static class UiStress
 			List<double> s = t.Value.OrderBy((double d) => d).ToList();
 			Console.WriteLine($"{t.Key,-16} n={s.Count,4}  median {s[s.Count / 2],6:0.0} ms  95% {s[(int)(s.Count * 0.95)],6:0.0} ms  worst {s[^1],6:0.0} ms");
 		}
+		Console.WriteLine($"kept pictures compared with a fresh drawing after each of {acts} actions: {Retained.Judged} of controls, {Retained.JudgedPages} of pages, at {scaling} % scaling");
+		Console.WriteLine($"the window compared with a plain drawing of all of it: {Retained.JudgedWindows} times, {swept} of them on a walk through every page");
 		Console.WriteLine($"\n{problems.Count} different problem(s)");
 		foreach (KeyValuePair<string, int> p in problems.OrderByDescending((KeyValuePair<string, int> p) => p.Value))
 		{
 			Console.WriteLine($"{p.Value,6}x {p.Key}");
 		}
 		return problems.Count == 0 ? 0 : 1;
+	}
+
+	// What is on the main window against all of it drawn the plain way.
+	private static void WindowAsDrawn()
+	{
+		OnUi("window as drawn", () =>
+		{
+			// Taken first: the judging is still at work when the next action is already named.
+			string after = where;
+			MainForm m = Application.OpenForms.OfType<MainForm>().FirstOrDefault();
+			Trail(after, m);
+			string s = (m == null) ? null : Retained.Shown(m);
+			if (s != null)
+			{
+				Problem("wrong on the window: " + s + " after: " + System.Text.RegularExpressions.Regex.Replace(after, "[0-9]+", "#"));
+			}
+		});
+	}
+
+	private static int swept;
+
+	// At the end of a round: every page and every tab of it once, each judged. Not while a question is open.
+	private static void EveryPage()
+	{
+		bool ready = false;
+		// A question that is still open is closed first, as it is when the round ends.
+		for (int i = 0; i < 100 && !ready; i++)
+		{
+			OnUi("end questions", () =>
+			{
+				Form f = TopForm();
+				ready = f is MainForm && f.CanFocus;
+				if (!ready && f != null && f is not MainForm && f.CanFocus)
+				{
+					f.Close();
+				}
+			});
+			if (!ready)
+			{
+				Thread.Sleep(40);
+			}
+		}
+		foreach (int page in ready ? pages : Array.Empty<int>())
+		{
+			for (int tab = 0, tabs = 1; tab < tabs; tab++)
+			{
+				where = $"walk to page {page} tab {tab}";
+				OnUi("walk", () =>
+				{
+					if (TopForm() is MainForm m && m.CanFocus)
+					{
+						m.Goto(page, tab);
+						tabs = Math.Max(1, All(m).OfType<PillTabs>().FirstOrDefault()?.Items.Length ?? 0);
+					}
+				});
+				StalePictures();
+				WindowAsDrawn();
+				swept++;
+			}
+		}
+	}
+
+	// Every kept picture, of shown and of hidden controls, against a fresh drawing.
+	private static void StalePictures()
+	{
+		OnUi("stale pictures", () =>
+		{
+			string after = where;
+			foreach (string s in Retained.Stale())
+			{
+				Problem("old picture: " + s + " after: " + System.Text.RegularExpressions.Regex.Replace(after, "[0-9]+", "#"));
+			}
+		});
 	}
 
 	private static bool Open()

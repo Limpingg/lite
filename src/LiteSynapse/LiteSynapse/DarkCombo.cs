@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace LiteSynapse;
 
-internal class DarkCombo : Control
+internal class DarkCombo : Control, IShowing
 {
 	private sealed class OutsideClick : IMessageFilter
 	{
@@ -84,18 +84,54 @@ internal class DarkCombo : Control
 			{
 				sel = value;
 				base.Invalidate();
+				ListChanged();
 				SelectedIndexChanged?.Invoke();
 			}
 			else if ((SelectedItem?.ToString() ?? "") != painted)
 			{
 				// The same place in another list.
 				base.Invalidate();
+				ListChanged();
 			}
+		}
+	}
+
+	// The selection was changed from outside while the list is open. The list marks the selected name, so it is drawn
+	// again; if the names themselves are other ones now, it is closed: it holds them as they were when it opened.
+	private void ListChanged()
+	{
+		ListBox list = popupList;
+		if (list == null)
+		{
+			return;
+		}
+		bool same = list.Items.Count == Items.Count;
+		for (int i = 0; same && i < Items.Count; i++)
+		{
+			same = Equals(list.Items[i], Items[i]);
+		}
+		if (same)
+		{
+			list.Invalidate();
+		}
+		else if (inlineHost != null)
+		{
+			CloseInline(onSelf: false);
+		}
+		else
+		{
+			drop?.Close();
 		}
 	}
 
 	// The text on it when it was last drawn.
 	private string painted;
+
+	// Items can be filled anew without the control being told: a kept picture of it is used only while the text is the same.
+	public string Showing()
+	{
+		return SelectedItem?.ToString() ?? "";
+	}
 
 	public object SelectedItem
 	{
@@ -120,6 +156,7 @@ internal class DarkCombo : Control
 				// which displayed a different profile as the active one. No event: nothing was chosen.
 				sel = -1;
 				base.Invalidate();
+				ListChanged();
 			}
 		}
 	}

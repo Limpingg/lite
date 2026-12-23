@@ -357,7 +357,8 @@ internal sealed class SwitchList : Control
 	{
 		int view = Math.Max(1, Height);
 		int maxScroll = Math.Max(0, total - view);
-		bar.Visible = total > view;
+		scrolls = total > view;
+		bar.Visible = scrolls;
 		// A VScrollBar's highest reachable Value is Maximum - LargeChange + 1. Setting both from the content
 		// (Maximum = total - 1, LargeChange = view) gives exactly total - view, the last row; reading the
 		// LargeChange getter instead returned a value clamped by the old Maximum.
@@ -425,7 +426,11 @@ internal sealed class SwitchList : Control
 			TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height;
 	}
 
-	private int Scroll => bar.Visible ? bar.Value : 0;
+	// There is more than fits. Not bar.Visible: that is false for as long as the page is hidden, and the list is drawn
+	// ahead of being shown.
+	private bool scrolls;
+
+	private int Scroll => scrolls ? bar.Value : 0;
 
 	// "Will turn OFF when you press Apply - that helps performance."
 	private static string PendingText(Row r)
@@ -861,7 +866,7 @@ internal sealed class SwitchList : Control
 	protected override void OnMouseWheel(MouseEventArgs e)
 	{
 		base.OnMouseWheel(e);
-		if (!bar.Visible)
+		if (!scrolls)
 		{
 			return;
 		}
