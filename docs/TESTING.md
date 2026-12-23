@@ -1,5 +1,62 @@
 # Testing LiteSynapse
 
+## 1.3.0: mouse only, smooth drawing, pages from kept pictures
+
+Milliseconds in Wine on the build machine, from the click until the page is fully drawn, 1.2.33 / 1.2.34 / 1.3.0
+(`uibench 6`, the three builds taking turns, twice each); Windows itself is not measured.
+
+| Page | First visit | Later visits |
+|---|---|---|
+| Home | 36 / 33 / 17 | 40 / 39 / 20 |
+| Macro | 153 / 107 / 55 | 54 / 53 / 20 |
+| Linked Games | 428 / 99 / 115 | 156 / 83 / 27 |
+| Naga, Customize | 170 / 78 / 61 | 84 / 34 / 27 |
+| Naga, Performance | 111 / 48 / 25 | 43 / 43 / 10 |
+| Naga, Lighting | 88 / 38 / 32 | 38 / 38 / 14 |
+| Naga, Calibration | 106 / 34 / 36 | 80 / 29 / 28 |
+| Settings | 204 / 81 / 61 | 155 / 82 / 32 |
+| Performance, first tab | 103 / 39 / 43 | 62 / 37 / 26 |
+| Performance, second tab | 47 / 25 / 32 | 35 / 23 / 11 |
+
+Later visits are 2 to 6 times as fast as in 1.2.33. That is not the 100 times asked for: for that the page's picture has
+to be on the screen at the click, with the real change of page behind it, which is the next piece of work. The first
+visit of Linked Games and of the Performance tabs is a little slower than in 1.2.34; with "Fast pages" off it is 76 ms
+for Linked Games, and later visits 64.
+
+- Mouse only. The BLACKWIDOW tab, keyboard profiles, keyboard lighting and the keyboard's device code are gone; the app
+  talks to the Naga alone. Tabs: Home, Naga, Macro, Linked Games, Settings, Performance. A saved tab order keeps working.
+- Old data is brought over once, at the first start, with a backup (`data migration 3` in the log). A side button that
+  sent an arrow key on which a keyboard profile ran a macro now runs that macro itself. Not in profiles of anti-cheat
+  games, where macros never ran. Then the keyboard profiles are removed. On the owner's data: `"dealer" side button 4
+  (Up Arrow) now runs the macro "W Jumpthrow"` and `"gta" side button 4 (Up Arrow) stays as it is`. "Jumpthrow" was only
+  on the keyboard's Right Arrow and is on no button now: the Macro page says so, and how to put it on one.
+- Kept on purpose: FIX DEAD RAZER DEVICES (it also repairs a BlackWidow that Windows no longer starts), the two Windows
+  key-input settings on the Performance page, and working the window with Tab, the arrow keys and Enter.
+- Smooth drawing. The window, taskbar and tray icons are exact pictures for 16 to 256 pixels instead of one picture
+  scaled by Windows; the logo is copied pixel for pixel; outlines and thin lines sit on whole pixels (`Pixels.cs`); text
+  asks for ClearType when Windows has text smoothing turned off (`Smooth.cs`).
+- Less work. The data files are read and written with generated code instead of reflection (`AppJson.cs`), about 40 to
+  50 ms sooner at start in Wine. In the tray, and with the window open and left alone, the app does not wake up at all:
+  0 wake-ups and 0 ms of processor time in 40 s.
+- Pages from kept pictures (`Retained.cs`). Every control that draws itself keeps its finished picture, and a page is
+  put on the screen as one picture. A picture is used again only while everything it was made from is the same.
+  Settings has a switch for it, "Fast pages": off means every control draws itself each time, as before.
+- The stress test compares, after every action and on a walk through all pages each round, every kept picture with a
+  fresh drawing and the whole window with a plain drawing that uses no kept picture. 30 rounds of 40 actions at 100, 125
+  and 150 % found no wrong pixel, with the switch on, off and changed in between.
+- Memory in Wine, private: 42 MB in the tray, 70 MB with the window open and every page ready, 62 MB after it closed
+  (1.2.34: 43, 54 and 51). The pictures are deleted when the window closes or the switch is turned off; Wine keeps
+  such memory inside the app's own and does not hand all of it back, so Windows will show other numbers.
+
+Not checkable in Wine, which smooths neither text nor shapes: how the icons, outlines and text really look on Windows 11,
+which icon size the taskbar and Alt-Tab pick, and how fast the pages are there.
+
+Check on the real PC: the `data migration 3` lines in the log after the first start; side button 4 in "dealer" throws
+the W jumpthrow outside anti-cheat games; the taskbar, Alt-Tab and tray icons are sharp; every page looks right when
+changing pages quickly, and if one does not, turn "Fast pages" off in Settings and say which page it was. In Wine the
+window ends at the next click after the profile menu ("...") on the Naga page was open, inside WinForms' own menu code,
+in 1.2.34 too: check that the menu works on Windows.
+
 ## 1.2.34: faster pages, versions only
 
 Milliseconds in Wine on the build machine, 1.2.33 -> 1.2.34 (`uibench 6`); Windows itself is not measured yet.
