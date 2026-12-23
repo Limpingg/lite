@@ -13,7 +13,7 @@ namespace LiteSynapse;
 // Threads:
 //  - tray thread: Check() on every foreground change (fast: one process query and a rule lookup);
 //  - UI threads: the setters below;
-//  - device worker: every HID transfer (profile apply/restore, lighting, brightness, onboard writes). Only the
+//  - device worker: every HID transfer (profile apply/restore, lighting, onboard writes). Only the
 //    latest pending request of each kind runs, and no other thread ever waits for it.
 // State is guarded by stateLock, which is never held during device I/O. Changed is raised outside the lock.
 internal sealed class Service
@@ -21,8 +21,6 @@ internal sealed class Service
 	private const string RunKey = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 
 	private const int NagaPid = 0x008D;
-
-	private const int KeyboardPid = 0x0235;
 
 	private readonly InputEngine engine = new InputEngine();
 
@@ -45,8 +43,6 @@ internal sealed class Service
 	private int mouseRetries;
 
 	private int mouseRetryGen;
-
-	private volatile RazerDevice keyboard = RazerDevice.Find(KeyboardPid, "BlackWidow Lite");
 
 	private ProfileStore store;
 
@@ -147,17 +143,9 @@ internal sealed class Service
 
 	private string lastMouseName;
 
-	private string lastKbName;
-
-	private string lastKbEffect;
-
-	private int kbForce;
-
 	public bool Auto = true;
 
 	public string ActiveMouse = "";
-
-	public string ActiveKeyboard = "";
 
 	// A linked game is in front. Macros and software remaps are on then, and everywhere (except in
 	// LiteSynapse's own window) while a profile picked by hand is active.
@@ -191,8 +179,6 @@ internal sealed class Service
 
 	public RazerDevice Mouse => mouse;
 
-	public RazerDevice Kb => keyboard;
-
 	public InputEngine Engine => engine;
 
 	public Dictionary<string, BaseKey> Base => engine.Base;
@@ -206,31 +192,6 @@ internal sealed class Service
 				return settings.DefaultMouse;
 			}
 			return store.Mouse.FirstOrDefault()?.Name ?? "";
-		}
-	}
-
-	public string DefaultKeyboard
-	{
-		get
-		{
-			if (!KeyboardExists(settings.DefaultKeyboard))
-			{
-				return "";
-			}
-			return settings.DefaultKeyboard;
-		}
-	}
-
-	// Keyboard profile for games whose rule has none ("" = none).
-	public string GameKeyboardDefault
-	{
-		get
-		{
-			if (!KeyboardExists(settings.GameKeyboardDefault))
-			{
-				return "";
-			}
-			return settings.GameKeyboardDefault;
 		}
 	}
 
@@ -273,7 +234,6 @@ internal sealed class Service
 		Reload();
 		Auto = settings.Auto;
 		ActiveMouse = DefaultMouse;
-		ActiveKeyboard = DefaultKeyboard;
 		lastGameProfile = settings.LastGameProfile;
 		Cfg.Log("LiteSynapse " + AppInfo.Version + " started" + (selfElevated ? ", running as administrator" : ""));
 	}
@@ -317,20 +277,6 @@ internal sealed class Service
 		return store.Mouse.FirstOrDefault((MouseProfile p) => p.Name == name);
 	}
 
-	private KbProfile FindKeyboard(string name)
-	{
-		if (string.IsNullOrEmpty(name))
-		{
-			return null;
-		}
-		return store.Keyboard.FirstOrDefault((KbProfile p) => p.Name == name);
-	}
-
-	private bool KeyboardExists(string name)
-	{
-		return FindKeyboard(name) != null;
-	}
-
 	private void SaveSettings()
 	{
 		try
@@ -371,13 +317,18 @@ internal sealed class Service
 		}
 		try
 		{
-			if (DataMigrations.Apply(s, g))
+			if (DataMigrations.Apply(s, g, st, out bool settingsChanged))
 			{
-				string backup = Cfg.BackupFiles(Cfg.Profiles, Cfg.Games);
+				// settings.json too: old versions kept the starting keyboard profile there.
+				string backup = Cfg.BackupFiles(Cfg.Profiles, Cfg.Games, SettingsFile);
 				if (backup != null)
 				{
 					Cfg.Save(Cfg.Profiles, s);
 					Cfg.Save(Cfg.Games, g);
+					if (settingsChanged)
+					{
+						Cfg.Save(SettingsFile, st);
+					}
 					Cfg.Log("profiles and games updated; the previous files are in " + backup);
 				}
 				else
@@ -389,29 +340,6 @@ internal sealed class Service
 		catch (Exception ex)
 		{
 			Cfg.Log("data migration: " + ex.Message);
-		}
-		foreach (GameRule rule in g)
-		{
-			if (!string.IsNullOrEmpty(rule.KeyboardProfile) && !s.Keyboard.Any((KbProfile p) => p.Name == rule.KeyboardProfile))
-			{
-				rule.KeyboardProfile = "";
-			}
-		}
-		// The first test version offered reactive and starlight, which the BlackWidow Lite does not have: show static instead.
-		bool effectsFixed = false;
-		foreach (KbProfile kb in s.Keyboard)
-		{
-			string effect = KbLighting.Normalize(kb?.Effect);
-			if (kb != null && kb.Effect != effect)
-			{
-				Cfg.Log($"keyboard profile \"{kb.Name}\": effect \"{kb.Effect}\" -> \"{effect}\"");
-				kb.Effect = effect;
-				effectsFixed = true;
-			}
-		}
-		if (effectsFixed)
-		{
-			Cfg.Save(Cfg.Profiles, s);
 		}
 		Dictionary<string, BaseKey> calibration = Cfg.Load<Dictionary<string, BaseKey>>(Cfg.Calib);
 		lock (stateLock)
@@ -427,10 +355,6 @@ internal sealed class Service
 			if (!string.IsNullOrEmpty(ActiveMouse) && FindMouse(ActiveMouse) == null)
 			{
 				ActiveMouse = st.DefaultMouse ?? "";
-			}
-			if (!string.IsNullOrEmpty(ActiveKeyboard) && FindKeyboard(ActiveKeyboard) == null)
-			{
-				ActiveKeyboard = st.DefaultKeyboard ?? "";
 			}
 		}
 	}
@@ -544,17 +468,14 @@ internal sealed class Service
 		Cfg.Save(Cfg.Calib, learned);
 	}
 
-	public void SetDefaults(string mouseName, string keyboardName)
+	// The starting profile: the one the mouse runs when no linked game is in front.
+	public void SetDefaults(string mouseName)
 	{
 		lock (stateLock)
 		{
 			if (mouseName != null)
 			{
 				settings.DefaultMouse = mouseName;
-			}
-			if (keyboardName != null)
-			{
-				settings.DefaultKeyboard = keyboardName;
 			}
 			SaveSettings();
 		}
@@ -563,7 +484,7 @@ internal sealed class Service
 
 	public bool MacrosEverywhere => settings.MacrosEverywhere;
 
-	// "Run macros anywhere": arm the keyboard profile's arrow-key macros on the desktop and in other apps, not
+	// "Run macros anywhere": arm the mouse profile's macro buttons on the desktop and in other apps, not
 	// just in a linked game. Everything stays off while an anti-cheat game is the foreground.
 	public void SetMacrosEverywhere(bool on)
 	{
@@ -573,18 +494,7 @@ internal sealed class Service
 			SaveSettings();
 			UpdateEngineLocked(force: false);
 		}
-		Cfg.Log("run macros anywhere " + (on ? "on: arrow-key macros work outside games too" : "off"));
-		Notify();
-	}
-
-	public void SetGameKeyboardDefault(string name)
-	{
-		lock (stateLock)
-		{
-			settings.GameKeyboardDefault = name ?? "";
-			SaveSettings();
-		}
-		Evaluate(force: false);
+		Cfg.Log("run macros anywhere " + (on ? "on: macro buttons work outside games too" : "off"));
 		Notify();
 	}
 
@@ -679,8 +589,8 @@ internal sealed class Service
 
 	// ---- Devices --------------------------------------------------------------------------------------------
 
-	// After a Razer device arrived or left: find the devices again on the worker and re-apply the state.
-	// Only the devices in 'changed' start over: a keyboard replugged in a match must not reset the mouse.
+	// After the Naga arrived or left: find it again on the worker and re-apply the state.
+	// Only the devices in 'changed' start over; with none, a mouse that is still there is left alone.
 	public void EnsureDevices(RazerDevices changed)
 	{
 		// Added up, because a newer post replaces one that is still waiting.
@@ -694,28 +604,26 @@ internal sealed class Service
 	// the buttons three ways - live through Razer's filter driver while it runs, in what it leaves in that driver,
 	// and in its own profiles written into the mouse's memory (with the mouse in driver mode) - so the tilt can come
 	// out swapped even after the slot is written again. In order: Synapse is closed and its autostart turned off,
-	// the Naga and the BlackWidow are restarted (the filter driver starts afresh), the mouse goes back to normal
+	// the Naga is restarted (the filter driver starts afresh), the mouse goes back to normal
 	// mode, every slot record is dropped and the active profile, lighting and DPI are written again.
 	public Task<string> ResyncMouseAsync()
 	{
 		return RunOnDevices("resync", () =>
 		{
 			string done = RazerLeftovers.CloseSynapse();
-			// Windows can refuse to restart a device a program has open, and this is one. They reopen by themselves.
+			// Windows can refuse to restart a device a program has open, and this is one. It reopens by itself.
 			mouse?.Reset();
-			keyboard?.Reset();
 			int restarted = DeviceTuning.RestartRazerDevices(out string problem);
 			if (restarted > 0)
 			{
-				done += "Restarted the Razer devices. ";
-				// They come back as new devices: give Windows a moment before looking for them again.
+				done += "Restarted the mouse. ";
+				// It comes back as a new device: give Windows a moment before looking for it again.
 				Thread.Sleep(2500);
 			}
 			liveProfile.ForgetAll();
-			SyncDevices(RazerDevices.Both);
+			SyncDevices(RazerDevices.Mouse);
 			RazerDevice m = mouse;
 			bool mode = m != null && m.SetDeviceMode(0);
-			keyboard?.SetDeviceMode(0);
 			Cfg.Log("resync: slot records dropped" + ((m != null) ? ", mouse in normal mode: " + mode : ", no mouse found") +
 				"; writing \"" + ActiveMouse + "\" again");
 			if (m == null)
@@ -869,30 +777,6 @@ internal sealed class Service
 		{
 			RequestMouse(0);
 		}
-	}
-
-	// Applies the keyboard profile's effect and brightness now if it is the active one. False when the keyboard
-	// is not connected or the effect is unknown.
-	public bool ApplyKbLighting(KbProfile p)
-	{
-		if (p == null)
-		{
-			return false;
-		}
-		if (keyboard == null || DryRun)
-		{
-			return false;
-		}
-		bool active;
-		lock (stateLock)
-		{
-			active = p.Name == ActiveKeyboard;
-		}
-		if (active)
-		{
-			RequestKeyboard(forceLighting: true);
-		}
-		return true;
 	}
 
 	// ---- Razer leftovers --------------------------------------------------------------------------------------
@@ -1207,13 +1091,13 @@ internal sealed class Service
 			InGame = rule != null;
 			if (Auto)
 			{
-				string kb = (rule == null) ? DefaultKeyboard : ServicePlan.GameKeyboard(rule, settings.GameKeyboardDefault, KeyboardExists);
-				string key = (rule == null) ? "" : (rule.Profile + "|" + kb);
+				// "" is the desktop; a rule's key is never that, whatever its profile is called.
+				string key = (rule == null) ? "" : (rule.Profile + "|");
 				if (force || key != currentKey)
 				{
 					// Recorded once applied: an apply that throws is tried again next time, instead of the key
 					// matching and the game running the desktop profile for the whole session.
-					ApplyLocked(rule?.Profile ?? DefaultMouse, kb, rule != null, debounce: true);
+					ApplyLocked(rule?.Profile ?? DefaultMouse, rule != null, debounce: true);
 					currentKey = key;
 					changed = true;
 				}
@@ -1234,13 +1118,7 @@ internal sealed class Service
 	public void SelectMouse(string name)
 	{
 		Auto = false;
-		ApplyNames(name, ActiveKeyboard, inGame: true);
-	}
-
-	public void SelectKeyboard(string name)
-	{
-		Auto = false;
-		ApplyNames(ActiveMouse, (name == "(none)") ? "" : name, inGame: true);
+		ApplyNames(name, inGame: true);
 	}
 
 	// The Settings switch: remembered across restarts (a pick by hand is not).
@@ -1278,19 +1156,19 @@ internal sealed class Service
 		}
 	}
 
-	// Makes these profiles active; the mouse runs mouseName from a live slot right away. In automatic mode inGame
+	// Makes this profile active; the mouse runs mouseName from a live slot right away. In automatic mode inGame
 	// says whether a linked game is in front; with a profile picked by hand that follows the foreground program.
-	public void ApplyNames(string mouseName, string kbName, bool inGame)
+	public void ApplyNames(string mouseName, bool inGame)
 	{
 		lock (stateLock)
 		{
 			InGame = Auto ? inGame : (fgRule != null);
-			ApplyLocked(mouseName, kbName, InGame, debounce: false);
+			ApplyLocked(mouseName, InGame, debounce: false);
 		}
 		Notify();
 	}
 
-	// Applies the current profiles to the devices and the keyboard hook again.
+	// Applies the current profile to the mouse and the keyboard hook again.
 	public void Reapply()
 	{
 		if (Auto)
@@ -1300,7 +1178,7 @@ internal sealed class Service
 		}
 		lock (stateLock)
 		{
-			ApplyLocked(ActiveMouse, ActiveKeyboard, mouseShownGame, debounce: false);
+			ApplyLocked(ActiveMouse, mouseShownGame, debounce: false);
 		}
 		Notify();
 	}
@@ -1312,19 +1190,18 @@ internal sealed class Service
 			LiveWrite = on;
 			settings.LiveWrite = on;
 			SaveSettings();
-			ApplyLocked(ActiveMouse, ActiveKeyboard, mouseShownGame, debounce: false);
+			ApplyLocked(ActiveMouse, mouseShownGame, debounce: false);
 		}
 		Notify();
 	}
 
 	// Caller holds stateLock. Sets the target, updates the keyboard hook right away and asks the worker to bring
-	// the devices there. game: mouseName is a game's profile. debounce: going from a game's profile back to the
+	// the mouse there. game: mouseName is a game's profile. debounce: going from a game's profile back to the
 	// desktop profile waits ServicePlan.RestoreDelayMs (cancelled if a game comes back first), so a quick alt-tab
 	// does not switch slots twice.
-	private void ApplyLocked(string mouseName, string kbName, bool game, bool debounce)
+	private void ApplyLocked(string mouseName, bool game, bool debounce)
 	{
 		ActiveMouse = mouseName ?? "";
-		ActiveKeyboard = kbName ?? "";
 		if (liveFailed)
 		{
 			// The message belongs to the profile before this one.
@@ -1337,7 +1214,7 @@ internal sealed class Service
 			lastGameProfile = ActiveMouse;
 		}
 		SetTrayText();
-		Cfg.Log("profile -> " + ActiveMouse + " / " + (FindKeyboard(kbName)?.Name ?? "(none)"));
+		Cfg.Log("profile -> " + ActiveMouse);
 		if (DryRun)
 		{
 			return;
@@ -1349,9 +1226,6 @@ internal sealed class Service
 		bool leftLinkedGame = debounce && mouseShownGame && !game;
 		mouseShownGame = game;
 		RequestMouse(delay);
-		// The keyboard's lighting waits as long as the mouse: a moment out of a game (an overlay, a quick
-		// alt-tab) must not rewrite it twice. The input engine above has already switched.
-		RequestKeyboard(forceLighting: false, delay);
 		// Post-game memory reclaim: scheduled on the same debounce as the mouse restore, cancelled if a linked
 		// game comes back, and re-checked at run time so a full compacting GC can only ever land on the desktop.
 		if (game)
@@ -1395,12 +1269,11 @@ internal sealed class Service
 			return;
 		}
 		MouseProfile mp = FindMouse(ActiveMouse);
-		KbProfile kp = FindKeyboard(ActiveKeyboard);
 		bool onboard = LiveWrite && mouse != null && mp != null && !liveFailed;
 		bool game = InGame && !selfInFront;
 		// While LiteSynapse's own window is in front, fgExe is still the program before it; the engine is off then.
 		string exe = selfInFront ? null : fgExe;
-		EngineInputs e = ServicePlan.Engine(mp, kp, game, onboard, fgRule?.Profile, sleeping || locked || unknownInFront, pickedByHand: !Auto && !selfInFront, foregroundExe: exe, macrosEverywhere: settings.MacrosEverywhere && !selfInFront, ruleHasAntiCheat: fgRule?.HasAntiCheat == true);
+		EngineInputs e = ServicePlan.Engine(mp, game, onboard, fgRule?.Profile, sleeping || locked || unknownInFront, pickedByHand: !Auto && !selfInFront, foregroundExe: exe, macrosEverywhere: settings.MacrosEverywhere && !selfInFront, ruleHasAntiCheat: fgRule?.HasAntiCheat == true);
 		if (!force && engineSet && e == engineInputs)
 		{
 			return;
@@ -1416,7 +1289,7 @@ internal sealed class Service
 		// profiles.json) is logged and tried again, instead of being skipped as "already applied" forever.
 		try
 		{
-			engine.SetProfile(e.Mouse, e.Keyboard, store.Macros, e.InGame, e.LinkedGame, e.MacroMouse);
+			engine.SetProfile(e.Mouse, store.Macros, e.InGame, e.LinkedGame, e.MacroMouse);
 			engineInputs = e;
 			engineSet = true;
 		}
@@ -1435,19 +1308,6 @@ internal sealed class Service
 		{
 			worker.Post("mouse", SyncMouse, delayMs);
 		}
-	}
-
-	private void RequestKeyboard(bool forceLighting, int delayMs = 0)
-	{
-		if (DryRun)
-		{
-			return;
-		}
-		if (forceLighting)
-		{
-			Interlocked.Exchange(ref kbForce, 1);
-		}
-		worker.Post("kb", SyncKeyboard, delayMs);
 	}
 
 	private void SchedulePrewrite(string profile)
@@ -1653,55 +1513,6 @@ internal sealed class Service
 		}
 	}
 
-	private void SyncKeyboard()
-	{
-		bool force = Interlocked.Exchange(ref kbForce, 0) != 0;
-		KbProfile kp;
-		lock (stateLock)
-		{
-			kp = FindKeyboard(ActiveKeyboard);
-		}
-		RazerDevice k = keyboard;
-		if (k == null || kp == null)
-		{
-			return;
-		}
-		bool changed = kp.Name != lastKbName;
-		if (changed)
-		{
-			// The brightness keys on the keyboard may have changed it: send the new profile's brightness. The
-			// effect is only sent when it differs - two profiles with the same backlight switched on every
-			// alt-tab used to send it again each time.
-			k.InvalidateCache();
-			lastKbName = kp.Name;
-		}
-		string name = KbLighting.Normalize(kp.Effect);
-		string effect = name + "|" + kp.EffectSpeed;
-		if (force || effect != lastKbEffect)
-		{
-			bool ok = KbLighting.Apply(k, name, kp.EffectSpeed, kp.Brightness);
-			lastKbEffect = ok ? effect : null;
-			Cfg.Log($"kb brightness {kp.Brightness}:{ok} effect {name}");
-		}
-		else
-		{
-			bool ok2 = k.SetBrightness(kp.Brightness);
-			if (changed || !ok2)
-			{
-				Cfg.Log($"kb brightness {kp.Brightness}:{ok2}");
-			}
-		}
-	}
-
-	// The active keyboard profile's brightness, through the device worker like every other device write.
-	public void ApplyKbBrightness()
-	{
-		if (keyboard != null && !DryRun)
-		{
-			RequestKeyboard(forceLighting: false);
-		}
-	}
-
 	private void Prewrite(string profile)
 	{
 		MouseProfile mp;
@@ -1759,9 +1570,8 @@ internal sealed class Service
 		}
 	}
 
-	// Finds the devices again. reset: the devices to start over with, handles and cached values included, even if they
-	// are still there (they may have been re-plugged or have lost their settings). Re-applies the state of each device
-	// that changed, and leaves the other alone.
+	// Finds the mouse again. reset: start over with it, handle and cached values included, even if it is still
+	// there (it may have been re-plugged or have lost its settings). Re-applies the state if it changed.
 	private void SyncDevices(RazerDevices reset)
 	{
 		RazerDevices changed = RazerDevices.None;
@@ -1787,26 +1597,6 @@ internal sealed class Service
 				Cfg.Log((found != null) ? "Naga connected" : "Naga disconnected");
 			}
 		}
-		RazerDevice k = keyboard;
-		if (k != null && k.Alive())
-		{
-			if ((reset & RazerDevices.Keyboard) != 0)
-			{
-				k.Reset();
-				changed |= RazerDevices.Keyboard;
-			}
-		}
-		else
-		{
-			RazerDevice found2 = RazerDevice.Find(KeyboardPid, "BlackWidow Lite");
-			if (found2 != null || k != null)
-			{
-				keyboard = found2;
-				k?.Dispose();
-				changed |= RazerDevices.Keyboard;
-				Cfg.Log((found2 != null) ? "BlackWidow Lite connected" : "BlackWidow Lite disconnected");
-			}
-		}
 		if (changed == RazerDevices.None)
 		{
 			return;
@@ -1821,12 +1611,6 @@ internal sealed class Service
 				UpdateEngineLocked(force: false);
 			}
 			RequestMouse(0);
-		}
-		if ((changed & RazerDevices.Keyboard) != 0)
-		{
-			lastKbName = null;
-			lastKbEffect = null;
-			RequestKeyboard(forceLighting: true);
 		}
 		Notify();
 	}
@@ -1877,7 +1661,6 @@ internal sealed class Service
 			UpdateEngineLocked(force: true);
 		}
 		RequestMouse(0);
-		RequestKeyboard(forceLighting: false);
 		Cfg.Log("session unlocked");
 		Notify();
 	}
@@ -1916,7 +1699,6 @@ internal sealed class Service
 		}
 		engine.Dispose();
 		mouse?.Dispose();
-		keyboard?.Dispose();
 		Cfg.FlushLog(500);
 	}
 

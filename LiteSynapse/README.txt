@@ -1,14 +1,14 @@
-LiteSynapse - lightweight Razer Synapse replacement for the Naga Left-Handed Edition + BlackWidow Lite
+LiteSynapse - lightweight Razer Synapse replacement for the Naga Left-Handed Edition
 
 Tray icon
-  Left click   small panel: pick the mouse and keyboard profile, see what the mouse is running, turn automatic switching on/off,
+  Left click   small panel: pick the mouse profile, see what the mouse is running, turn automatic switching on/off,
                open the full window.
   Right click  LiteSynapse (open the window) / Settings / Start with Windows / Exit.
   Picking a profile in the panel applies it fully and keeps it (automatic switching turns off) until you switch it back on.
 
 Starting profile
-  CS2 (mouse) and "gamer - S3" (keyboard) are used when LiteSynapse starts and whenever no game is running.
-  Change it: Naga or BlackWidow tab -> "..." menu -> "Set as starting profile".
+  CS2 is used when LiteSynapse starts and whenever no game is running.
+  Change it: Naga tab -> "..." menu -> "Set as starting profile".
   When a game from the Linked Games list is in front, its profile is written to the mouse and its macros run (never in CS2 and other anti-cheat games).
   When you leave the game, the mouse goes back to the slot you were using.
 

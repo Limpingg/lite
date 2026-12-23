@@ -25,9 +25,12 @@ public class SettingsAndLogTests
 			File.WriteAllText(path, "{\n  \"DefaultMouse\": \"CS2\",\n  \"DefaultKeyboard\": \"gamer - S3\"\n}");
 			AppSettings s = Cfg.Load<AppSettings>(path);
 			Assert.True(s.LiveWrite);
-			Assert.Equal("", s.GameKeyboardDefault);
+			Assert.True(s.Auto);
+			Assert.False(s.MacrosEverywhere);
 			Assert.Equal("CS2", s.DefaultMouse);
-			Assert.Equal("gamer - S3", s.DefaultKeyboard);
+			// The keyboard profile an older version named is not read any more. It stays in the file until the data
+			// migration takes it out (DataMigrationsTests).
+			Assert.Equal("gamer - S3", s.ExtraData["DefaultKeyboard"].GetString());
 		}
 		finally
 		{
@@ -68,14 +71,14 @@ public class SettingsAndLogTests
 			File.WriteAllText(path, "{ \"LiveWrite\": false, \"FutureOption\": { \"x\": 1 }, \"WindowWidth\": 1280 }");
 			AppSettings s = Cfg.Load<AppSettings>(path);
 			Assert.False(s.LiveWrite);
-			s.GameKeyboardDefault = "gamer - S3";
+			s.MacrosEverywhere = true;
 			Cfg.Save(path, s);
 			string json = File.ReadAllText(path);
 			Assert.Contains("FutureOption", json);
 			Assert.Contains("WindowWidth", json);
 			AppSettings back = Cfg.Load<AppSettings>(path);
 			Assert.False(back.LiveWrite);
-			Assert.Equal("gamer - S3", back.GameKeyboardDefault);
+			Assert.True(back.MacrosEverywhere);
 			Assert.DoesNotContain("LastGameProfile", json);
 			back.LastGameProfile = "CS2";
 			Cfg.Save(path, back);

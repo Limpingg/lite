@@ -5,76 +5,6 @@ using Xunit;
 
 namespace LiteSynapse.Tests;
 
-public class KbLightingTests
-{
-	[Theory]
-	[InlineData("off", 2, 6, "010500")]
-	[InlineData("static", 2, 9, "010501000001FFFFFF")]
-	[InlineData("breathing", 2, 9, "010502010001FFFFFF")]
-	[InlineData("breathing", 3, 9, "010502010001FFFFFF")]
-	[InlineData("STATIC", 2, 9, "010501000001FFFFFF")]
-	public void Effect_arguments(string effect, int speed, int size, string args)
-	{
-		var cmd = KbLighting.EffectCommand(effect, speed);
-		Assert.NotNull(cmd);
-		Assert.Equal(size, cmd.Value.Size);
-		Assert.Equal(args, Convert.ToHexString(cmd.Value.Args));
-	}
-
-	[Fact]
-	public void Every_listed_effect_has_a_command_and_unknown_ones_do_not()
-	{
-		// OpenRazer gives the BlackWidow Lite only none, static and breathing.
-		Assert.Equal(new[] { "off", "static", "breathing" }, KbLighting.Effects);
-		Assert.All(KbLighting.Effects, (string e) => Assert.NotNull(KbLighting.EffectCommand(e, 2)));
-		Assert.Null(KbLighting.EffectCommand("reactive", 2));
-		Assert.Null(KbLighting.EffectCommand("starlight", 2));
-		Assert.Null(KbLighting.EffectCommand("spectrum", 2));
-		Assert.Null(KbLighting.EffectCommand(null, 2));
-	}
-
-	[Theory]
-	[InlineData("off", "off")]
-	[InlineData("Breathing", "breathing")]
-	[InlineData("reactive", "static")]
-	[InlineData("starlight", "static")]
-	[InlineData("", "static")]
-	[InlineData(null, "static")]
-	public void Effects_the_keyboard_lacks_become_static(string saved, string expected)
-	{
-		Assert.Equal(expected, KbLighting.Normalize(saved));
-	}
-
-	[Fact]
-	public void Apply_sends_the_effect_then_the_brightness()
-	{
-		RazerDevice kb = new RazerDevice();
-		Assert.True(KbLighting.Apply(kb, "breathing", 3, 40));
-		var sent = Assert.Single(kb.Sent);
-		Assert.Equal(0x0F, sent.Class);
-		Assert.Equal(0x02, sent.Id);
-		Assert.Equal(9, sent.Size);
-		Assert.Equal("010502010001FFFFFF", Convert.ToHexString(sent.Args));
-		Assert.Equal(new[] { 40 }, kb.BrightnessWrites);
-		KbLighting.Apply(kb, "off", 2, 150);
-		Assert.Equal(100, kb.BrightnessWrites.Last());
-	}
-
-	[Fact]
-	public void Apply_is_true_only_when_the_keyboard_accepts_both()
-	{
-		RazerDevice kb = new RazerDevice { CommandReply = (byte cls, byte id, byte[] args) => null };
-		Assert.False(KbLighting.Apply(kb, "static", 2, 50));
-		kb = new RazerDevice { SetBrightnessResult = false };
-		Assert.False(KbLighting.Apply(kb, "static", 2, 50));
-		kb = new RazerDevice();
-		Assert.False(KbLighting.Apply(kb, "rainbow", 2, 50));
-		Assert.Empty(kb.Sent);
-		Assert.Empty(kb.BrightnessWrites);
-		Assert.False(KbLighting.Apply(null, "static", 2, 50));
-	}
-}
-
 public class MouseLightingTests
 {
 	private static MouseLightingSettings S(string effect, string color = "#00FF00", int brightness = 100)
@@ -231,29 +161,22 @@ public class MouseLightingTests
 	[Fact]
 	public void SwitchingTheLightOffAndOnKeepsTheBrightness()
 	{
-		KbProfile kb = new KbProfile { Brightness = 35 };
 		MouseLightingSettings naga = new MouseLightingSettings { Brightness = 70 };
-		kb.SwitchLight(false);
 		naga.SwitchLight(false);
-		Assert.Equal((0, 0), (kb.Brightness, naga.Brightness));
+		Assert.Equal(0, naga.Brightness);
 		// Off twice, and through the file: the level is still there.
-		kb.SwitchLight(false);
 		naga.SwitchLight(false);
-		kb = ProfileOps.Clone(kb);
 		naga = ProfileOps.Clone(naga).Snapshot();
-		kb.SwitchLight(true);
 		naga.SwitchLight(true);
-		Assert.Equal((35, 70), (kb.Brightness, naga.Brightness));
+		Assert.Equal(70, naga.Brightness);
 	}
 
 	[Fact]
 	public void ALightThatWasNeverOnGetsADefaultBrightness()
 	{
-		KbProfile kb = new KbProfile { Brightness = 0 };
 		MouseLightingSettings naga = new MouseLightingSettings { Brightness = 0 };
-		Assert.DoesNotContain("LastBrightness", System.Text.Json.JsonSerializer.Serialize(kb) + System.Text.Json.JsonSerializer.Serialize(naga));
-		kb.SwitchLight(true);
+		Assert.DoesNotContain("LastBrightness", System.Text.Json.JsonSerializer.Serialize(naga));
 		naga.SwitchLight(true);
-		Assert.Equal((50, 100), (kb.Brightness, naga.Brightness));
+		Assert.Equal(100, naga.Brightness);
 	}
 }

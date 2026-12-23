@@ -7,7 +7,8 @@ using Xunit;
 
 namespace LiteSynapse.Tests;
 
-// Runs against copies of the user's real profiles.json and games.json (the originals are never touched).
+// Runs against copies of the user's real profiles.json, games.json and settings.json as version 1.2.34 wrote them
+// (tests/LiteSynapse.Tests/OldData; the originals are never touched).
 public class DataMigrationsTests : IDisposable
 {
 	private readonly ProfileStore store;
@@ -34,6 +35,12 @@ public class DataMigrationsTests : IDisposable
 	private GameRule Rule(string profile)
 	{
 		return games.Single((GameRule g) => g.Profile == profile);
+	}
+
+	// settings.json of the same data set.
+	private AppSettings Settings()
+	{
+		return Cfg.Load<AppSettings>(Path.Combine(dir, "settings.json"));
 	}
 
 	[Fact]
@@ -104,6 +111,157 @@ public class DataMigrationsTests : IDisposable
 		Assert.Equal(new[] { "Wow.exe", "WowClassic.exe" }, Rule("WorldofWarcraft").Exes);
 	}
 
+	// ---- Version 3: the keyboard is out of the data ----
+
+	// The user's data as 1.2.34 left it: side button 4 of "dealer" and of "gta" sends the up arrow, and the keyboard
+	// profile "gamer - S3" ran the macro "W Jumpthrow" on that key. 1 is the version the user's own PC has.
+	[Theory]
+	[InlineData(0)]
+	[InlineData(1)]
+	[InlineData(2)]
+	public void The_arrow_button_that_ran_a_macro_now_runs_it_itself(int version)
+	{
+		store.MigrationVersion = version;
+		AppSettings settings = Settings();
+		Assert.Equal("KEY_UP_ARROW", Mouse("dealer").Buttons["Side4"].Key);
+		Assert.Equal("KEY_UP_ARROW", Mouse("gta").Buttons["Side4"].Key);
+		Assert.Equal("gamer - S3", settings.ExtraData["DefaultKeyboard"].GetString());
+		Assert.Equal("gamer - S3", Rule("CS2").ExtraData["KeyboardProfile"].GetString());
+		string macros = JsonSerializer.Serialize(store.Macros);
+
+		DataMigrations.Result r = DataMigrations.Run(store, games, settings);
+
+		Assert.True(r.Changed);
+		Assert.True(r.VersionChanged);
+		Assert.Equal(DataMigrations.CurrentVersion, store.MigrationVersion);
+		Assert.Equal(1, r.MacroButtons);
+		Assert.Equal(1, r.KeyboardProfiles);
+		// "dealer" is not an anti-cheat game: its button runs the macro itself now.
+		KeyTarget dealer = Mouse("dealer").Buttons["Side4"];
+		Assert.Equal("MACRO:W Jumpthrow", dealer.Key);
+		Assert.Empty(dealer.Mods);
+		Assert.Null(dealer.ExtraData);
+		// "gta" is one (GTA Online): macros are off there, so nothing in the profile changes.
+		Assert.True(AntiCheat.ProtectsProfile("gta", games));
+		Assert.False(AntiCheat.ProtectsProfile("dealer", games));
+		Assert.Equal("KEY_UP_ARROW", Mouse("gta").Buttons["Side4"].Key);
+		Assert.Equal(new[]
+		{
+			"\"dealer\" side button 4 (Up Arrow) now runs the macro \"W Jumpthrow\"",
+			"\"gta\" side button 4 (Up Arrow) stays as it is: macros are off in anti-cheat games"
+		}, r.Notes);
+		// Both macros are still there as they were. "Jumpthrow" was on the right arrow, which no button sends.
+		Assert.Equal(macros, JsonSerializer.Serialize(store.Macros));
+		Assert.Equal(new[] { "Jumpthrow", "W Jumpthrow" }, store.Macros.Select((Macro m) => m.Name));
+		Assert.Equal(new[] { "side button 4 in \"dealer\"" }, MacroEdit.Bindings(store, "W Jumpthrow"));
+		Assert.Empty(MacroEdit.Bindings(store, "Jumpthrow"));
+		// No other button in any profile runs a macro, and no other button sends an arrow key.
+		Assert.Equal(new[] { "dealer/Side4" }, store.Mouse.SelectMany((MouseProfile p) => p.Buttons
+			.Where((KeyValuePair<string, KeyTarget> b) => KeyTarget.IsMacro(b.Value.Key)).Select((KeyValuePair<string, KeyTarget> b) => p.Name + "/" + b.Key)));
+		Assert.Equal(new[] { "gta/Side4" }, store.Mouse.SelectMany((MouseProfile p) => p.Buttons
+			.Where((KeyValuePair<string, KeyTarget> b) => Keys2.Vk(b.Value.Key) >= 37 && Keys2.Vk(b.Value.Key) <= 40).Select((KeyValuePair<string, KeyTarget> b) => p.Name + "/" + b.Key)));
+		// The summary for the log names both numbers.
+		Assert.Contains("1 arrow-key buttons now run their macro", r.ToString());
+		Assert.Contains("1 keyboard profiles removed", r.ToString());
+	}
+
+	[Fact]
+	public void The_converted_button_arms_its_macro_and_needs_the_hook()
+	{
+		DataMigrations.Run(store, games, Settings());
+		MouseProfile dealer = Mouse("dealer");
+		Dictionary<string, Macro> byName = store.Macros.ToDictionary((Macro m) => m.Name);
+		Macro[] triggers = MacroEdit.MacroTriggers(dealer, byName);
+		// Side button 4 sends F16, slot 3. Nothing else is armed.
+		Assert.Equal("KEY_F16", KeyTarget.ForMouse("Side4", dealer.Buttons["Side4"]).Key);
+		Assert.Equal(3, MacroEdit.MacroSlot(Keys2.Vk("KEY_F16")));
+		Assert.Equal("W Jumpthrow", triggers[3].Name);
+		Assert.Equal(1, triggers.Count((Macro m) => m != null));
+		// The mouse runs the profile itself: the hook is there for the macro button only.
+		EngineInputs e = ServicePlan.Engine(dealer, gameInFront: false, mouseOnboard: true, null, suspended: false, pickedByHand: true);
+		Assert.Same(dealer, e.MacroMouse);
+		Assert.False(e.IsOff);
+		// "gta" kept its arrow key: no macro, no hook, and nothing at all with the game in front.
+		MouseProfile gta = Mouse("gta");
+		Assert.All(MacroEdit.MacroTriggers(gta, byName), Assert.Null);
+		Assert.True(ServicePlan.Engine(gta, gameInFront: true, mouseOnboard: true, "gta", suspended: false, foregroundExe: "GTA5.exe").IsOff);
+		Assert.True(ServicePlan.Engine(gta, gameInFront: false, mouseOnboard: true, null, suspended: false, pickedByHand: true).IsOff);
+		// What the mouse is told for the two buttons.
+		OnboardMemory.BuildCommands(1, dealer, out List<string> problems);
+		Assert.Empty(problems);
+	}
+
+	[Fact]
+	public void Every_trace_of_the_keyboard_leaves_the_three_files()
+	{
+		AppSettings settings = Settings();
+		Assert.True(store.ExtraData.ContainsKey("Keyboard"));
+		Assert.All(games, (GameRule g) => Assert.True(g.ExtraData.ContainsKey("KeyboardProfile")));
+		DataMigrations.Result r = DataMigrations.Run(store, games, settings);
+		Assert.True(r.SettingsChanged);
+		// profiles.json once, each of the 47 rules, settings.json once.
+		Assert.Equal(1 + games.Count + 1, r.KeyboardFields);
+		Assert.Null(store.ExtraData);
+		Assert.All(games, (GameRule g) => Assert.Null(g.ExtraData));
+		Assert.Null(settings.ExtraData);
+		Assert.Equal("CS2", settings.DefaultMouse);
+		string profiles = Path.Combine(dir, "profiles.json");
+		string gamesFile = Path.Combine(dir, "games.json");
+		string settingsFile = Path.Combine(dir, "settings.json");
+		Cfg.Save(profiles, store);
+		Cfg.Save(gamesFile, games);
+		Cfg.Save(settingsFile, settings);
+		foreach (string file in new[] { profiles, gamesFile, settingsFile })
+		{
+			string text = File.ReadAllText(file);
+			Assert.DoesNotContain("keyboard", text, StringComparison.OrdinalIgnoreCase);
+			Assert.DoesNotContain("gamer - S3", text);
+			Assert.DoesNotContain("MacroKeys", text);
+			Assert.DoesNotContain("SnapTap", text);
+		}
+		// And what was written loads as the same data, with nothing left to do.
+		ProfileStore loaded = Cfg.Load<ProfileStore>(profiles);
+		List<GameRule> loadedGames = Cfg.Load<List<GameRule>>(gamesFile);
+		AppSettings loadedSettings = Cfg.Load<AppSettings>(settingsFile);
+		Assert.Equal(JsonSerializer.Serialize(store), JsonSerializer.Serialize(loaded));
+		Assert.Equal(JsonSerializer.Serialize(games), JsonSerializer.Serialize(loadedGames));
+		DataMigrations.Result again = DataMigrations.Run(loaded, loadedGames, loadedSettings);
+		Assert.False(again.Changed);
+		Assert.False(again.SettingsChanged);
+		Assert.Empty(again.Notes);
+	}
+
+	// The update stopped between two files: profiles.json is new, games.json and settings.json are still the old
+	// ones. The next start finishes the job and converts nothing twice.
+	[Fact]
+	public void An_update_cut_off_between_the_files_is_finished_on_the_next_start()
+	{
+		var (_, oldGames, oldDir) = TestData.LoadRealCopy();
+		try
+		{
+			DataMigrations.Run(store, games, Settings());
+			string saved = JsonSerializer.Serialize(store);
+			string profiles = Path.Combine(dir, "profiles.json");
+			Cfg.Save(profiles, store);
+			ProfileStore next = Cfg.Load<ProfileStore>(profiles);
+			AppSettings oldSettings = Cfg.Load<AppSettings>(Path.Combine(oldDir, "settings.json"));
+			DataMigrations.Result r = DataMigrations.Run(next, oldGames, oldSettings);
+			Assert.True(r.Changed);
+			Assert.True(r.SettingsChanged);
+			Assert.False(r.VersionChanged);
+			Assert.Equal(0, r.MacroButtons + r.KeyboardProfiles + r.Lighting + r.Buttons + r.Exes + r.Dpi);
+			Assert.Equal(saved, JsonSerializer.Serialize(next));
+			Assert.All(oldGames, (GameRule g) => Assert.Null(g.ExtraData));
+			Assert.Null(oldSettings.ExtraData);
+			Assert.Equal("MACRO:W Jumpthrow", next.Mouse.Single((MouseProfile p) => p.Name == "dealer").Buttons["Side4"].Key);
+			Assert.False(DataMigrations.Run(next, oldGames, oldSettings).Changed);
+		}
+		finally
+		{
+			Directory.Delete(oldDir, recursive: true);
+		}
+	}
+
 	[Fact]
 	public void Unidentified_games_are_not_linked()
 	{
@@ -126,7 +284,8 @@ public class DataMigrationsTests : IDisposable
 		// Even when the version is lost, the content is not added twice.
 		store.MigrationVersion = 0;
 		DataMigrations.Result r = DataMigrations.Run(store, games);
-		Assert.Equal(0, r.Lighting + r.Buttons + r.Exes);
+		Assert.Equal(0, r.Lighting + r.Buttons + r.Exes + r.Dpi + r.MacroButtons + r.KeyboardProfiles + r.KeyboardFields);
+		Assert.Empty(r.Notes);
 		Assert.Equal(before, JsonSerializer.Serialize(store) + JsonSerializer.Serialize(games));
 	}
 
@@ -147,18 +306,31 @@ public class DataMigrationsTests : IDisposable
 				Assert.Equal(o.DpiStages, m.DpiStages);
 				foreach (var (id, t) in o.Buttons)
 				{
+					if (o.Name == "dealer" && id == "Side4")
+					{
+						// The one button that changes: it sent the up arrow for the macro, now it runs the macro.
+						Assert.Equal(("KEY_UP_ARROW", "MACRO:W Jumpthrow"), (t.Key, m.Buttons[id].Key));
+						Assert.Empty(t.Mods);
+						Assert.Empty(m.Buttons[id].Mods);
+						continue;
+					}
 					Assert.Equal(t.Key, m.Buttons[id].Key);
 					Assert.Equal(t.Mods, m.Buttons[id].Mods);
 				}
 				Assert.True(m.Buttons.Count - o.Buttons.Count <= 2);
+				Assert.Null(m.ExtraData);
 			}
-			Assert.Equal(JsonSerializer.Serialize(original.Keyboard), JsonSerializer.Serialize(store.Keyboard));
 			Assert.Equal(JsonSerializer.Serialize(original.Macros), JsonSerializer.Serialize(store.Macros));
-			Assert.Equal(originalGames.Select((GameRule g) => (g.Profile, g.KeyboardProfile)), games.Select((GameRule g) => (g.Profile, g.KeyboardProfile)));
+			Assert.Equal(originalGames.Select((GameRule g) => (g.Profile, g.HasAntiCheat, g.PathContains)), games.Select((GameRule g) => (g.Profile, g.HasAntiCheat, g.PathContains)));
 			foreach (GameRule o in originalGames)
 			{
 				Assert.Equal(o.Exes, Rule(o.Profile).Exes.Take(o.Exes.Count));
 			}
+			// Only the keyboard's own data is gone: its profile, and the name of it in every game.
+			Assert.Equal(new[] { "Keyboard" }, original.ExtraData.Keys);
+			Assert.All(originalGames, (GameRule g) => Assert.Equal(new[] { "KeyboardProfile" }, g.ExtraData.Keys));
+			Assert.Null(store.ExtraData);
+			Assert.All(games, (GameRule g) => Assert.Null(g.ExtraData));
 		}
 		finally
 		{
@@ -215,6 +387,8 @@ public class DataMigrationsTests : IDisposable
 		Assert.Equal("#8080FF", loaded.Mouse.Single((MouseProfile p) => p.Name == "fortnite").Lighting.Color);
 		Assert.Equal(JsonSerializer.Serialize(store), JsonSerializer.Serialize(loaded));
 		Assert.Equal(JsonSerializer.Serialize(games), JsonSerializer.Serialize(loadedGames));
+		Assert.Equal("MACRO:W Jumpthrow", loaded.Mouse.Single((MouseProfile p) => p.Name == "dealer").Buttons["Side4"].Key);
+		Assert.Equal("KEY_UP_ARROW", loaded.Mouse.Single((MouseProfile p) => p.Name == "gta").Buttons["Side4"].Key);
 		Assert.False(DataMigrations.Apply(loaded, loadedGames));
 	}
 
@@ -234,7 +408,10 @@ public class DataMigrationsTests : IDisposable
 	public void No_store_means_no_change()
 	{
 		Assert.False(DataMigrations.Apply(null, games));
-		Assert.False(DataMigrations.Run(new ProfileStore { MigrationVersion = DataMigrations.CurrentVersion }, games).Changed);
+		// Without the profiles nothing is touched, not even what the games say about keyboards.
+		Assert.All(games, (GameRule g) => Assert.True(g.ExtraData.ContainsKey("KeyboardProfile")));
+		List<GameRule> present = new List<GameRule> { new GameRule { Profile = "CS2", Exes = new List<string> { "cs2.exe" } } };
+		Assert.False(DataMigrations.Run(new ProfileStore { MigrationVersion = DataMigrations.CurrentVersion }, present).Changed);
 		// No games list: profiles are still migrated.
 		Assert.True(DataMigrations.Apply(store, null));
 		Assert.Equal(DataMigrations.CurrentVersion, store.MigrationVersion);

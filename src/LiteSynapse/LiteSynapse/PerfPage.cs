@@ -17,7 +17,7 @@ namespace LiteSynapse;
 // a page can be fixed in two clicks. Nothing changes until APPLY, and a row can go back the same way.
 //
 //   Razer        what Razer's own software left behind (reported; clean-up buttons)
-//   Device       whether Windows may power the mouse and keyboard down, and the monitors' refresh rates
+//   Device       whether Windows may power the mouse down, and the monitors' refresh rates
 //   Windows      the settings catalog, grouped
 //   Services     Windows services worth turning off on a gaming PC
 //   Start-up     what starts with Windows, and a Defender scan of any of it
@@ -925,7 +925,7 @@ internal sealed class PerfPage
 	private Panel BuildDevice()
 	{
 		return Shell(1, "Device latency",
-			"Whether Windows may power the mouse and keyboard down between reports. A device that is allowed to idle has " +
+			"Whether Windows may power the mouse down between reports. A device that is allowed to idle has " +
 			"to wake up before the first movement of a flick gets through - the one kind of latency you feel rather than measure.",
 			true,
 			Plain("CHECK AGAIN", false, () => Work(1, "Asking Windows about the devices...", ReadDevices)),
@@ -1010,7 +1010,7 @@ internal sealed class PerfPage
 				_ => "Could not read it from the active power plan."
 			},
 			Note = awake
-				? "Your mouse and keyboard are already kept awake, so this does not matter for them."
+				? "Your mouse is already kept awake, so this does not matter for it."
 				: "Read only: LiteSynapse never changes your power plan." + ((s.UsbSuspend == "on" && s.Devices.Count > 0)
 					? " Turn power saving OFF for the devices above instead."
 					: ""),

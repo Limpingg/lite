@@ -120,9 +120,10 @@ public class MacroEditTests
 	{
 		ProfileStore store = new ProfileStore();
 		store.Macros.Add(new Macro { Name = "Jumpthrow" });
-		KbProfile kb = new KbProfile { Name = "gamer - S3" };
-		kb.MacroKeys["KEY_UP_ARROW"] = "Jumpthrow";
-		store.Keyboard.Add(kb);
+		MouseProfile mouse = new MouseProfile { Name = "dealer" };
+		mouse.Buttons["Side4"] = new KeyTarget { Key = "MACRO:Jumpthrow" };
+		mouse.Buttons["Side5"] = new KeyTarget { Key = "KEY_UP_ARROW" };
+		store.Mouse.Add(mouse);
 		return store;
 	}
 
@@ -131,8 +132,8 @@ public class MacroEditTests
 	{
 		List<string> binds = MacroEdit.Bindings(StoreWithBinding(), "Jumpthrow");
 		Assert.Single(binds);
-		Assert.Contains("UP ARROW", binds[0]);
-		Assert.Contains("gamer - S3", binds[0]);
+		Assert.Contains("side button 4", binds[0]);
+		Assert.Contains("dealer", binds[0]);
 	}
 
 	[Fact]
@@ -142,7 +143,8 @@ public class MacroEditTests
 		List<string> moved = MacroEdit.Rename(store, "Jumpthrow", "JT");
 		Assert.Single(moved);
 		Assert.Equal("JT", store.Macros[0].Name);
-		Assert.Equal("JT", store.Keyboard[0].MacroKeys["KEY_UP_ARROW"]);
+		Assert.Equal("MACRO:JT", store.Mouse[0].Buttons["Side4"].Key);
+		Assert.Equal("KEY_UP_ARROW", store.Mouse[0].Buttons["Side5"].Key);
 	}
 
 	[Fact]
@@ -152,7 +154,8 @@ public class MacroEditTests
 		List<string> removed = MacroEdit.Delete(store, "Jumpthrow");
 		Assert.Single(removed);
 		Assert.Empty(store.Macros);
-		Assert.False(store.Keyboard[0].MacroKeys.ContainsKey("KEY_UP_ARROW"));
+		Assert.False(store.Mouse[0].Buttons.ContainsKey("Side4"));
+		Assert.Equal("KEY_UP_ARROW", store.Mouse[0].Buttons["Side5"].Key);
 	}
 
 	[Fact]

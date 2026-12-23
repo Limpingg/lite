@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 namespace LiteSynapse;
 
-// "Allow the computer to turn off this device to save power" for the Naga and the BlackWidow Lite, plus the
+// "Allow the computer to turn off this device to save power" for the Naga, plus the
 // active power plan's USB selective suspend (read only: the power plan is the user's). These are the two
 // settings that decide whether Windows is allowed to let the mouse idle down between reports.
 //
@@ -16,7 +16,7 @@ namespace LiteSynapse;
 //   The per-device values (EnhancedPowerManagementEnabled, SelectiveSuspendEnabled, AllowIdleIrpInD3) live
 //   under HKLM\SYSTEM\CurrentControlSet\Enum\USB\..., and the ACL on CurrentControlSet\Enum grants read to
 //   SYSTEM only - an administrator is refused. An earlier version of this file walked that key, found
-//   nothing, and logged "0 device key(s)" on a PC with both devices plugged in.
+//   nothing, and logged "0 device key(s)" on a PC with the mouse plugged in.
 //
 //   The supported way in is WMI: MSPower_DeviceEnable and MSPower_DeviceWakeEnable in root\WMI are the
 //   classes behind the two checkboxes on the Power Management tab in Device Manager (may Windows turn the device
@@ -38,7 +38,7 @@ internal static class DeviceTuning
 
 	// ---- Pure helpers (tested) -------------------------------------------------------------------------
 
-	// A WMI InstanceName (or a USB key name) that belongs to one of the two devices LiteSynapse drives.
+	// A WMI InstanceName (or a USB key name) that belongs to the device LiteSynapse drives, the Naga.
 	// Example: USB\VID_1532&PID_008D\6&1ad0a2c8&0&3_0
 	internal static bool IsOurDevice(string instance)
 	{
@@ -51,15 +51,11 @@ internal static class DeviceTuning
 		{
 			return RazerDevices.None;
 		}
-		if (instance.IndexOf("PID_008D", StringComparison.OrdinalIgnoreCase) >= 0)
-		{
-			return RazerDevices.Mouse;
-		}
-		return (instance.IndexOf("PID_0235", StringComparison.OrdinalIgnoreCase) >= 0) ? RazerDevices.Keyboard : RazerDevices.None;
+		return (instance.IndexOf("PID_008D", StringComparison.OrdinalIgnoreCase) >= 0) ? RazerDevices.Mouse : RazerDevices.None;
 	}
 
 	// One line of the query's output: "True|USB\VID_1532&PID_008D\6&x&0&3_0|Razer Naga". Returns null for a
-	// line that is not one of our devices or is malformed, so a stray line of PowerShell noise is ignored
+	// line that is not our device or is malformed, so a stray line of PowerShell noise is ignored
 	// rather than shown as a device.
 	internal static TunedDevice ParseDevice(string line)
 	{
@@ -111,10 +107,6 @@ internal static class DeviceTuning
 		if (instance != null && instance.IndexOf("PID_008D", StringComparison.OrdinalIgnoreCase) >= 0)
 		{
 			return "Razer Naga Left-Handed Edition";
-		}
-		if (instance != null && instance.IndexOf("PID_0235", StringComparison.OrdinalIgnoreCase) >= 0)
-		{
-			return "Razer BlackWidow Lite";
 		}
 		return "Razer device";
 	}
@@ -390,15 +382,15 @@ internal static class DeviceTuning
 		return k?.GetValue("ActivePowerScheme") as string;
 	}
 
-	// Restarts the Naga's and the BlackWidow Lite's USB devices (the composite device, so every interface), which
-	// starts Razer's filter driver on them afresh: a remap Razer Synapse left in it goes with it. pnputil
-	// /restart-device (Windows 10 2004 and later), else disable and enable. Returns how many were restarted, -1 when
-	// none could be found. LiteSynapse runs as administrator, so this needs no prompt.
+	// Restarts the Naga's USB device (the composite device, so every interface), which starts Razer's filter
+	// driver on it afresh: a remap Razer Synapse left in it goes with it. pnputil /restart-device (Windows 10 2004
+	// and later), else disable and enable. Returns how many were restarted, -1 when none could be found.
+	// LiteSynapse runs as administrator, so this needs no prompt.
 	internal static string RestartScript(string pnputil)
 	{
 		return
 			"$failed = 0\n" +
-			"$ids = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -match '^USB\\\\VID_1532&PID_(008D|0235)\\\\' } | ForEach-Object { $_.InstanceId })\n" +
+			"$ids = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -match '^USB\\\\VID_1532&PID_008D\\\\' } | ForEach-Object { $_.InstanceId })\n" +
 			"foreach ($id in $ids) {\n" +
 			"  & " + RazerLeftovers.Ps(pnputil) + " /restart-device $id | Out-Null\n" +
 			"  if ($LASTEXITCODE -ne 0) {\n" +
@@ -665,12 +657,10 @@ public sealed class DeviceTuningState
 	public bool NeedsWork => Devices.Any((TunedDevice d) => d.Known && d.PowerSaving) || UsbSuspend == "on";
 }
 
-// The devices LiteSynapse drives: the Naga and the BlackWidow Lite.
+// The devices LiteSynapse drives: the Naga only.
 [Flags]
 internal enum RazerDevices
 {
 	None = 0,
-	Mouse = 1,
-	Keyboard = 2,
-	Both = Mouse | Keyboard
+	Mouse = 1
 }

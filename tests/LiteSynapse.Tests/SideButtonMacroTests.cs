@@ -18,10 +18,14 @@ public class SideButtonMacroTests
 	public void EachSideButtonHasItsOwnTriggerAndSlot()
 	{
 		int[] slots = Enumerable.Range(1, 12).Select(n => MacroEdit.MacroSlot(Keys2.Vk(KeyTarget.MacroTrigger("Side" + n)))).ToArray();
-		Assert.Equal(Enumerable.Range(4, 12), slots);
-		Assert.Equal(new[] { 0, 1, 2, 3 }, new[] { 37, 38, 39, 40 }.Select(MacroEdit.MacroSlot));
+		Assert.Equal(Enumerable.Range(0, 12), slots);
+		Assert.Equal(12, MacroEdit.MacroSlots);
+		Assert.Equal(new[] { 124, 135 }, new[] { Keys2.Vk(KeyTarget.MacroTrigger("Side1")), Keys2.Vk(KeyTarget.MacroTrigger("Side12")) });
+		// The arrow keys ran macros up to 1.2.34 (through the keyboard's profile): no key of a keyboard does now.
+		Assert.All(new[] { 37, 38, 39, 40 }, vk => Assert.Equal(-1, MacroEdit.MacroSlot(vk)));
 		Assert.Equal(-1, MacroEdit.MacroSlot(65));
 		Assert.Equal(-1, MacroEdit.MacroSlot(123));
+		Assert.Equal(-1, MacroEdit.MacroSlot(136));
 		Assert.Null(KeyTarget.MacroTrigger("Scroll"));
 		Assert.Null(KeyTarget.MacroTrigger("Side13"));
 	}
@@ -38,34 +42,46 @@ public class SideButtonMacroTests
 	}
 
 	[Fact]
-	public void SideButtonsAndArrowsArmTheirMacros()
+	public void SideButtonsArmTheirMacros()
 	{
 		Dictionary<string, Macro> byName = new Dictionary<string, Macro> { ["Heal"] = Mac("Heal"), ["Run"] = Mac("Run"), ["Empty"] = new Macro { Name = "Empty", Steps = new List<MacroStep>() } };
-		KbProfile kb = new KbProfile { MacroKeys = new Dictionary<string, string> { ["KEY_UP_ARROW"] = "Run" } };
-		Macro[] s = MacroEdit.MacroTriggers(kb, Naga(("Side3", "MACRO:Heal"), ("Side4", "MACRO:Gone"), ("Side5", "MACRO:Empty"), ("Side6", "KEY_F18")), byName);
-		Assert.Equal("Run", s[1].Name);
-		Assert.Equal("Heal", s[6].Name);
-		Assert.Equal(2, s.Count(m => m != null));
-		Assert.All(MacroEdit.MacroTriggers(null, null, byName), Assert.Null);
+		Macro[] s = MacroEdit.MacroTriggers(Naga(("Side1", "MACRO:Run"), ("Side3", "MACRO:Heal"), ("Side4", "MACRO:Gone"), ("Side5", "MACRO:Empty"), ("Side6", "KEY_F18"), ("Side7", "KEY_UP_ARROW"), ("Side12", "MACRO:Run")), byName);
+		Assert.Equal(MacroEdit.MacroSlots, s.Length);
+		// Side button n is slot n - 1: a button never runs its neighbor's macro.
+		Assert.Equal("Run", s[0].Name);
+		Assert.Equal("Heal", s[2].Name);
+		Assert.Equal("Run", s[11].Name);
+		Assert.Equal(3, s.Count(m => m != null));
+		Assert.All(MacroEdit.MacroTriggers(null, byName), Assert.Null);
+	}
+
+	[Fact]
+	public void AProfileWithoutAMacroButtonArmsNothing()
+	{
+		Dictionary<string, Macro> byName = new Dictionary<string, Macro> { ["W Jumpthrow"] = Mac("W Jumpthrow") };
+		// Arrow keys on buttons, a macro that is gone, a macro on the wheel: no trigger, so the hook is not needed.
+		MouseProfile p = Naga(("Side4", "KEY_UP_ARROW"), ("Side5", "MACRO:Gone"), ("Scroll", "MACRO:W Jumpthrow"), ("TiltL", "KEY_LEFT_ARROW"));
+		Assert.All(MacroEdit.MacroTriggers(p, byName), Assert.Null);
+		Assert.True(ServicePlan.Engine(Naga(("Side4", "KEY_UP_ARROW")), gameInFront: true, mouseOnboard: true, "Game", suspended: false).IsOff);
 	}
 
 	[Fact]
 	public void TheEngineGetsMacroButtonsWhileTheMouseRunsTheProfileItself()
 	{
 		MouseProfile p = Naga(("Side1", "MACRO:Heal"));
-		EngineInputs e = ServicePlan.Engine(p, null, gameInFront: true, mouseOnboard: true, "Game", suspended: false);
+		EngineInputs e = ServicePlan.Engine(p, gameInFront: true, mouseOnboard: true, "Game", suspended: false);
 		Assert.Null(e.Mouse);
 		Assert.Same(p, e.MacroMouse);
 		Assert.False(e.IsOff);
-		Assert.True(ServicePlan.Engine(Naga(("Side1", "KEY_1")), null, gameInFront: true, mouseOnboard: true, "Game", suspended: false).IsOff);
+		Assert.True(ServicePlan.Engine(Naga(("Side1", "KEY_1")), gameInFront: true, mouseOnboard: true, "Game", suspended: false).IsOff);
 		// An anti-cheat game in front is always blocked.
-		Assert.True(ServicePlan.Engine(p, null, gameInFront: true, mouseOnboard: true, "CS2", suspended: false, foregroundExe: "cs2.exe").IsOff);
+		Assert.True(ServicePlan.Engine(p, gameInFront: true, mouseOnboard: true, "CS2", suspended: false, foregroundExe: "cs2.exe").IsOff);
 	}
 
 	[Fact]
 	public void RenameAndDeleteFollowTheButtons()
 	{
-		ProfileStore s = new ProfileStore { Mouse = new List<MouseProfile> { Naga(("Side2", "MACRO:Heal"), ("Side3", "KEY_W")) }, Keyboard = new List<KbProfile>(), Macros = new List<Macro> { Mac("Heal") } };
+		ProfileStore s = new ProfileStore { Mouse = new List<MouseProfile> { Naga(("Side2", "MACRO:Heal"), ("Side3", "KEY_W")) }, Macros = new List<Macro> { Mac("Heal") } };
 		Assert.Equal("side button 2 in \"Game\"", Assert.Single(MacroEdit.Bindings(s, "Heal")));
 		Assert.Single(MacroEdit.Rename(s, "Heal", "Heal 2"));
 		Assert.Equal("MACRO:Heal 2", s.Mouse[0].Buttons["Side2"].Key);

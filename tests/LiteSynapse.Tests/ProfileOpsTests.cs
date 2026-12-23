@@ -22,11 +22,6 @@ public class ProfileOpsTests
 				new MouseProfile { Name = "CS2", Dpi = 800, PollingRate = 1000, DpiStages = new List<int> { 400, 800 }, DpiActive = 2, Buttons = new Dictionary<string, KeyTarget> { ["Side8"] = new KeyTarget { Key = "KEY_W" } } },
 				new MouseProfile { Name = "Tarky", Dpi = 1600, PollingRate = 500 }
 			},
-			Keyboard = new List<KbProfile>
-			{
-				new KbProfile { Name = "gamer - S3", Brightness = 7, MacroKeys = new Dictionary<string, string> { ["KEY_UP_ARROW"] = "W Jumpthrow", ["KEY_RIGHT_ARROW"] = "Jumpthrow" } },
-				new KbProfile { Name = "office", Brightness = 50 }
-			},
 			Macros = new List<Macro>
 			{
 				new Macro { Name = "Jumpthrow" },
@@ -39,8 +34,8 @@ public class ProfileOpsTests
 	{
 		return new List<GameRule>
 		{
-			new GameRule { Profile = "CS2", Exes = new List<string> { "cs2.exe" }, KeyboardProfile = "gamer - S3" },
-			new GameRule { Profile = "Tarky", Exes = new List<string> { "EscapeFromTarkov.exe" }, KeyboardProfile = "gamer - S3" }
+			new GameRule { Profile = "CS2", Exes = new List<string> { "cs2.exe" } },
+			new GameRule { Profile = "Tarky", Exes = new List<string> { "EscapeFromTarkov.exe" } }
 		};
 	}
 
@@ -108,18 +103,6 @@ public class ProfileOpsTests
 	}
 
 	[Fact]
-	public void AddKeyboardKeepsBrightnessAndEffect()
-	{
-		ProfileStore s = Store();
-		s.Keyboard[0].Effect = "breathing";
-		KbProfile p = ProfileOps.AddKeyboard(s, "K", s.Keyboard[0]);
-		Assert.Equal(7, p.Brightness);
-		Assert.Equal("breathing", p.Effect);
-		Assert.Empty(p.MacroKeys);
-		Assert.Throws<OpError>(() => ProfileOps.AddKeyboard(s, "OFFICE", null));
-	}
-
-	[Fact]
 	public void DuplicateIsADeepCopyRightAfterTheOriginal()
 	{
 		ProfileStore s = Store();
@@ -129,7 +112,6 @@ public class ProfileOpsTests
 		copy.Buttons["Side8"].Key = "KEY_E";
 		Assert.Equal("KEY_W", s.Mouse[0].Buttons["Side8"].Key);
 		Assert.Equal("CS2 copy 2", ProfileOps.DuplicateMouse(s, "CS2").Name);
-		Assert.Equal("office copy", ProfileOps.DuplicateKeyboard(s, "office").Name);
 		Assert.Throws<OpError>(() => ProfileOps.DuplicateMouse(s, "nope"));
 	}
 
@@ -163,16 +145,6 @@ public class ProfileOpsTests
 	}
 
 	[Fact]
-	public void RenameKeyboardFollowsGameRules()
-	{
-		ProfileStore s = Store();
-		List<GameRule> games = Games();
-		ProfileOps.RenameKeyboard(s, games, "gamer - S3", "gamer");
-		Assert.All(games, g => Assert.Equal("gamer", g.KeyboardProfile));
-		Assert.Throws<OpError>(() => ProfileOps.RenameKeyboard(s, games, "gamer", "Office"));
-	}
-
-	[Fact]
 	public void DeleteMouseRemovesItsGameRule()
 	{
 		ProfileStore s = Store();
@@ -184,16 +156,6 @@ public class ProfileOpsTests
 	}
 
 	[Fact]
-	public void DeleteKeyboardClearsItFromGameRules()
-	{
-		ProfileStore s = Store();
-		List<GameRule> games = Games();
-		ProfileOps.DeleteKeyboard(s, games, "gamer - S3");
-		Assert.Single(s.Keyboard);
-		Assert.All(games, g => Assert.Equal("", g.KeyboardProfile));
-	}
-
-	[Fact]
 	public void ResetReplacesTheCollections()
 	{
 		ProfileStore s = Store();
@@ -201,8 +163,6 @@ public class ProfileOpsTests
 		ProfileOps.ResetMouse(s.Mouse[0]);
 		Assert.Empty(s.Mouse[0].Buttons);
 		Assert.Single(old);
-		ProfileOps.ResetKeyboard(s.Keyboard[0]);
-		Assert.Empty(s.Keyboard[0].MacroKeys);
 	}
 
 	// ---- DPI, polling, buttons, lighting ----
@@ -321,35 +281,6 @@ public class ProfileOpsTests
 		Assert.Throws<OpError>(() => ProfileOps.SetMouseLight(p, "wheel", ProfileOps.MouseLight("static", "#FFFFFF", 100)));
 	}
 
-	// ---- Keyboard ----
-
-	[Fact]
-	public void KeyboardEffects()
-	{
-		KbProfile p = new KbProfile();
-		ProfileOps.SetKbEffect(p, "Breathing", 3);
-		Assert.Equal("breathing", p.Effect);
-		Assert.Equal(3, p.EffectSpeed);
-		Assert.Throws<OpError>(() => ProfileOps.SetKbEffect(p, "wave", 2));
-		// The BlackWidow Lite has no reactive or starlight effect.
-		Assert.Throws<OpError>(() => ProfileOps.SetKbEffect(p, "starlight", 2));
-		Assert.Throws<OpError>(() => ProfileOps.SetKbEffect(p, "reactive", 2));
-		Assert.Throws<OpError>(() => ProfileOps.SetKbEffect(p, "static", 4));
-	}
-
-	[Fact]
-	public void MacroKeys()
-	{
-		ProfileStore s = Store();
-		KbProfile p = s.Keyboard[1];
-		ProfileOps.SetMacroKey(s, p, "KEY_DOWN_ARROW", "Jumpthrow");
-		Assert.Equal("Jumpthrow", p.MacroKeys["KEY_DOWN_ARROW"]);
-		ProfileOps.SetMacroKey(s, p, "KEY_DOWN_ARROW", "");
-		Assert.Empty(p.MacroKeys);
-		Assert.Throws<OpError>(() => ProfileOps.SetMacroKey(s, p, "KEY_W", "Jumpthrow"));
-		Assert.Throws<OpError>(() => ProfileOps.SetMacroKey(s, p, "KEY_UP_ARROW", "nope"));
-	}
-
 	// ---- Games ----
 
 	[Fact]
@@ -374,12 +305,6 @@ public class ProfileOpsTests
 		// Setting programs on a profile without a rule creates the rule.
 		ProfileOps.SetGameExes(s, games, "CS2", new[] { "cs2" });
 		Assert.Equal(new[] { "cs2.exe" }, ProfileOps.FindGame(games, "CS2").Exes);
-		ProfileOps.SetGameKeyboard(s, games, "CS2", "office");
-		Assert.Equal("office", ProfileOps.FindGame(games, "CS2").KeyboardProfile);
-		ProfileOps.SetGameKeyboard(s, games, "CS2", "");
-		Assert.Equal("", ProfileOps.FindGame(games, "CS2").KeyboardProfile);
-		Assert.Throws<OpError>(() => ProfileOps.SetGameKeyboard(s, games, "CS2", "nope"));
-		Assert.Throws<OpError>(() => ProfileOps.SetGameKeyboard(s, new List<GameRule>(), "CS2", ""));
 		ProfileOps.RemoveGame(games, "CS2");
 		Assert.Null(ProfileOps.FindGame(games, "CS2"));
 		Assert.Throws<OpError>(() => ProfileOps.RemoveGame(games, "CS2"));
@@ -452,16 +377,26 @@ public class ProfileOpsTests
 	}
 
 	[Fact]
-	public void SavingAMacroUnderANewNameMovesItsKeys()
+	public void SavingAMacroUnderANewNameMovesItsButtons()
 	{
-		ProfileStore s = Store();
+		ProfileStore s = WithMacroButtons(Store());
 		s.Macros[0].ExtraData = new Dictionary<string, System.Text.Json.JsonElement> { ["guid"] = System.Text.Json.JsonDocument.Parse("\"abc\"").RootElement };
 		ProfileOps.SaveMacro(s, "Jumpthrow", new Macro { Name = "Jump throw", Steps = new List<MacroStep> { new MacroStep { Vk = 109, Down = true } } });
 		Assert.Equal(new[] { "Jump throw", "W Jumpthrow" }, s.Macros.Select(m => m.Name));
 		Assert.Single(s.Macros[0].Steps);
 		Assert.True(s.Macros[0].ExtraData.ContainsKey("guid"));
-		Assert.Equal("Jump throw", s.Keyboard[0].MacroKeys["KEY_RIGHT_ARROW"]);
-		Assert.Equal("W Jumpthrow", s.Keyboard[0].MacroKeys["KEY_UP_ARROW"]);
+		Assert.Equal("MACRO:Jump throw", s.Mouse[1].Buttons["Side5"].Key);
+		Assert.Equal("MACRO:W Jumpthrow", s.Mouse[1].Buttons["Side4"].Key);
+		// A button that sends a key keeps it.
+		Assert.Equal("KEY_W", s.Mouse[0].Buttons["Side8"].Key);
+	}
+
+	// The second profile with two side buttons that run the two macros.
+	private static ProfileStore WithMacroButtons(ProfileStore s)
+	{
+		s.Mouse[1].Buttons["Side4"] = new KeyTarget { Key = "MACRO:W Jumpthrow" };
+		s.Mouse[1].Buttons["Side5"] = new KeyTarget { Key = "MACRO:Jumpthrow" };
+		return s;
 	}
 
 	[Fact]
@@ -477,13 +412,14 @@ public class ProfileOpsTests
 	}
 
 	[Fact]
-	public void DeletingAMacroRemovesItsKeys()
+	public void DeletingAMacroRemovesItsButtons()
 	{
-		ProfileStore s = Store();
+		ProfileStore s = WithMacroButtons(Store());
 		ProfileOps.DeleteMacro(s, "W Jumpthrow");
 		Assert.Single(s.Macros);
-		Assert.False(s.Keyboard[0].MacroKeys.ContainsKey("KEY_UP_ARROW"));
-		Assert.Equal("Jumpthrow", s.Keyboard[0].MacroKeys["KEY_RIGHT_ARROW"]);
+		Assert.False(s.Mouse[1].Buttons.ContainsKey("Side4"));
+		Assert.Equal("MACRO:Jumpthrow", s.Mouse[1].Buttons["Side5"].Key);
+		Assert.Equal("KEY_W", s.Mouse[0].Buttons["Side8"].Key);
 		Assert.Throws<OpError>(() => ProfileOps.DeleteMacro(s, "W Jumpthrow"));
 	}
 
@@ -565,22 +501,17 @@ public class ProfileOpsTests
 	[Fact]
 	public void GamesState_ChangesWithEverythingARowShows()
 	{
-		GameRule rule = new GameRule { Profile = "CS2", KeyboardProfile = "office", Exes = new List<string> { "cs2.exe" } };
+		GameRule rule = new GameRule { Profile = "CS2", Exes = new List<string> { "cs2.exe" } };
 		List<GameRule> games = new List<GameRule> { rule };
-		List<KbProfile> keyboards = new List<KbProfile> { new KbProfile { Name = "office" } };
-		string Now() => ProfileOps.GamesState(games, keyboards);
+		string Now() => ProfileOps.GamesState(games);
 		HashSet<string> seen = new HashSet<string> { Now() };
 		Assert.Contains(Now(), seen);
 
 		rule.Profile = "Tarky";
 		Assert.True(seen.Add(Now()));
-		rule.KeyboardProfile = "";
-		Assert.True(seen.Add(Now()));
 		rule.HasAntiCheat = true;
 		Assert.True(seen.Add(Now()));
 		rule.Exes.Add("other.exe");
-		Assert.True(seen.Add(Now()));
-		keyboards[0].Name = "gamer";
 		Assert.True(seen.Add(Now()));
 		games.Add(new GameRule { Profile = "Dota" });
 		Assert.True(seen.Add(Now()));
@@ -588,7 +519,7 @@ public class ProfileOpsTests
 		Assert.True(seen.Add(Now()));
 
 		// Not shown in a row.
-		keyboards[0].Brightness = 12;
+		rule.PathContains = "steamapps";
 		Assert.False(seen.Add(Now()));
 	}
 }

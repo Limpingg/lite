@@ -11,7 +11,7 @@ sounded plausible.
 | FR33THY's Ultimate Windows Optimization Guide | <https://github.com/FR33THYFR33THY/Ultimate> |
 | Chris Titus Tech's WinUtil | <https://github.com/ChrisTitusTech/winutil>, `config/tweaks.json` |
 | documented by Microsoft | Microsoft's own documentation for MMCSS, HAGS and Delivery Optimization |
-| LiteSynapse | this app's own, for the Naga and the BlackWidow Lite |
+| LiteSynapse | this app's own, for the Naga |
 
 Both guides were read as data, not run. Each setting was taken as a registry path, a value and its opposite,
 and re-implemented here; the apply/undo pattern (an `On` value and an `Off` value per registry entry, with

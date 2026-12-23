@@ -690,8 +690,8 @@ Section "${APP_NAME}" SecMain
 
   ; Shortcuts (they replace the old copy's shortcuts of the same name).
   SetOutPath "$INSTDIR"
-  CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0 SW_SHOWNORMAL "" "Profiles for the Razer Naga Left-Handed and BlackWidow Lite"
-  CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0 SW_SHOWNORMAL "" "Profiles for the Razer Naga Left-Handed and BlackWidow Lite"
+  CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0 SW_SHOWNORMAL "" "Profiles for the Razer Naga Left-Handed"
+  CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0 SW_SHOWNORMAL "" "Profiles for the Razer Naga Left-Handed"
   !insertmacro LOG "Shortcuts: Start Menu and Desktop"
 
   ; Start with Windows: a Task Scheduler task that starts LiteSynapse at sign-in as administrator - the Run key

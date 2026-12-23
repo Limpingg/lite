@@ -56,8 +56,6 @@ internal class MainForm : Form
 
 	private string lastMouse;
 
-	private string lastKb;
-
 	private readonly Panel pHome;
 
 	private readonly Panel pMacro;
@@ -73,10 +71,6 @@ internal class MainForm : Form
 	private readonly Panel pNagaLight;
 
 	private readonly Panel pNagaCalib;
-
-	private readonly Panel pKbCustom;
-
-	private readonly Panel pKbLight;
 
 	private readonly MouseTopView topView;
 
@@ -98,13 +92,7 @@ internal class MainForm : Form
 
 	private readonly Toggle nagaBrightOn;
 
-	private readonly Toggle kbBrightOn;
-
 	private readonly GreenSlider nagaBright;
-
-	private readonly GreenSlider kbBright;
-
-	private readonly Dictionary<string, DarkCombo> arrowCombos;
 
 	private readonly FlowLayoutPanel gamesList;
 
@@ -128,12 +116,11 @@ internal class MainForm : Form
 
 	private readonly Toggle tgMacrosEverywhere;
 
-	private readonly Label lblHome1;
-
-	private readonly Label lblHome2;
+	// What the mouse is set to, side by side on the Home page's Naga card: profile, DPI, polling rate, buttons.
+	private readonly HomeFact[] homeFacts = new HomeFact[4];
 
 	// The status lines on the home page, filled by ShowStatus.
-	private readonly Label[] statusLines = new Label[5];
+	private readonly Label[] statusLines = new Label[4];
 
 	private readonly PillButton statusAutoOn = new PillButton { Text = "TURN ON" };
 
@@ -141,8 +128,6 @@ internal class MainForm : Form
 	private readonly Panel autoOff = new Panel { TabIndex = 9, Dock = DockStyle.Bottom, Height = Px(42), BackColor = Theme.Bg, Visible = false };
 
 	private readonly int barHeight;
-
-	private readonly Label lblMacroKeys = Lbl("", Theme.Text);
 
 	private readonly ToolTip tips = new ToolTip();
 
@@ -165,34 +150,12 @@ internal class MainForm : Form
 
 	private bool IsMouse => top.Selected == 3;
 
-	private bool IsDevice
-	{
-		get
-		{
-			int selected = top.Selected;
-			if ((uint)(selected - 3) <= 1u)
-			{
-				return true;
-			}
-			return false;
-		}
-	}
+	// The page with the profile picker in its bar: the Naga's.
+	private bool IsDevice => IsMouse;
 
 	private MouseProfile MP => app.Store.Mouse.FirstOrDefault((MouseProfile p) => p.Name == app.ActiveMouse);
 
-	private KbProfile KP => app.Store.Keyboard.FirstOrDefault((KbProfile p) => p.Name == app.ActiveKeyboard);
-
-	private string StartingProfile
-	{
-		get
-		{
-			if (!IsMouse)
-			{
-				return app.DefaultKeyboard;
-			}
-			return app.DefaultMouse;
-		}
-	}
+	private string StartingProfile => app.DefaultMouse;
 
 	// The Performance tab's index in the top bar (the tray's "Performance" opens it).
 	public const int PagePerf = 6;
@@ -309,8 +272,6 @@ internal class MainForm : Form
 		pNagaPerf = Page();
 		pNagaLight = Page();
 		pNagaCalib = Page();
-		pKbCustom = Page();
-		pKbLight = Page();
 		MouseTopView mouseTopView = new MouseTopView();
 		((Control)mouseTopView).Dock = (DockStyle)5;
 		topView = mouseTopView;
@@ -370,9 +331,6 @@ internal class MainForm : Form
 		Toggle toggle = new Toggle();
 		((Control)toggle).BackColor = Theme.Card;
 		nagaBrightOn = toggle;
-		Toggle toggle2 = new Toggle();
-		((Control)toggle2).BackColor = Theme.Card;
-		kbBrightOn = toggle2;
 		GreenSlider greenSlider2 = new GreenSlider
 		{
 			Min = 0,
@@ -382,16 +340,6 @@ internal class MainForm : Form
 		};
 		((Control)greenSlider2).Height = Px(54);
 		nagaBright = greenSlider2;
-		GreenSlider greenSlider3 = new GreenSlider
-		{
-			Min = 0,
-			Max = 100,
-			Bubble = true,
-			Labels = true
-		};
-		((Control)greenSlider3).Height = Px(54);
-		kbBright = greenSlider3;
-		arrowCombos = new Dictionary<string, DarkCombo>();
 		gamesList = new FlowLayoutPanel
 		{
 			Dock = (DockStyle)5,
@@ -434,20 +382,6 @@ internal class MainForm : Form
 		Toggle toggle9 = new Toggle();
 		((Control)toggle9).BackColor = Theme.Card;
 		tgMacrosEverywhere = toggle9;
-		lblHome1 = new Label
-		{
-			AutoSize = true,
-			ForeColor = Theme.Text,
-			BackColor = Theme.Card,
-			Font = Theme.F(11f, (FontStyle)0)
-		};
-		lblHome2 = new Label
-		{
-			AutoSize = true,
-			ForeColor = Theme.Text,
-			BackColor = Theme.Card,
-			Font = Theme.F(11f, (FontStyle)0)
-		};
 		MainForm mainForm = this;
 		this.app = app;
 		base.Text = "LiteSynapse " + AppInfo.Version;
@@ -466,18 +400,10 @@ internal class MainForm : Form
 		base.ForeColor = Theme.Text;
 		base.Font = Theme.F(10f, (FontStyle)0);
 		base.DoubleBuffered = true;
-		top.Items = new (string, string)[7]
-		{
-			("Home", "H"),
-			("Macro", "M"),
-			("Linked Games", "G"),
-			("Naga", "N"),
-			("BlackWidow", "B"),
-			("Settings", "⚙"),
-			("Performance", "P")
-		};
+		top.Items = TabOrder.Tabs;
 		string tabsFile = Path.Combine(Cfg.Dir, "tabs.json");
-		top.Order = Cfg.Load<List<int>>(tabsFile);
+		// A file from a version that still had the keyboard's tab names it too; a damaged one loads as empty.
+		top.Order = TabOrder.Clean(Cfg.Load<List<int>>(tabsFile));
 		top.OrderChanged += () =>
 		{
 			Cfg.Save(tabsFile, mainForm.top.Order);
@@ -518,7 +444,6 @@ internal class MainForm : Form
 		BuildGames();
 		BuildSettings();
 		BuildNaga();
-		BuildKeyboard();
 		BuildMemory();
 		top.Changed += () =>
 		{
@@ -572,7 +497,7 @@ internal class MainForm : Form
 			warm?.Dispose();
 			Retained.ForgetPages();
 			// Pages that were never opened do not belong to the window, which so does not dispose them.
-			foreach (Panel page in new Panel[10] { pHome, pMacro, pGames, pSettings, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib, pKbCustom, pKbLight })
+			foreach (Panel page in new Panel[8] { pHome, pMacro, pGames, pSettings, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib })
 			{
 				if (page.Parent == null)
 				{
@@ -583,7 +508,7 @@ internal class MainForm : Form
 			StopFinding();
 			tips.Dispose();
 		};
-		foreach (Control part in new Control[13] { top, titleRow, bar, pHome, pMacro, pGames, pSettings, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib, pKbCustom, pKbLight })
+		foreach (Control part in new Control[11] { top, titleRow, bar, pHome, pMacro, pGames, pSettings, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib })
 		{
 			Retained.Attach(part);
 		}
@@ -710,7 +635,7 @@ internal class MainForm : Form
 			return;
 		}
 		Queue<Action> steps = new Queue<Action>();
-		foreach (Panel page in new Panel[9] { pMacro, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib, pKbCustom, pKbLight, pSettings, pGames })
+		foreach (Panel page in new Panel[7] { pMacro, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib, pSettings, pGames })
 		{
 			steps.Enqueue(() => Warm(page));
 		}
@@ -870,6 +795,11 @@ internal class MainForm : Form
 
 	public void Goto(int page, int tab)
 	{
+		if (!TabOrder.IsTab(page))
+		{
+			// A number that is no tab: 4 was the keyboard's up to 1.2.34, and --page takes anything.
+			return;
+		}
 		top.Selected = page;
 		((Control)top).Invalidate();
 		HoldPage();
@@ -925,7 +855,6 @@ internal class MainForm : Form
 		pillTabs.Items = top.Selected switch
 		{
 			3 => new string[4] { "CUSTOMIZE", "PERFORMANCE", "LIGHTING", "CALIBRATION" }, 
-			4 => new string[2] { "CUSTOMIZE", "LIGHTING" }, 
 			PagePerf => PerfPage.Pills, 
 			_ => Array.Empty<string>(), 
 		};
@@ -944,7 +873,6 @@ internal class MainForm : Form
 			1 => "MACRO", 
 			2 => "LINKED GAMES", 
 			3 => "RAZER NAGA LEFT-HANDED EDITION", 
-			4 => "RAZER BLACKWIDOW LITE", 
 			PagePerf => "PERFORMANCE", 
 			_ => "SETTINGS", 
 		};
@@ -1032,17 +960,12 @@ internal class MainForm : Form
 			2 => pGames, 
 			5 => pSettings, 
 			PagePerf => perf.Page(pills.Selected), 
-			3 => pills.Selected switch
+			_ => pills.Selected switch
 			{
 				0 => pNagaCustom, 
 				1 => pNagaPerf, 
 				2 => pNagaLight, 
 				_ => pNagaCalib, 
-			}, 
-			_ => pills.Selected switch
-			{
-				0 => pKbCustom, 
-				_ => pKbLight, 
 			}, 
 		};
 		StopFinding();
@@ -1089,7 +1012,7 @@ internal class MainForm : Form
 
 	private void BuildHome()
 	{
-		Card status = new Card { Title = "Is everything working?", Bounds = new Rectangle(Px(24), Px(24), Px(1056), Px(296)) };
+		Card status = new Card { Title = "Is everything working?", Bounds = new Rectangle(Px(24), Px(24), Px(1056), Px(264)) };
 		for (int i = 0; i < statusLines.Length; i++)
 		{
 			statusLines[i] = Lbl("", Theme.Text, 11f);
@@ -1103,21 +1026,53 @@ internal class MainForm : Form
 		PillButton speed = Ui.Fit(new PillButton { Text = "MAKE GAMES RUN BETTER" });
 		speed.Click += (object _, EventArgs _) => Goto(PagePerf, 0);
 		status.Controls.AddRange(new Control[2] { buttons, speed });
-		Ui.Line(Px(40), Px(242), Px(12), buttons, speed);
+		Ui.Line(Px(40), Px(210), Px(12), buttons, speed);
 		pHome.Controls.Add(status);
-		pHome.Controls.Add(DeviceCard("Naga Left-Handed Edition", Px(24), lblHome1, 3));
-		pHome.Controls.Add(DeviceCard("BlackWidow Lite", Px(560), lblHome2, 4));
+		pHome.Controls.Add(NagaCard());
 		Scrolls(pHome);
 	}
 
-	private Card DeviceCard(string title, int x, Label text, int page)
+	// The mouse at a glance, across the page: one fact a column. A click anywhere on it opens the Naga page.
+	private Card NagaCard()
 	{
-		Card card = new Card { Title = title, Bounds = new Rectangle(x, Px(336), Px(520), Px(160)), Cursor = Cursors.Hand };
-		text.Location = new Point(Px(40), Px(74));
-		card.Controls.Add(text);
-		card.Click += (object _, EventArgs _) => Goto(page, 0);
-		text.Click += (object _, EventArgs _) => Goto(page, 0);
+		Card card = new Card { Title = "Naga Left-Handed Edition", Bounds = new Rectangle(Px(24), Px(304), Px(1056), Px(152)), Cursor = Cursors.Hand };
+		(string caption, int x, int width)[] columns = new[] { ("PROFILE", 40, 380), ("DPI", 440, 180), ("POLLING RATE", 640, 180), ("BUTTONS REMAPPED", 840, 176) };
+		for (int i = 0; i < homeFacts.Length; i++)
+		{
+			homeFacts[i] = new HomeFact { Caption = columns[i].caption, Bounds = new Rectangle(Px(columns[i].x), Px(76), Px(columns[i].width), Px(50)) };
+			homeFacts[i].Click += (object _, EventArgs _) => Goto(3, 0);
+			card.Controls.Add(homeFacts[i]);
+		}
+		card.Click += (object _, EventArgs _) => Goto(3, 0);
 		return card;
+	}
+
+	// One fact on the Naga card: a small caption and its value below, drawn the way the card draws its title so the
+	// three start on one line (a Label sets its text in by an amount that grows with the font). A value too long
+	// for its column, a long profile name, ends in "...".
+	private sealed class HomeFact : Control
+	{
+		public string Caption = "";
+
+		public HomeFact()
+		{
+			SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+			SetStyle(ControlStyles.Selectable, false);
+			BackColor = Theme.Card;
+		}
+
+		protected override void OnTextChanged(EventArgs e)
+		{
+			base.OnTextChanged(e);
+			Invalidate();
+		}
+
+		protected override void OnPaint(PaintEventArgs e)
+		{
+			Tx.Left(e.Graphics, Caption, Theme.P(8f, FontStyle.Bold), Theme.Dim, new RectangleF(0f, 0f, Width, Theme.Px(16f)));
+			// "&" is doubled: alone it would underline the next letter instead of showing.
+			Tx.Left(e.Graphics, Text.Replace("&", "&&"), Theme.P(13f, FontStyle.Bold), Theme.Text, new RectangleF(0f, Theme.Px(18f), Width, Theme.Px(30f)));
+		}
 	}
 
 	private void ShowStatus()
@@ -1126,13 +1081,12 @@ internal class MainForm : Form
 		bool synapse = app.Razer.SynapseRunning;
 		Line(0, mouse && !app.LiveFailed, !mouse ? "Naga mouse: not found. Check that it is plugged in."
 			: app.LiveFailed ? "Naga mouse: connected, but it did not take the profile. Press RESYNC MOUSE in Settings." : "Naga mouse: connected");
-		Line(1, app.Kb != null, (app.Kb != null) ? "BlackWidow keyboard: connected" : "BlackWidow keyboard: not found. Check that it is plugged in.");
-		Line(2, app.Auto, app.Auto ? "Automatic game switching: on" : "Automatic game switching: off");
-		Line(3, !synapse, !app.Razer.Checked ? "Razer Synapse: not checked yet"
+		Line(1, app.Auto, app.Auto ? "Automatic game switching: on" : "Automatic game switching: off");
+		Line(2, !synapse, !app.Razer.Checked ? "Razer Synapse: not checked yet"
 			: synapse ? "Razer Synapse: running at the last check. It can change the mouse buttons." : "Razer Synapse: not running at the last check");
-		Line(4, true, "Macros are always off in CS2 and other anti-cheat games.");
+		Line(3, true, "Macros are always off in CS2 and other anti-cheat games.");
 		statusAutoOn.Visible = !app.Auto;
-		statusAutoOn.Location = new Point(statusLines[2].Right + Px(16), statusLines[2].Top - Px(6));
+		statusAutoOn.Location = new Point(statusLines[1].Right + Px(16), statusLines[1].Top - Px(6));
 
 		void Line(int i, bool good, string text)
 		{
@@ -1220,7 +1174,7 @@ internal class MainForm : Form
 	{
 	}
 
-	// A row of the games list. Its controls (eight windows each, and there can be fifty games) are only made when the
+	// A row of the games list. Its controls (five windows each, and there can be fifty games) are only made when the
 	// row comes near the visible part, see FillNearRows.
 	private sealed class GameRowPanel : Panel, IRetained
 	{
@@ -1287,7 +1241,7 @@ internal class MainForm : Form
 		bool hasExe = g.Exes.Count > 0;
 		string exes = hasExe ? string.Join("   •   ", g.Exes) : "No program yet: start the game, then press PICK GAME";
 		// Where the controls start. A guess until they are made, for a row that is painted before.
-		int kbLeft = row.Width - Px(500);
+		int controlsLeft = row.Width - Px(280);
 		row.Fill = Fill;
 		row.Paint += (object _, PaintEventArgs pe) =>
 		{
@@ -1304,30 +1258,15 @@ internal class MainForm : Form
 				graphics.DrawEllipse(ring, Px(18f), Px(26f), Px(40f), Px(40f));
 			}
 			Tx.Center(graphics, name.Substring(0, Math.Min(1, name.Length)).ToUpperInvariant(), Theme.P(14f, FontStyle.Bold), Theme.Green, new RectangleF(Px(18f), Px(26f), Px(40f), Px(40f)));
-			float textWidth = kbLeft - Px(92f);
+			float textWidth = controlsLeft - Px(92f);
 			Tx.Left(graphics, "MOUSE PROFILE", Theme.P(8f, FontStyle.Bold), Theme.Dim, new RectangleF(Px(76f), Px(10f), textWidth, Px(14f)));
 			Tx.Left(graphics, name, Theme.P(11.5f, FontStyle.Bold), Theme.Text, new RectangleF(Px(76f), Px(26f), textWidth, Px(26f)));
 			Tx.Left(graphics, exes, Theme.P(9.5f), hasExe ? Theme.Dim : Theme.Amber, new RectangleF(Px(76f), Px(56f), textWidth, Px(22f)));
-			Tx.Left(graphics, "KEYBOARD PROFILE", Theme.P(8f, FontStyle.Bold), Theme.Dim, new RectangleF(kbLeft, Px(10f), Px(200f), Px(14f)));
 		};
 		return row;
 
 		void Fill()
 		{
-			DarkCombo kb = new DarkCombo { Width = Px(200), Height = Px(30), BackColor = row.BackColor };
-			kb.Items.Add("(none)");
-			kb.Items.AddRange(app.Store.Keyboard.Select((KbProfile p) => p.Name));
-			kb.SelectedItem = string.IsNullOrEmpty(g.KeyboardProfile) ? "(none)" : g.KeyboardProfile;
-			kb.SelectedIndexChanged += () =>
-			{
-				if (kb.SelectedItem != null)
-				{
-					g.KeyboardProfile = ((string)kb.SelectedItem == "(none)") ? "" : (string)kb.SelectedItem;
-					SaveGames();
-					app.ForceRecheck();
-					gamesShown = GamesState();
-				}
-			};
 			PillButton pick = Ui.Fit(new PillButton { Text = "PICK GAME" }, Px(24));
 			PillButton edit = Ui.Fit(new PillButton { Text = "EDIT" }, Px(24));
 			PillButton del = Ui.Fit(new PillButton { Text = "REMOVE" }, Px(24));
@@ -1363,7 +1302,7 @@ internal class MainForm : Form
 			};
 			Label antiCheatText = Lbl(known ? "Anti-cheat game: macros are off" : "This game has anti-cheat", Theme.Dim, 9.5f);
 			row.SuspendLayout();
-			row.Controls.AddRange(new Control[6] { kb, pick, edit, del, antiCheat, antiCheatText });
+			row.Controls.AddRange(new Control[5] { pick, edit, del, antiCheat, antiCheatText });
 			row.Resize += (object _, EventArgs _) => Place();
 			Place();
 			row.ResumeLayout();
@@ -1375,8 +1314,7 @@ internal class MainForm : Form
 				Ui.Line(x, Px(12), Px(6), pick, edit, del);
 				antiCheat.Location = new Point(x, Px(57));
 				antiCheatText.Location = new Point(known ? x : (x + Px(50)), Px(60));
-				kbLeft = x - Px(220);
-				kb.Location = new Point(kbLeft, Px(28));
+				controlsLeft = x;
 				row.Invalidate();
 			}
 		}
@@ -1526,7 +1464,7 @@ internal class MainForm : Form
 		int y = Px(84);
 		Row("Run macros anywhere", (Control)(object)tgMacrosEverywhere,
 			"OFF: macros run only while a linked game is in front. ON: they also run on the desktop and in work apps. " +
-			"The macro keys are the arrow keys and any Naga side button set to a macro. " + AntiCheatNote);
+			"A macro runs from any Naga side button you set to it. " + AntiCheatNote);
 		Row("Switch profiles automatically when a game starts", (Control)(object)tgAuto, "A game's profile loads when the game starts, and your normal one comes back after.");
 		Row("Start LiteSynapse with Windows", (Control)(object)tgStartup, "Starts in the tray when you sign in, without asking for permission.");
 		Row("Run selected profiles on the mouse itself", (Control)(object)tgLive, "Writes the profile into the mouse's memory (slots 1-2) and switches to it, so the mouse sends the keys. When LiteSynapse closes, the mouse goes back to your own slot (3-5) if you have used one.");
@@ -2106,138 +2044,6 @@ internal class MainForm : Form
 		nagaBrightOn.Checked = s.Brightness > 0;
 	}
 
-	private void BuildLighting(Panel page, Toggle on, GreenSlider slider, string note)
-	{
-		((Control)page).Padding = new Padding(Px(20));
-		Card card = new Card
-		{
-			Title = "Brightness"
-		};
-		((Control)card).Location = new Point(Px(20), Px(20));
-		((Control)card).Size = new Size(Px(570), Px(190));
-		Card bright = card;
-		((Control)on).Location = new Point(Px(176), Px(32));
-		((Control)slider).Location = new Point(Px(36), Px(100));
-		((Control)slider).Width = Px(500);
-		((Control)slider).BackColor = Theme.Card;
-		((Control)bright).Controls.Add((Control)(object)on);
-		((Control)bright).Controls.Add((Control)(object)slider);
-		Card card3 = new Card
-		{
-			Title = "Effects"
-		};
-		((Control)card3).Location = new Point(Px(610), Px(20));
-		((Control)card3).Size = new Size(Px(530), Px(190));
-		Card fx = card3;
-		Label n = Lbl(note, Theme.Dim);
-		((Control)n).Location = new Point(Px(40), Px(78));
-		((Control)n).MaximumSize = new Size(Px(450), 0);
-		((Control)fx).Controls.Add((Control)(object)n);
-		((Control)page).Controls.AddRange(new Control[2]
-		{
-			(Control)bright,
-			(Control)fx
-		});
-		Scrolls(page);
-	}
-
-	private void BuildKeyboard()
-	{
-		((Control)pKbCustom).Padding = new Padding(Px(20));
-		Card card = new Card
-		{
-			Title = "Macro keys"
-		};
-		((Control)card).Location = new Point(Px(20), Px(20));
-		((Control)card).Size = new Size(Px(640), Px(360));
-		Card card2 = card;
-		Label pick = Lbl("Pick a macro for each arrow key.", Theme.Dim);
-		pick.Location = new Point(Px(40), Px(78));
-		card2.Controls.Add(pick);
-		int y = Px(124);
-		(string, string)[] array = new (string, string)[4]
-		{
-			("KEY_UP_ARROW", "UP ARROW"),
-			("KEY_DOWN_ARROW", "DOWN ARROW"),
-			("KEY_LEFT_ARROW", "LEFT ARROW"),
-			("KEY_RIGHT_ARROW", "RIGHT ARROW")
-		};
-		for (int i = 0; i < array.Length; i++)
-		{
-			(string, string) tuple = array[i];
-			string key = tuple.Item1;
-			string item = tuple.Item2;
-			Label l = Lbl(item, Theme.Text, 10.5f, bold: true);
-			((Control)l).Location = new Point(Px(40), y + Px(5));
-			DarkCombo darkCombo = new DarkCombo();
-			((Control)darkCombo).Location = new Point(Px(220), y);
-			((Control)darkCombo).Width = Px(300);
-			((Control)darkCombo).BackColor = Theme.Card;
-			DarkCombo c = darkCombo;
-			arrowCombos[key] = c;
-			string kk = key;
-			c.SelectedIndexChanged += () =>
-			{
-				if (!loading)
-				{
-					KbProfile kP = KP;
-					if (kP != null)
-					{
-						if (c.SelectedIndex <= 0)
-						{
-							kP.MacroKeys.Remove(kk);
-						}
-						else
-						{
-							kP.MacroKeys[kk] = (string)c.SelectedItem;
-						}
-						SaveProfiles();
-						app.ApplyNames(app.ActiveMouse, app.ActiveKeyboard, app.InGame);
-					}
-				}
-			};
-			((Control)card2).Controls.Add((Control)(object)l);
-			((Control)card2).Controls.Add((Control)(object)c);
-			y += Px(52);
-		}
-		card2.Height = y + Px(20);
-		pKbCustom.Controls.Add(card2);
-		Card where = new Card { Title = "Where macros run", Bounds = new Rectangle(Px(680), Px(20), Px(460), Px(210)) };
-		lblMacroKeys.Location = new Point(Px(40), Px(78));
-		PillButton macros = Ui.Fit(new PillButton { Text = "MAKE OR EDIT MACROS" });
-		macros.Location = new Point(Px(40), Px(146));
-		macros.Click += (object _, EventArgs _) => Goto(1, 0);
-		where.Controls.AddRange(new Control[2] { lblMacroKeys, macros });
-		pKbCustom.Controls.Add(where);
-		Scrolls(pKbCustom);
-		BuildLighting(pKbLight, kbBrightOn, kbBright, "The BlackWidow Lite has a single-color backlight: brightness is the only lighting control.");
-		kbBright.Committed += () =>
-		{
-			KbProfile p = KP;
-			if (p != null)
-			{
-				p.Brightness = kbBright.Value;
-				kbBrightOn.Checked = p.Brightness > 0;
-				SaveProfiles();
-				app.ApplyKbBrightness();
-			}
-		};
-		kbBrightOn.CheckedChanged += () =>
-		{
-			if (!loading)
-			{
-				KbProfile p = KP;
-				if (p != null)
-				{
-					p.SwitchLight(kbBrightOn.Checked);
-					kbBright.Value = p.Brightness;
-					SaveProfiles();
-					app.ApplyKbBrightness();
-				}
-			}
-		};
-	}
-
 	private void BuildMemory()
 	{
 		memSlots = SafeOnboardNames();
@@ -2474,14 +2280,7 @@ internal class MainForm : Form
 
 	private void SelectProfile(string name)
 	{
-		if (IsMouse)
-		{
-			app.SelectMouse(name);
-		}
-		else
-		{
-			app.SelectKeyboard(name);
-		}
+		app.SelectMouse(name);
 		LoadAll();
 	}
 
@@ -2632,7 +2431,7 @@ internal class MainForm : Form
 				}
 			});
 			SaveProfiles();
-			app.ApplyNames(app.ActiveMouse, app.ActiveKeyboard, app.InGame);
+			app.ApplyNames(app.ActiveMouse, app.InGame);
 			LoadAll();
 		}
 	}
@@ -2663,7 +2462,7 @@ internal class MainForm : Form
 			ForeColor = Color.White
 		};
 		((ToolStrip)menu).Items.Add((ToolStripItem)(object)lg);
-		List<GameRule> rules = app.Games.Where((GameRule g) => (!IsMouse) ? (g.KeyboardProfile == cur) : (g.Profile == cur)).ToList();
+		List<GameRule> rules = app.Games.Where((GameRule g) => g.Profile == cur).ToList();
 		foreach (GameRule r in rules)
 		{
 			((ToolStrip)menu).Items.Add((ToolStripItem)new ToolStripMenuItem((r.Exes.Count > 0) ? string.Join(", ", r.Exes) : "(no program set)", (Image)null, (EventHandler)((object? _, EventArgs _) =>
@@ -2727,27 +2526,16 @@ internal class MainForm : Form
 
 	private bool NameTaken(string n)
 	{
-		if (!IsMouse)
-		{
-			return app.Store.Keyboard.Any((KbProfile p) => p.Name == n);
-		}
 		return app.Store.Mouse.Any((MouseProfile p) => p.Name == n);
 	}
 
 	private void SetStartingProfile(string name)
 	{
-		if (IsMouse)
-		{
-			app.SetDefaults(name, null);
-		}
-		else
-		{
-			app.SetDefaults(null, name);
-		}
+		app.SetDefaults(name);
 		if (!app.InGame)
 		{
 			app.ForceRecheck();
-			app.ApplyNames(IsMouse ? name : app.ActiveMouse, IsMouse ? app.ActiveKeyboard : name, inGame: false);
+			app.ApplyNames(name, inGame: false);
 		}
 		LoadAll();
 	}
@@ -2761,27 +2549,15 @@ internal class MainForm : Form
 		}
 		if (n != null)
 		{
-			if (IsMouse)
+			MouseProfile added = new MouseProfile
 			{
-				MouseProfile added = new MouseProfile
-				{
-					Name = n,
-					Dpi = (MP?.Dpi ?? 800),
-					PollingRate = (MP?.PollingRate ?? 1000),
-					// Without its own the mouse would keep the light of the profile that was in that slot before.
-					Lighting = MP?.Lighting?.Snapshot() ?? new MouseLightingSettings()
-				};
-				app.Edit(() => app.Store.Mouse.Add(added));
-			}
-			else
-			{
-				KbProfile addedKb = new KbProfile
-				{
-					Name = n,
-					Brightness = (KP?.Brightness ?? 100)
-				};
-				app.Edit(() => app.Store.Keyboard.Add(addedKb));
-			}
+				Name = n,
+				Dpi = (MP?.Dpi ?? 800),
+				PollingRate = (MP?.PollingRate ?? 1000),
+				// Without its own the mouse would keep the light of the profile that was in that slot before.
+				Lighting = MP?.Lighting?.Snapshot() ?? new MouseLightingSettings()
+			};
+			app.Edit(() => app.Store.Mouse.Add(added));
 			SaveProfiles();
 			SelectProfile(n);
 		}
@@ -2826,38 +2602,14 @@ internal class MainForm : Form
 		{
 			return;
 		}
-		bool wasStart = cur == StartingProfile;
-		if (IsMouse)
+		try
 		{
-			try
-			{
-				app.RenameMouse(cur, n);
-			}
-			catch (Exception ex) when (ex is OpError || ex is IOException || ex is UnauthorizedAccessException)
-			{
-				MessageBox.Show((IWin32Window)(object)this, ex.Message, "LiteSynapse");
-			}
-			LoadAll();
-			return;
+			app.RenameMouse(cur, n);
 		}
-		else
+		catch (Exception ex) when (ex is OpError || ex is IOException || ex is UnauthorizedAccessException)
 		{
-			app.Store.Keyboard.First((KbProfile p) => p.Name == cur).Name = n;
-			foreach (GameRule item2 in app.Games.Where((GameRule g) => g.KeyboardProfile == cur))
-			{
-				item2.KeyboardProfile = n;
-			}
-			if (app.ActiveKeyboard == cur)
-			{
-				app.ActiveKeyboard = n;
-			}
+			MessageBox.Show((IWin32Window)(object)this, ex.Message, "LiteSynapse");
 		}
-		if (wasStart)
-		{
-			app.SetDefaults(null, n);
-		}
-		SaveProfiles();
-		SaveGames();
 		LoadAll();
 	}
 
@@ -2870,18 +2622,9 @@ internal class MainForm : Form
 			n = $"{cur} copy {i++}";
 		}
 		JsonSerializerOptions opt = new JsonSerializerOptions();
-		if (IsMouse)
-		{
-			MouseProfile c = JsonSerializer.Deserialize<MouseProfile>(JsonSerializer.Serialize(app.Store.Mouse.First((MouseProfile p) => p.Name == cur), opt), opt);
-			c.Name = n;
-			app.Edit(() => app.Store.Mouse.Add(c));
-		}
-		else
-		{
-			KbProfile c2 = JsonSerializer.Deserialize<KbProfile>(JsonSerializer.Serialize(app.Store.Keyboard.First((KbProfile p) => p.Name == cur), opt), opt);
-			c2.Name = n;
-			app.Edit(() => app.Store.Keyboard.Add(c2));
-		}
+		MouseProfile c = JsonSerializer.Deserialize<MouseProfile>(JsonSerializer.Serialize(app.Store.Mouse.First((MouseProfile p) => p.Name == cur), opt), opt);
+		c.Name = n;
+		app.Edit(() => app.Store.Mouse.Add(c));
 		SaveProfiles();
 		SelectProfile(n);
 	}
@@ -2897,7 +2640,7 @@ internal class MainForm : Form
 		{
 			if ((int)((CommonDialog)dlg).ShowDialog((IWin32Window)(object)this) == 1)
 			{
-				object p = (IsMouse ? ((object)app.Store.Mouse.First((MouseProfile x) => x.Name == cur)) : ((object)app.Store.Keyboard.First((KbProfile x) => x.Name == cur)));
+				MouseProfile p = app.Store.Mouse.First((MouseProfile x) => x.Name == cur);
 				File.WriteAllText(((FileDialog)dlg).FileName, JsonSerializer.Serialize(p, new JsonSerializerOptions
 				{
 					WriteIndented = true
@@ -2916,7 +2659,7 @@ internal class MainForm : Form
 
 	private void ResetProfile(string cur)
 	{
-		if ((int)MessageBox.Show((IWin32Window)(object)this, "Reset \"" + cur + "\"? Button changes and macro keys in this profile will be cleared.", "LiteSynapse", (MessageBoxButtons)1) != 1)
+		if ((int)MessageBox.Show((IWin32Window)(object)this, "Reset \"" + cur + "\"? Button changes in this profile will be cleared.", "LiteSynapse", (MessageBoxButtons)1) != 1)
 		{
 			return;
 		}
@@ -2924,17 +2667,10 @@ internal class MainForm : Form
 		// map while it is being cleared.
 		app.Edit(delegate
 		{
-			if (IsMouse)
-			{
-				app.Store.Mouse.First((MouseProfile p) => p.Name == cur).Buttons.Clear();
-			}
-			else
-			{
-				app.Store.Keyboard.First((KbProfile p) => p.Name == cur).MacroKeys.Clear();
-			}
+			app.Store.Mouse.First((MouseProfile p) => p.Name == cur).Buttons.Clear();
 		});
 		SaveProfiles();
-		app.ApplyNames(app.ActiveMouse, app.ActiveKeyboard, app.InGame);
+		app.ApplyNames(app.ActiveMouse, app.InGame);
 		LoadAll();
 	}
 
@@ -2950,32 +2686,14 @@ internal class MainForm : Form
 			{
 				return;
 			}
-			if (IsMouse)
+			app.Edit(() =>
 			{
-				app.Edit(() =>
-				{
-					app.Store.Mouse.RemoveAll((MouseProfile p) => p.Name == cur);
-					app.Games.RemoveAll((GameRule g) => g.Profile == cur);
-				});
-				if (app.ActiveMouse == cur)
-				{
-					app.ApplyNames(app.DefaultMouse, app.ActiveKeyboard, inGame: false);
-				}
-			}
-			else
+				app.Store.Mouse.RemoveAll((MouseProfile p) => p.Name == cur);
+				app.Games.RemoveAll((GameRule g) => g.Profile == cur);
+			});
+			if (app.ActiveMouse == cur)
 			{
-				app.Edit(() =>
-				{
-					app.Store.Keyboard.RemoveAll((KbProfile p) => p.Name == cur);
-					foreach (GameRule item in app.Games.Where((GameRule g) => g.KeyboardProfile == cur))
-					{
-						item.KeyboardProfile = "";
-					}
-				});
-				if (app.ActiveKeyboard == cur)
-				{
-					app.ApplyNames(app.ActiveMouse, app.DefaultKeyboard, app.InGame);
-				}
+				app.ApplyNames(app.DefaultMouse, inGame: false);
 			}
 			SaveProfiles();
 			SaveGames();
@@ -3015,7 +2733,7 @@ internal class MainForm : Form
 
 	private void Sync()
 	{
-		if (app.ActiveMouse != lastMouse || app.ActiveKeyboard != lastKb)
+		if (app.ActiveMouse != lastMouse)
 		{
 			LoadAll();
 		}
@@ -3025,18 +2743,11 @@ internal class MainForm : Form
 			lblCalibWarn.Text = LiveLine();
 			ShowStatus();
 			ShowAutoOff();
-			ShowMacroKeysNote();
 			if (top.Selected == 5)
 			{
 				ShowSettingsState();
 			}
 		}
-	}
-
-	private void ShowMacroKeysNote()
-	{
-		lblMacroKeys.Text = (app.MacrosEverywhere ? "Everywhere." : !app.Auto ? "In most programs while automatic switching is off." : "While a linked game is in front.") +
-			"\nNever in CS2 and other anti-cheat games.";
 	}
 
 	// The switches the tray can change too, or that cost nothing to read.
@@ -3071,11 +2782,10 @@ internal class MainForm : Form
 				findNote.Text = "";
 			}
 			lastMouse = app.ActiveMouse;
-			lastKb = app.ActiveKeyboard;
-			List<object> names = (IsMouse ? app.Store.Mouse.Select((MouseProfile p) => p.Name) : app.Store.Keyboard.Select((KbProfile p) => p.Name)).Cast<object>().ToList();
+			List<object> names = app.Store.Mouse.Select((MouseProfile p) => p.Name).Cast<object>().ToList();
 			cbProfile.Items.Clear();
 			cbProfile.Items.AddRange(names);
-			cbProfile.SelectedItem = (IsMouse ? app.ActiveMouse : app.ActiveKeyboard);
+			cbProfile.SelectedItem = app.ActiveMouse;
 			MouseProfile mp = MP;
 			topView.Profile = mp;
 			sideView.Profile = mp;
@@ -3086,7 +2796,6 @@ internal class MainForm : Form
 			((Control)lblCalibWarn).Text = LiveLine();
 			ShowStatus();
 			ShowAutoOff();
-			ShowMacroKeysNote();
 			if (mp != null)
 			{
 				dpi.Value = mp.Dpi;
@@ -3098,31 +2807,6 @@ internal class MainForm : Form
 				}
 				ShowNagaLighting(mp);
 			}
-			KbProfile kp = KP;
-			// With no keyboard profile active there is nothing for these to change: greyed out, so a flip can
-			// never look saved when it was not.
-			((Control)kbBrightOn).Enabled = kp != null;
-			((Control)kbBright).Enabled = kp != null;
-			foreach (var (_, combo) in arrowCombos)
-			{
-				((Control)combo).Enabled = kp != null;
-			}
-			if (kp != null)
-			{
-				kbBright.Value = kp.Brightness;
-				kbBrightOn.Checked = kp.Brightness > 0;
-				foreach (var (key, c) in arrowCombos)
-				{
-					c.Items.Clear();
-					c.Items.Add("(none)");
-					c.Items.AddRange(app.Store.Macros.Select((Macro macro) => macro.Name).Cast<object>().ToList());
-					c.SelectedItem = (kp.MacroKeys.TryGetValue(key, out var mn) ? mn : "(none)");
-					if (c.SelectedIndex < 0)
-					{
-						c.SelectedIndex = 0;
-					}
-				}
-			}
 			// Only when it is on screen: this runs on every page and profile change, and filling the table is slow.
 			if (IsMouse && pills.Selected == 3)
 			{
@@ -3131,14 +2815,14 @@ internal class MainForm : Form
 			// The profile's own values, not HID reads: this runs on the UI thread on every profile change (also
 			// while a game is in front), and every device transfer belongs to the Service's device worker.
 			MouseProfile mpNow = app.Store.Mouse.FirstOrDefault((MouseProfile x) => x.Name == app.ActiveMouse);
-			KbProfile kpNow = app.Store.Keyboard.FirstOrDefault((KbProfile x) => x.Name == app.ActiveKeyboard);
 			string dpiNow = (mpNow != null) ? mpNow.Dpi.ToString() : "?";
 			string hz = (mpNow != null) ? mpNow.PollingRate.ToString() : "?";
-			string br = (kpNow != null) ? kpNow.Brightness.ToString() : "?";
 			if (top.Selected == 0)
 			{
-				((Control)lblHome1).Text = $"Profile: {app.ActiveMouse}\nDPI {dpiNow}   -   {hz} Hz\n{mpNow?.Buttons.Count ?? 0} buttons remapped";
-				((Control)lblHome2).Text = $"Profile: {((app.ActiveKeyboard.Length == 0) ? "(none)" : app.ActiveKeyboard)}\nBrightness {br}%";
+				homeFacts[0].Text = app.ActiveMouse;
+				homeFacts[1].Text = dpiNow;
+				homeFacts[2].Text = hz + " Hz";
+				homeFacts[3].Text = (mpNow?.Buttons.Count ?? 0).ToString();
 			}
 			if (top.Selected == 5)
 			{
@@ -3175,7 +2859,7 @@ internal class MainForm : Form
 
 	private string GamesState()
 	{
-		return ProfileOps.GamesState(app.Games, app.Store.Keyboard);
+		return ProfileOps.GamesState(app.Games);
 	}
 
 	// focus: the game whose row gets the focus, which also scrolls it into view.

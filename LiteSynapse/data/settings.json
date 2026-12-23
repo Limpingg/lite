@@ -1,4 +1,6 @@
 {
+  "LiveWrite": true,
   "DefaultMouse": "CS2",
-  "DefaultKeyboard": "gamer - S3"
+  "Auto": true,
+  "MacrosEverywhere": false
 }

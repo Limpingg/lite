@@ -946,14 +946,15 @@ public class DeviceTuningTests
 {
 	[Theory]
 	[InlineData("USB\\VID_1532&PID_008D\\6&1ad0a2c8&0&3_0", true)]
-	[InlineData("USB\\VID_1532&PID_0235\\5&x&0&1_0", true)]
 	[InlineData("usb\\vid_1532&pid_008d\\a_0", true)]
-	// Another Razer device, and other vendors, are left alone.
+	// Another Razer device (the BlackWidow keyboard included), and other vendors, are left alone.
+	[InlineData("USB\\VID_1532&PID_0235\\5&x&0&1_0", false)]
+	[InlineData("HID\\VID_1532&PID_0235&MI_02\\8&1&0&0000", false)]
 	[InlineData("USB\\VID_1532&PID_0099\\x_0", false)]
 	[InlineData("USB\\VID_046D&PID_C52B\\x_0", false)]
 	[InlineData("", false)]
 	[InlineData(null, false)]
-	public void OnlyOurTwoDevices(string instance, bool expected)
+	public void OnlyOurDevice(string instance, bool expected)
 	{
 		Assert.Equal(expected, DeviceTuning.IsOurDevice(instance));
 	}
@@ -962,8 +963,10 @@ public class DeviceTuningTests
 	public void ADeviceChangeSaysWhichDeviceItWas()
 	{
 		Assert.Equal(RazerDevices.Mouse, DeviceTuning.WhichDevice(@"\\?\HID#VID_1532&PID_008D&MI_00#8&1&0&0000#{4d1e55b2}"));
-		Assert.Equal(RazerDevices.Keyboard, DeviceTuning.WhichDevice(@"\\?\HID#VID_1532&PID_0235&MI_02#8&1&0&0000#{4d1e55b2}"));
+		// The keyboard coming or going is nobody's business here: no profile is applied again, nothing is opened.
+		Assert.Equal(RazerDevices.None, DeviceTuning.WhichDevice(@"\\?\HID#VID_1532&PID_0235&MI_02#8&1&0&0000#{4d1e55b2}"));
 		Assert.Equal(RazerDevices.None, DeviceTuning.WhichDevice(@"\\?\HID#VID_1532&PID_0099#8&1&0&0000#{4d1e55b2}"));
+		Assert.Equal(new[] { RazerDevices.None, RazerDevices.Mouse }, Enum.GetValues<RazerDevices>());
 	}
 
 	[Fact]
@@ -977,9 +980,12 @@ public class DeviceTuningTests
 		Assert.Equal("Razer Naga Left-Handed Edition - Razer Naga", d.Name);
 		Assert.Equal("USB\\VID_1532&PID_008D\\6&x&0&3_0", d.Instance);
 		// No friendly name: one is made from the product id rather than shown blank.
-		TunedDevice e = DeviceTuning.ParseDevice("False|USB\\VID_1532&PID_0235\\x_0|");
+		TunedDevice e = DeviceTuning.ParseDevice("False|USB\\VID_1532&PID_008D\\x_0|");
 		Assert.False(e.PowerSaving);
-		Assert.Equal("Razer BlackWidow Lite", e.Name);
+		Assert.Equal("Razer Naga Left-Handed Edition", e.Name);
+		// The keyboard's line is not a device of ours: no row for it.
+		Assert.Null(DeviceTuning.ParseDevice("False|USB\\VID_1532&PID_0235\\x_0|"));
+		Assert.Null(DeviceTuning.ParseDevice("True|USB\\VID_1532&PID_0235\\x_0|Razer BlackWidow Lite"));
 	}
 
 	[Theory]
@@ -1049,8 +1055,8 @@ public class DeviceTuningTests
 	{
 		const string naga = "USB\\VID_1532&PID_008D\\6&x&0&3_0";
 		Assert.Contains("MSPower_DeviceWakeEnable", DeviceTuning.QueryScript);
-		DeviceTuningState s = DeviceTuning.Parse("READABLE|1\nFalse|" + naga + "|Naga\nTrue|USB\\VID_1532&PID_0235\\5&y_0|\n" +
-			"WAKE|False|" + naga.ToLowerInvariant() + "\nWAKE|True|HID\\VID_1532&PID_008D\\other_0\nWAKE|maybe|USB\\VID_1532&PID_0235\\5&y_0\n");
+		DeviceTuningState s = DeviceTuning.Parse("READABLE|1\nFalse|" + naga + "|Naga\nTrue|USB\\VID_1532&PID_008D\\5&y_0|\n" +
+			"WAKE|False|" + naga.ToLowerInvariant() + "\nWAKE|True|HID\\VID_1532&PID_008D\\other_0\nWAKE|maybe|USB\\VID_1532&PID_008D\\5&y_0\n");
 		Assert.Equal(2, s.Devices.Count);
 		Assert.False(s.Devices[0].Wakes);
 		// No setting, or one that could not be read: no row for it.
@@ -1117,9 +1123,9 @@ public class DeviceTuningTests
 	[Fact]
 	public void TheLastAdminReadFillsInWhatTheUnelevatedReadCouldNot()
 	{
-		DeviceTuningState now = DeviceTuning.Parse("READABLE|0\n?|USB\\VID_1532&PID_008D\\6&x&0&3|\n?|USB\\VID_1532&PID_0235\\5&y|\n");
+		DeviceTuningState now = DeviceTuning.Parse("READABLE|0\n?|USB\\VID_1532&PID_008D\\6&x&0&3|\n?|USB\\VID_1532&PID_008D\\5&y|\n");
 		// The admin read names its WMI instances with the suffix, and in another case.
-		DeviceTuningState admin = DeviceTuning.Parse("\uFEFFREADABLE|1\nTrue|usb\\vid_1532&pid_008d\\6&X&0&3_0|Naga\nFalse|USB\\VID_1532&PID_0235\\5&y_0|\n");
+		DeviceTuningState admin = DeviceTuning.Parse("\uFEFFREADABLE|1\nTrue|usb\\vid_1532&pid_008d\\6&X&0&3_0|Naga\nFalse|USB\\VID_1532&PID_008D\\5&y_0|\n");
 		Assert.True(admin.Readable);
 		DateTime at = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc);
 		DeviceTuning.Merge(now, admin, at);
@@ -1141,7 +1147,7 @@ public class DeviceTuningTests
 	[Fact]
 	public void TheChangeReadsTheDevicesBackInTheSameElevatedRun()
 	{
-		string script = DeviceTuning.MixedScript(new[] { "USB\\VID_1532&PID_008D\\x_0" }, new[] { "USB\\VID_1532&PID_0235\\y_0" },
+		string script = DeviceTuning.MixedScript(new[] { "USB\\VID_1532&PID_008D\\x_0" }, new[] { "USB\\VID_1532&PID_008D\\y_0" },
 			"C:\\Users\\me\\AppData\\Local\\Programs\\LiteSynapse\\data\\device-power.txt");
 		Assert.StartsWith("$failed = 0\n", script);
 		Assert.EndsWith("exit $failed\n", script);
@@ -1165,10 +1171,10 @@ public class DeviceTuningTests
 	[Fact]
 	public void ADeviceTheLastAdminReadNeverSawStaysOnThePage()
 	{
-		// The admin read saw only the Naga on port 3. Since then the Naga moved to port 4 and the BlackWidow
-		// was plugged in: both must stay listed (unknown), so they can still be switched and read back.
+		// The admin read saw only the Naga on port 3. Since then it moved to port 4 and a second one was plugged
+		// in on another hub: both must stay listed (unknown), so they can still be switched and read back.
 		DeviceTuningState now = DeviceTuning.Parse("READABLE|0\nLISTED|1\n" +
-			"?|USB\\VID_1532&PID_008D\\6&x&0&4|\n?|USB\\VID_1532&PID_0235\\5&b&0&1|\n");
+			"?|USB\\VID_1532&PID_008D\\6&x&0&4|\n?|USB\\VID_1532&PID_008D\\5&b&0&1|\n");
 		DeviceTuningState admin = DeviceTuning.Parse("READABLE|1\nTrue|USB\\VID_1532&PID_008D\\6&x&0&3_0|Naga\n");
 		DeviceTuning.Merge(now, admin, DateTime.UtcNow);
 		Assert.Equal(2, now.Devices.Count);

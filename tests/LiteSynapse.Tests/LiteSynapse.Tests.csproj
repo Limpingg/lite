@@ -16,7 +16,6 @@
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\Cfg.cs" Link="App\Cfg.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\MouseProfile.cs" Link="App\MouseProfile.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\MouseLightingSettings.cs" Link="App\MouseLightingSettings.cs" />
-    <Compile Include="..\..\src\LiteSynapse\LiteSynapse\KbProfile.cs" Link="App\KbProfile.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\KeyTarget.cs" Link="App\KeyTarget.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\GameRule.cs" Link="App\GameRule.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\ProfileStore.cs" Link="App\ProfileStore.cs" />
@@ -24,7 +23,6 @@
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\Keys2.cs" Link="App\Keys2.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\OnboardMemory.cs" Link="App\OnboardMemory.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\MouseLighting.cs" Link="App\MouseLighting.cs" />
-    <Compile Include="..\..\src\LiteSynapse\LiteSynapse\KbLighting.cs" Link="App\KbLighting.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\Importer.cs" Link="App\Importer.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\DataMigrations.cs" Link="App\DataMigrations.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\DefaultGames.cs" Link="App\DefaultGames.cs" />
@@ -52,6 +50,7 @@
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\OpError.cs" Link="App\OpError.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\ProfileOps.cs" Link="App\ProfileOps.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\UiPrefs.cs" Link="App\UiPrefs.cs" />
+    <Compile Include="..\..\src\LiteSynapse\LiteSynapse\TabOrder.cs" Link="App\TabOrder.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\KeyLabels.cs" Link="App\KeyLabels.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\ModifierPick.cs" Link="App\ModifierPick.cs" />
     <Compile Include="..\..\src\LiteSynapse\LiteSynapse\ReadyActions.cs" Link="App\ReadyActions.cs" />

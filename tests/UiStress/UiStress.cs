@@ -288,6 +288,9 @@ internal static class UiStress
 		Keys.Home, Keys.End, Keys.PageDown, Keys.PageUp, Keys.Delete, Keys.Back, Keys.A, Keys.D5, Keys.F2, Keys.OemMinus
 	};
 
+	// The top tabs by number; 4 is not one (see TabOrder).
+	private static readonly int[] pages = { 0, 1, 2, 3, 5, 6 };
+
 	private static void Step(Service svc)
 	{
 		int kind = rnd.Next(100);
@@ -296,7 +299,7 @@ internal static class UiStress
 			// What the background service does while the window is open.
 			string p = svc.Store.Mouse.Count > 0 ? svc.Store.Mouse[rnd.Next(svc.Store.Mouse.Count)].Name : "";
 			where = "a game switches to " + p;
-			svc.ApplyNames(p, rnd.Next(2) == 0 ? "" : "gamer - S3", inGame: rnd.Next(2) == 0);
+			svc.ApplyNames(p, inGame: rnd.Next(2) == 0);
 			return;
 		}
 		OnUi("action", () =>
@@ -312,13 +315,13 @@ internal static class UiStress
 				where = "tray opens a page during a question";
 				if (kind < 16)
 				{
-					UiHost.ShowWindow(svc, rnd.Next(7), rnd.Next(5));
+					UiHost.ShowWindow(svc, pages[rnd.Next(pages.Length)], rnd.Next(5));
 				}
 				return;
 			}
 			if (f is MainForm m && kind < 16)
 			{
-				int page = rnd.Next(7);
+				int page = pages[rnd.Next(pages.Length)];
 				int tab = rnd.Next(5);
 				where = $"open page {page} tab {tab}";
 				Stopwatch sw = Stopwatch.StartNew();
@@ -471,7 +474,7 @@ internal static class UiStress
 		Dictionary<string, List<double>> all = new Dictionary<string, List<double>>();
 		for (int n = 0; n < times; n++)
 		{
-			foreach ((int page, int tab) in new[] { (0, 0), (1, 0), (2, 0), (3, 0), (3, 1), (3, 2), (3, 3), (4, 0), (4, 1), (5, 0), (6, 0), (6, 1) })
+			foreach ((int page, int tab) in new[] { (0, 0), (1, 0), (2, 0), (3, 0), (3, 1), (3, 2), (3, 3), (5, 0), (6, 0), (6, 1) })
 			{
 				OnUi("bench", () =>
 				{
@@ -553,7 +556,7 @@ internal static class UiStress
 			rnd = new Random(r);
 			Stopwatch sw = Stopwatch.StartNew();
 			where = "open the window";
-			UiHost.ShowWindow(svc, rnd.Next(7), rnd.Next(4));
+			UiHost.ShowWindow(svc, pages[rnd.Next(pages.Length)], rnd.Next(4));
 			for (int i = 0; i < steps; i++)
 			{
 				Step(svc);

@@ -49,7 +49,7 @@ internal static class DeviceEvents
 		}
 	}
 
-	// Which of the two devices came or went (None for any other message or device).
+	// Whether the Naga came or went (None for any other message or device).
 	public static RazerDevices RazerChange(nint wParam, nint lParam)
 	{
 		int what = (int)wParam;
@@ -61,8 +61,8 @@ internal static class DeviceEvents
 		{
 			return RazerDevices.None;
 		}
-		// Only the Naga and the BlackWidow Lite: a Razer headset, dongle or dock coming and going must not reset
-		// and re-send everything to two devices that never left, mid-match.
+		// Only the Naga: a Razer keyboard, headset, dongle or dock coming and going must not reset
+		// and re-send everything to a mouse that never left, mid-match.
 		return DeviceTuning.WhichDevice(Marshal.PtrToStringUni(lParam + 28) ?? "");
 	}
 }

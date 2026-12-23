@@ -27,7 +27,7 @@ namespace LiteSynapse;
 //   fr33thy  - FR33THY's Ultimate Windows Optimization Guide (github.com/FR33THYFR33THY/Ultimate)
 //   winutil  - Chris Titus Tech's WinUtil (github.com/ChrisTitusTech/winutil), config/tweaks.json
 //   ms       - documented by Microsoft
-//   lite     - LiteSynapse's own, for this mouse and keyboard
+//   lite     - LiteSynapse's own, for this mouse
 internal static class Tweaks
 {
 	// What a value should be set to, or Delete to remove it so Windows decides for itself again.

@@ -3,23 +3,20 @@
     "Profile": "Amongus",
     "Exes": [
       "Among Us.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "APEXLEGENDS",
     "Exes": [
       "r5apex.exe",
       "r5apex_dx12.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "Arc Raiders",
     "Exes": [
       "PioneerGame.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "BF",
@@ -28,22 +25,19 @@
       "BF2042.exe",
       "bfv.exe",
       "bf1.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "crabgame",
     "Exes": [
       "Crab Game.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "cyberpunk",
     "Exes": [
       "Cyberpunk2077.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "Call of Duty",
@@ -51,281 +45,260 @@
       "cod.exe",
       "BlackOps6.exe",
       "BlackOpsColdWar.exe",
-      "ModernWarfare.exe"
-    ],
-    "KeyboardProfile": ""
+      "ModernWarfare.exe",
+      "cod22-cod.exe",
+      "cod23-cod.exe",
+      "sp22-cod.exe",
+      "sp23-cod.exe"
+    ]
   },
   {
     "Profile": "CS2",
     "Exes": [
       "cs2.exe"
-    ],
-    "KeyboardProfile": "gamer - S3"
+    ]
   },
   {
     "Profile": "deadrising",
-    "Exes": [],
-    "KeyboardProfile": ""
+    "Exes": [
+      "DRDR.exe",
+      "DeadRising.exe",
+      "deadrising2.exe",
+      "deadrising2otr.exe",
+      "deadrising3.exe",
+      "deadrising4.exe"
+    ]
   },
   {
     "Profile": "dealer",
-    "Exes": [],
-    "KeyboardProfile": ""
+    "Exes": []
   },
   {
     "Profile": "Deceit",
     "Exes": [
       "Deceit.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "DEADLOCK",
     "Exes": [
       "project8.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "embr",
     "Exes": [
-      "Embr.exe"
-    ],
-    "KeyboardProfile": ""
+      "Embr.exe",
+      "FireProject.exe"
+    ]
   },
   {
     "Profile": "fortnite",
     "Exes": [
       "FortniteClient-Win64-Shipping.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "Fallout76",
     "Exes": [
       "Fallout76.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "gta",
     "Exes": [
       "GTA5.exe",
       "GTA5_Enhanced.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "h1z1",
     "Exes": [
       "H1Z1.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "Halo",
     "Exes": [
       "haloinfinite.exe",
-      "MCC-Win64-Shipping.exe"
-    ],
-    "KeyboardProfile": ""
+      "MCC-Win64-Shipping.exe",
+      "MCCWinStore-Win64-Shipping.exe"
+    ]
   },
   {
     "Profile": "Harrypotter",
     "Exes": [
       "HogwartsLegacy.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "lastofus",
     "Exes": [
       "tlou-i.exe",
-      "tlou-ii.exe"
-    ],
-    "KeyboardProfile": ""
+      "tlou-ii.exe",
+      "tlou-i-l.exe",
+      "tlou-ii-l.exe"
+    ]
   },
   {
     "Profile": "lethalcompany",
     "Exes": [
       "Lethal Company.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "LeagueOfLegends",
     "Exes": [
       "League of Legends.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "metro",
     "Exes": [
       "MetroExodus.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "minecraft",
     "Exes": [
       "Minecraft.Windows.exe",
       "javaw.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "Marathon",
-    "Exes": [],
-    "KeyboardProfile": ""
+    "Exes": []
   },
   {
     "Profile": "MarvelRivals",
     "Exes": [
       "Marvel-Win64-Shipping.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "new world",
     "Exes": [
       "NewWorld.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "overcooked",
     "Exes": [
       "Overcooked2.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "Overwatch",
     "Exes": [
       "Overwatch.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "paintgame",
-    "Exes": [],
-    "KeyboardProfile": ""
+    "Exes": []
   },
   {
     "Profile": "phas",
     "Exes": [
       "Phasmophobia.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "PEAK",
     "Exes": [
       "PEAK.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "PUBG",
     "Exes": [
       "TslGame.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "raft",
     "Exes": [
       "Raft.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "roblox",
     "Exes": [
       "RobloxPlayerBeta.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "rogue",
     "Exes": [
       "RogueCompany.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "rust",
     "Exes": [
       "RustClient.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "REPO",
     "Exes": [
       "REPO.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "splitgate",
     "Exes": [
-      "PortalWars-Win64-Shipping.exe"
-    ],
-    "KeyboardProfile": ""
+      "PortalWars-Win64-Shipping.exe",
+      "PortalWars.exe"
+    ]
   },
   {
     "Profile": "Schedule1",
     "Exes": [
       "Schedule I.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "SeaOfthieves",
     "Exes": [
       "SoTGame.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "SIEGE",
     "Exes": [
       "RainbowSix.exe",
       "RainbowSix_Vulkan.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "SPECTRE",
-    "Exes": [],
-    "KeyboardProfile": ""
+    "Exes": []
   },
   {
     "Profile": "Tarky",
     "Exes": [
       "EscapeFromTarkov.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "Valorant",
     "Exes": [
       "VALORANT-Win64-Shipping.exe"
-    ],
-    "KeyboardProfile": ""
+    ]
   },
   {
     "Profile": "WorldofWarcraft",
     "Exes": [
-      "Wow.exe"
-    ],
-    "KeyboardProfile": ""
+      "Wow.exe",
+      "WowClassic.exe"
+    ]
   },
   {
     "Profile": "zomb",
-    "Exes": [],
-    "KeyboardProfile": ""
+    "Exes": [
+      "ProjectZomboid64.exe",
+      "ProjectZomboid32.exe"
+    ]
   }
 ]

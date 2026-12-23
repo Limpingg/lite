@@ -73,8 +73,7 @@ internal static class DefaultGames
 			select new GameRule
 			{
 				Profile = p.Name,
-				Exes = (Known.TryGetValue(p.Name, out var value) ? value.ToList() : new List<string>()),
-				KeyboardProfile = ((p.Name == "CS2") ? "gamer - S3" : "")
+				Exes = (Known.TryGetValue(p.Name, out var value) ? value.ToList() : new List<string>())
 			}).ToList();
 	}
 }

@@ -89,7 +89,7 @@ internal static class Tests
 			}
 		}
 		ProfileStore store = Cfg.Load<ProfileStore>(Cfg.Profiles);
-		Check("profiles imported", store.Mouse.Count >= 40 && store.Keyboard.Count >= 1 && store.Macros.Count == 2, $"{store.Mouse.Count} mouse, {store.Keyboard.Count} keyboard, {store.Macros.Count} macros");
+		Check("profiles imported", store.Mouse.Count >= 40 && store.Macros.Count == 2, $"{store.Mouse.Count} mouse, {store.Macros.Count} macros");
 		MouseProfile cs2 = store.Mouse.FirstOrDefault((MouseProfile p) => p.Name == "CS2");
 		Check("CS2: left tilt V, right tilt R", cs2?.Buttons["TiltL"].Key == "KEY_V" && cs2?.Buttons["TiltR"].Key == "KEY_R");
 		Check("CS2: scroll=Space M1=Shift M2=Ctrl", cs2?.Buttons["Scroll"].Key == "KEY_SPACEBAR" && cs2?.Buttons["M1"].Key == "KEY_LEFT_SHIFT" && cs2?.Buttons["M2"].Key == "KEY_LEFT_CTRL");
@@ -104,7 +104,7 @@ internal static class Tests
 			where !OnboardMemory.CanWrite(keyTarget)
 			select keyTarget.Key).Distinct()));
 		InputEngine engine = new InputEngine();
-		engine.SetProfile(null, null, store.Macros, inGame: false);
+		engine.SetProfile(null, store.Macros, inGame: false);
 		string[] array = new string[2] { "Jumpthrow", "W Jumpthrow" };
 		foreach (string name in array)
 		{
@@ -144,12 +144,67 @@ internal static class Tests
 		{
 			Marshal.WriteInt64(mem, i, 0L);
 		}
+		// The key a macro button sends - F13 for side button 1 up to F24 for side button 12 - is taken by the hook
+		// and runs that button's macro. Every other key goes on to Windows and runs nothing: the arrow keys, which
+		// ran macros up to 1.2.34, and the F keys of the other eleven buttons.
+		Macro probe = store.Macros.First((Macro x) => x.Name == "Jumpthrow");
+		int probeKeys = probe.Steps.Count((MacroStep s) => s.Vk != 0);
+		List<string> wrong = new List<string>();
+		foreach ((int side, int key) in new[] { (1, 124), (4, 127), (12, 135) })
+		{
+			MouseProfile one = new MouseProfile
+			{
+				Name = "probe",
+				Buttons = new Dictionary<string, KeyTarget> { ["Side" + side] = new KeyTarget { Key = KeyTarget.MacroPrefix + probe.Name } }
+			};
+			engine.SetProfile(null, store.Macros, inGame: true, linkedGame: true, macroMouse: one);
+			lock (seen)
+			{
+				seen.Clear();
+			}
+			for (int vk = 8; vk <= 254; vk++)
+			{
+				if (vk != key && (Key(vk, up: false) | Key(vk, up: true)))
+				{
+					wrong.Add($"side button {side}: key {vk} was taken");
+				}
+			}
+			Pump(80);
+			if (Seq().Length > 0)
+			{
+				wrong.Add($"side button {side}: another key ran something ({Seq()})");
+			}
+			bool down = Key(key, up: false);
+			Pump(150);
+			bool up2 = Key(key, up: true);
+			int sentKeys;
+			lock (seen)
+			{
+				sentKeys = seen.Count;
+			}
+			if (!down || !up2 || sentKeys != probeKeys)
+			{
+				wrong.Add($"side button {side}: key {key} taken {down}/{up2}, macro sent {sentKeys} of {probeKeys} key events");
+			}
+			if (Key(key, up: true))
+			{
+				wrong.Add($"side button {side}: a release without a press was taken");
+			}
+		}
+		Check("a macro button's key (F13-F24 for side buttons 1-12) runs its macro; every other key passes, the arrows too", wrong.Count == 0, string.Join("; ", wrong.Take(6)));
 		Marshal.WriteInt32(mem, 0, 87);
 		Marshal.WriteInt32(mem, 4, 17);
-		engine.SetProfile(null, null, store.Macros, inGame: false);
+		Marshal.WriteInt32(mem, 8, 0);
+		engine.SetProfile(null, store.Macros, inGame: false);
 		double a = Bench("desktop (nothing active)");
 		engine.Base = Cfg.Load<Dictionary<string, BaseKey>>(Cfg.Calib);
-		engine.SetProfile(store.Mouse.First((MouseProfile p) => p.Name == "Valorant"), store.Keyboard.First((KbProfile p) => p.Name == "gamer - S3"), store.Macros, inGame: true);
+		// With a macro button armed, so the hook also checks for the keys the side buttons send for macros.
+		MouseProfile macroButton = new MouseProfile
+		{
+			Name = "bench",
+			Buttons = new Dictionary<string, KeyTarget> { ["Side1"] = new KeyTarget { Key = KeyTarget.MacroPrefix + store.Macros[0].Name } }
+		};
+		engine.SetProfile(store.Mouse.First((MouseProfile p) => p.Name == "Valorant"), store.Macros, inGame: true, linkedGame: true, macroMouse: macroButton);
 		double b = Bench("in game (remap table + macros on)");
 		Check("keyboard hook adds under 50 microseconds per key press", a < 50.0 && b < 50.0, $"{a:N2} / {b:N2} us");
 		Marshal.FreeHGlobal(mem);
@@ -208,31 +263,30 @@ internal static class Tests
 		}
 		Check("macro wait is exact (target 200 ms)", spans.Count == 5 && spans.All((double s) => s > 195.0 && s < 212.0), string.Join(", ", spans.Select((double s) => s.ToString("N1") + " ms")));
 		bool a2 = Razer("\\\\?\\HID#VID_1532&PID_008D&MI_00#8&2d155794&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", 32768);
-		bool a3 = Razer("\\\\?\\HID#VID_1532&PID_0235&MI_02#c&21c056b5&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", 32772);
+		bool a3 = Razer("\\\\?\\HID#VID_1532&PID_008D&MI_02#8&2d155794&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", 32772);
+		bool otherRazer = Razer("\\\\?\\HID#VID_1532&PID_0084&MI_02#c&21c056b5&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", 32768);
 		bool other = Razer("\\\\?\\HID#VID_046D&PID_C52B&MI_00#7&1234&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", 32768);
 		bool wrongEvent = Razer("\\\\?\\HID#VID_1532&PID_008D&MI_00#8&2d155794&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", 7);
-		Check("device notifications: Razer plug/unplug triggers the re-check, other devices and other events are ignored", (a2 & a3) && !other && !wrongEvent, $"arrival {a2}, removal {a3}, other vendor {other}, other event {wrongEvent}");
+		Check("device notifications: the Naga's plug/unplug triggers the re-check, other devices and other events are ignored", (a2 & a3) && !otherRazer && !other && !wrongEvent, $"arrival {a2}, removal {a3}, other Razer device {otherRazer}, other vendor {other}, other event {wrongEvent}");
 		Dictionary<string, BaseKey> cal = (engine.Base = Cfg.Load<Dictionary<string, BaseKey>>(Cfg.Calib));
 		Check("calibration stored for all 17 buttons", cal.Count == InputEngine.ButtonIds.Length, $"{cal.Count}/17");
 		MouseProfile valorant = store.Mouse.First((MouseProfile p) => p.Name == "Valorant");
-		engine.SetProfile(cs2, null, store.Macros, inGame: true);
+		engine.SetProfile(cs2, store.Macros, inGame: true);
 		int csCount = engine.DescribeMap().Count();
 		Console.WriteLine($"      CS2 table (identity buttons skipped): {csCount} entries");
-		engine.SetProfile(valorant, null, store.Macros, inGame: true);
+		engine.SetProfile(valorant, store.Macros, inGame: true);
 		List<string> vmap = engine.DescribeMap().ToList();
 		Check("Valorant table is built from calibration", vmap.Count > 0 && vmap.Count <= 17, $"{vmap.Count} entries");
 		foreach (string l in vmap.Take(20))
 		{
 			Console.WriteLine("      " + l);
 		}
-		engine.SetProfile(valorant, null, store.Macros, inGame: false);
+		engine.SetProfile(valorant, store.Macros, inGame: false);
 		Check("desktop (no game) has an empty table", !engine.DescribeMap().Any());
 		Check("HID usages: W=1A Z=1D V=19 R=15 Space=2C Tab=2B LShift=E1", OnboardMemory.Usage("KEY_W") == 26 && OnboardMemory.Usage("KEY_Z") == 29 && OnboardMemory.Usage("KEY_V") == 25 && OnboardMemory.Usage("KEY_R") == 21 && OnboardMemory.Usage("KEY_SPACEBAR") == 44 && OnboardMemory.Usage("KEY_TAB") == 43 && OnboardMemory.Usage("KEY_LEFT_SHIFT") == 225);
 		Check("HID usages: 1=1E 0=27 F5=3E", OnboardMemory.Usage("KEY_1") == 30 && OnboardMemory.Usage("KEY_0") == 39 && OnboardMemory.Usage("KEY_F5") == 62);
 		RazerDevice mouse = RazerDevice.Find(141, "Naga");
-		RazerDevice kb = RazerDevice.Find(565, "BlackWidow Lite");
 		Check("Naga found and answers", mouse?.GetDpi().HasValue ?? false, $"DPI {mouse?.GetDpi()}  polling {mouse?.GetPolling()}");
-		Check("BlackWidow Lite found and answers", kb?.GetBrightness().HasValue ?? false, $"brightness {kb?.GetBrightness()}");
 		Native.UnhookWindowsHookEx(hook);
 		engine.Dispose();
 		Console.WriteLine((fails == 0) ? "\nALL CHECKS PASSED" : $"\n{fails} CHECK(S) FAILED");
@@ -252,6 +306,14 @@ internal static class Tests
 			double us = (double)(Stopwatch.GetTimestamp() - t1) * 1000000.0 / (double)Stopwatch.Frequency / (double)N;
 			Console.WriteLine($"      {label}: {us:N2} microseconds per key event");
 			return us;
+		}
+		// One key event given to the engine's hook as Windows would; true when the hook kept it to itself.
+		bool Key(int vk, bool up)
+		{
+			Marshal.WriteInt32(mem, 0, vk);
+			Marshal.WriteInt32(mem, 4, 0);
+			Marshal.WriteInt32(mem, 8, up ? 128 : 0);
+			return hookFn(0, up ? 257 : 256, mem) == 1;
 		}
 		static bool Razer(string path, int what)
 		{

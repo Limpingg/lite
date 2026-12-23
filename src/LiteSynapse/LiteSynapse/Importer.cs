@@ -99,6 +99,9 @@ internal static class Importer
 		return result;
 	}
 
+	// What the result says about a file that holds keyboard profiles: LiteSynapse works with the mouse only.
+	internal const string KeyboardSkipped = "keyboard profiles are not used and were skipped";
+
 	// A profile saved with the menu's Export. A name that is taken gets a number, so it never replaces one.
 	private static string AddOwn(ProfileStore store, string file, string text, JsonNode root)
 	{
@@ -112,11 +115,8 @@ internal static class Importer
 		}
 		if (root is JsonObject k && k.ContainsKey("MacroKeys"))
 		{
-			KbProfile p = JsonSerializer.Deserialize<KbProfile>(text);
-			p.Name = MacroEdit.UniqueName(store.Keyboard.Select((KbProfile x) => x.Name), string.IsNullOrWhiteSpace(p.Name) ? Path.GetFileNameWithoutExtension(file) : p.Name);
-			p.MacroKeys ??= new Dictionary<string, string>();
-			store.Keyboard.Add(p);
-			return "keyboard profile " + p.Name;
+			// A keyboard profile exported by an older version: nothing to add.
+			return Path.GetFileName(file) + ": " + KeyboardSkipped;
 		}
 		throw new InvalidDataException(Path.GetFileName(file) + " is not a profile saved by LiteSynapse or Synapse.");
 	}
@@ -148,8 +148,14 @@ internal static class Importer
 				continue;
 			}
 			string cat = root["category"]?.GetValue<string>();
+			// A keyboard export: its profiles are not read at all, only the macros below are taken.
+			bool keyboard = cat == "KEYBOARD";
 			foreach (JsonNode item in root["profiles"]?.AsArray() ?? new JsonArray())
 			{
+				if (keyboard)
+				{
+					continue;
+				}
 				JsonNode j = Payload(item);
 				if (cat == "MOUSE")
 				{
@@ -159,15 +165,6 @@ internal static class Importer
 						replaced.Add(mp.Name);
 					}
 					store.Mouse.Add(mp);
-				}
-				else if (cat == "KEYBOARD")
-				{
-					KbProfile kp = KbFrom(j);
-					if (store.Keyboard.RemoveAll((KbProfile x) => x.Name == kp.Name) > 0)
-					{
-						replaced.Add(kp.Name);
-					}
-					store.Keyboard.Add(kp);
 				}
 			}
 			foreach (JsonNode m2 in root["macros"]?.AsArray() ?? new JsonArray())
@@ -183,7 +180,7 @@ internal static class Importer
 			handler = new StringBuilder.AppendInterpolatedStringHandler(2, 2, stringBuilder);
 			handler.AppendFormatted(Path.GetFileName(f));
 			handler.AppendLiteral(": ");
-			handler.AppendFormatted(cat);
+			handler.AppendFormatted(keyboard ? KeyboardSkipped : cat);
 			stringBuilder3.AppendLine(ref handler);
 		}
 		foreach (string note in notes)
@@ -192,12 +189,10 @@ internal static class Importer
 		}
 		stringBuilder = sb;
 		StringBuilder stringBuilder4 = stringBuilder;
-		handler = new StringBuilder.AppendInterpolatedStringHandler(51, 3, stringBuilder);
+		handler = new StringBuilder.AppendInterpolatedStringHandler(31, 2, stringBuilder);
 		handler.AppendLiteral("Total: ");
 		handler.AppendFormatted(store.Mouse.Count);
 		handler.AppendLiteral(" mouse profiles, ");
-		handler.AppendFormatted(store.Keyboard.Count);
-		handler.AppendLiteral(" keyboard profiles, ");
 		handler.AppendFormatted(store.Macros.Count);
 		handler.AppendLiteral(" macros");
 		stringBuilder4.AppendLine(ref handler);
@@ -435,23 +430,6 @@ internal static class Importer
 		}
 		Cfg.Save(Cfg.Profiles, store);
 		return $"{n} profiles now keep their DPI stages";
-	}
-
-	private static KbProfile KbFrom(JsonNode j)
-	{
-		KbProfile p = new KbProfile
-		{
-			Name = j["name"].GetValue<string>(),
-			Brightness = (j["brightness"]?["value"]?.GetValue<int>() ?? 100)
-		};
-		foreach (JsonNode m in j["mappings"]?.AsArray() ?? new JsonArray())
-		{
-			if (m["outputType"]?.GetValue<string>() == "macroGroup")
-			{
-				p.MacroKeys[m["inputID"].GetValue<string>()] = m["macroGroup"]["name"].GetValue<string>();
-			}
-		}
-		return p;
 	}
 
 	private static Macro MacroFromJson(JsonNode j, string name)

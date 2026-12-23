@@ -38,9 +38,9 @@ public class ModelTests
 		MouseProfile m = s.Mouse.Single();
 		Assert.Null(m.Lighting);
 		Assert.True(m.ClickSwap);
-		KbProfile k = s.Keyboard.Single();
-		Assert.Equal("static", k.Effect);
-		Assert.Equal(2, k.EffectSpeed);
+		// Keyboard profiles of an older version are not read any more; they stay in the file until the data
+		// migration takes them out (DataMigrationsTests).
+		Assert.Equal("gamer - S3", s.ExtraData["Keyboard"][0].GetProperty("Name").GetString());
 		Assert.Equal(0, s.MigrationVersion);
 		MouseLightingSettings l = new MouseLightingSettings();
 		Assert.Equal(("static", "#00FF00", 100), (l.Effect, l.Color, l.Brightness));
@@ -61,7 +61,7 @@ public class ModelTests
 		Assert.Equal(1, m.Lighting.ExtraData["Gradient"][0].GetInt32());
 		Assert.Null(m.Lighting.Zones);
 		Assert.True(m.Buttons["Side1"].ExtraData["Turbo"].GetBoolean());
-		Assert.True(s.Keyboard.Single().ExtraData["GamingMode"].GetProperty("On").GetBoolean());
+		Assert.True(s.ExtraData["Keyboard"][0].GetProperty("GamingMode").GetProperty("On").GetBoolean());
 		Assert.Equal(3, s.Macros.Single().ExtraData["Loop"].GetInt32());
 		GameRule g = RoundTrip<List<GameRule>>("[{\"Profile\": \"CS2\", \"Exes\": [], \"Note\": \"n\", \"PathContains\": \"steamapps\"}]").Single();
 		Assert.Equal("n", g.ExtraData["Note"].GetString());
@@ -326,7 +326,8 @@ public class DefaultGamesTests
 			Assert.Equal(store.Mouse.Count, rules.Count);
 			List<string> all = rules.SelectMany((GameRule r) => r.Exes).ToList();
 			Assert.Equal(all.Count, all.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-			Assert.Equal("gamer - S3", rules.Single((GameRule r) => r.Profile == "CS2").KeyboardProfile);
+			// A new rule names nothing but its mouse profile and its programs.
+			Assert.All(rules, (GameRule r) => Assert.Null(r.ExtraData));
 			Assert.Contains("FireProject.exe", rules.Single((GameRule r) => r.Profile == "embr").Exes);
 			Assert.Equal(2, rules.Single((GameRule r) => r.Profile == "zomb").Exes.Count);
 			Assert.Equal(6, rules.Single((GameRule r) => r.Profile == "deadrising").Exes.Count);

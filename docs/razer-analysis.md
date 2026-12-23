@@ -1,6 +1,8 @@
 # LiteSynapse and your Razer software: what we found, what we will change
 Date 2026-10-08. Devices: Razer Naga Left-Handed Edition (1532:008D) and BlackWidow Lite (1532:0235). Sources: copies of your Razer program files (Synapse/RazerAppEngine 4.0.699/821/823/827, Razer Game Manager Service 3, three Razer driver packages), your two Synapse profile exports, and LiteSynapse source and data (read-only, commit f9b59cc). A separate verifier re-checked every finding; its corrections are listed under "Technical notes".
 
+Update for version 1.3.0: LiteSynapse now works with the Naga mouse only. It has no keyboard profiles any more and never opens the BlackWidow Lite; macros run from the Naga's side buttons. What this report says about the keyboard is kept as it was written on the date above.
+
 ## PART 1: Plain-language summary
 
 ### Your question: can you turn off your PC and continue on your phone?
@@ -58,7 +60,7 @@ YES. This work runs on Anthropic's cloud computers, not on your PC. The session 
    - Never delete mshidkmdf; it belongs to Windows.
    - To undo: pnputil /add-driver "C:\RazerDrvBackup\*.inf" /subdirs /install, then replug or reboot.
    - We have a script that does these steps safely. It only lists the packages unless you add -Remove, and it backs up first. It will ship with LiteSynapse.
-6. Check that the mouse and keyboard work, and that the LiteSynapse log shows "mouse dpi ...:True" and "kb brightness ...:True".
+6. Check that the mouse and keyboard work, and that the LiteSynapse log shows "mouse dpi ...:True".
 7. After any Razer software update, repeat steps 4 and 5. Razer installers re-register the service and the drivers.
 
 ### Questions for you

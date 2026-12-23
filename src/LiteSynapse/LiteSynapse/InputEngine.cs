@@ -10,7 +10,7 @@ using System.Threading;
 
 namespace LiteSynapse;
 
-// Keyboard side of LiteSynapse: macros (arrow keys and Naga side buttons) and software remaps of Naga keys.
+// Keyboard side of LiteSynapse: macros (run by Naga side buttons) and software remaps of Naga keys.
 //
 // Latency rules:
 //  - The low-level keyboard hook is only installed while something needs it (a game profile with macros
@@ -141,11 +141,11 @@ internal class InputEngine : IDisposable
 		}
 	}
 
-	// Macro bound to each trigger key, indexed by MacroEdit.MacroSlot (arrow keys, then the Naga side buttons).
-	private readonly PreparedMacro[] arrowMacros = new PreparedMacro[MacroEdit.MacroSlots];
+	// Macro bound to each trigger key, indexed by MacroEdit.MacroSlot (F13-F24, sent by the Naga's side buttons).
+	private readonly PreparedMacro[] triggerMacros = new PreparedMacro[MacroEdit.MacroSlots];
 
-	// What the hook was last armed with, as logged ("macros: Up = W Jumpthrow ..."), so the line is written when it
-	// changes rather than on every alt-tab. Input thread only.
+	// What the hook was last armed with, as logged ("macros side button 4 = W Jumpthrow ..."), so the line is written
+	// when it changes rather than on every alt-tab. Input thread only.
 	private string armedLogged;
 
 	// Macro runs logged so far this session: the first few are logged even when they went through, so a log
@@ -155,13 +155,11 @@ internal class InputEngine : IDisposable
 	// Presses that arrived while a macro was still running and were dropped (the hook only counts them).
 	private int macroSkipped;
 
-	private static readonly string[] ArrowNames = new string[4] { "Left", "Up", "Right", "Down" };
-
-	private bool anyArrowMacro;
+	private bool anyTriggerMacro;
 
 	private readonly HashSet<int> macroKeysDown = new HashSet<int>(8);
 
-	// Arrow keys already held when the hook was installed: their auto-repeat must not fire a macro and
+	// Trigger keys already held when the hook was installed: their auto-repeat must not fire a macro and
 	// their release must reach the game.
 	private readonly HashSet<int> heldAtInstall = new HashSet<int>(8);
 
@@ -460,7 +458,7 @@ internal class InputEngine : IDisposable
 	private void UpdateRegistration(bool reinstall = false)
 	{
 		bool needRaw = enabled && (calibrating != null || watching != null || map.Count > 0);
-		bool needHook = enabled && (map.Count > 0 || anyArrowMacro);
+		bool needHook = enabled && (map.Count > 0 || anyTriggerMacro);
 		if (needRaw != rawOn)
 		{
 			Native.RegisterRawInputDevices(new Native.RID[1]
@@ -491,7 +489,7 @@ internal class InputEngine : IDisposable
 		if (needHook && hook == IntPtr.Zero)
 		{
 			heldAtInstall.Clear();
-			for (int vk = 37; vk <= 135; vk++)
+			for (int vk = 124; vk <= 135; vk++)
 			{
 				if (MacroEdit.MacroSlot(vk) >= 0 && (Native.GetAsyncKeyState(vk) & 0x8000) != 0)
 				{
@@ -540,9 +538,9 @@ internal class InputEngine : IDisposable
 		List<string> armed = new List<string>();
 		for (int i = 0; i < MacroEdit.MacroSlots; i++)
 		{
-			if (arrowMacros[i] != null)
+			if (triggerMacros[i] != null)
 			{
-				armed.Add((i < 4 ? ArrowNames[i] + " arrow" : "side button " + (i - 3)) + " = " + arrowMacros[i].Name);
+				armed.Add("side button " + (i + 1) + " = " + triggerMacros[i].Name);
 			}
 		}
 		parts.Add(armed.Count > 0 ? "macros " + string.Join(", ", armed) : "no macros");
@@ -613,8 +611,8 @@ internal class InputEngine : IDisposable
 	}
 
 	// linkedGame: a real linked game is in front. The low-latency GC mode is held only then, so a tray-resident
-	//   "run macros anywhere" session (hook armed on the desktop for arrow macros) does not suppress gen-2 for days.
-	public void SetProfile(MouseProfile mp, KbProfile kp, IEnumerable<Macro> allMacros, bool inGame, bool linkedGame = true, MouseProfile macroMouse = null)
+	//   "run macros anywhere" session (hook armed on the desktop for macro buttons) does not suppress gen-2 for days.
+	public void SetProfile(MouseProfile mp, IEnumerable<Macro> allMacros, bool inGame, bool linkedGame = true, MouseProfile macroMouse = null)
 	{
 		// Build everything on the caller's thread; the input thread only swaps references, so it is never
 		// busy with LINQ or allocation while a game is in front.
@@ -640,10 +638,9 @@ internal class InputEngine : IDisposable
 		Dictionary<string, Macro> byName = (allMacros ?? Enumerable.Empty<Macro>())
 			.Where((Macro x) => x?.Name != null && x.Steps != null)
 			.GroupBy((Macro x) => x.Name).ToDictionary((IGrouping<string, Macro> g) => g.Key, (IGrouping<string, Macro> g) => g.First());
-		KbProfile kb = (inGame ? kp : null);
-		Macro[] triggers = MacroEdit.MacroTriggers(kb, inGame ? (macroMouse ?? mp) : null, byName);
-		PreparedMacro[] arrows = Array.ConvertAll(triggers, (Macro t) => (t != null) ? new PreparedMacro(t) : null);
-		bool anyArrow = Array.Exists(arrows, (PreparedMacro a) => a != null);
+		Macro[] triggers = MacroEdit.MacroTriggers(inGame ? (macroMouse ?? mp) : null, byName);
+		PreparedMacro[] prepared = Array.ConvertAll(triggers, (Macro t) => (t != null) ? new PreparedMacro(t) : null);
+		bool anyTrigger = Array.Exists(prepared, (PreparedMacro a) => a != null);
 		OnEngine(() =>
 		{
 			linkedGameActive = linkedGame;
@@ -652,9 +649,9 @@ internal class InputEngine : IDisposable
 			ReleaseAll(keepMacroKeys: true);
 			map = m;
 			macros = byName;
-			Array.Copy(arrows, arrowMacros, MacroEdit.MacroSlots);
-			anyArrowMacro = anyArrow;
-			macroKeysDown.RemoveWhere((int vk) => arrowMacros[MacroEdit.MacroSlot(vk)] == null);
+			Array.Copy(prepared, triggerMacros, MacroEdit.MacroSlots);
+			anyTriggerMacro = anyTrigger;
+			macroKeysDown.RemoveWhere((int vk) => triggerMacros[MacroEdit.MacroSlot(vk)] == null);
 			UpdateRegistration(reinstall: true);
 		});
 	}
@@ -722,10 +719,10 @@ internal class InputEngine : IDisposable
 			{
 				return Native.CallNextHookEx(hook, n, w, l);
 			}
-			int slot = anyArrowMacro ? MacroEdit.MacroSlot(vk) : -1;
+			int slot = anyTriggerMacro ? MacroEdit.MacroSlot(vk) : -1;
 			if (slot >= 0)
 			{
-				PreparedMacro macro = arrowMacros[slot];
+				PreparedMacro macro = triggerMacros[slot];
 				if (macro != null)
 				{
 					if (heldAtInstall.Contains(vk))
@@ -927,8 +924,8 @@ internal class InputEngine : IDisposable
 		{
 			return;
 		}
-		int slot = anyArrowMacro ? MacroEdit.MacroSlot(vk) : -1;
-		if (slot >= 0 && arrowMacros[slot] != null)
+		int slot = anyTriggerMacro ? MacroEdit.MacroSlot(vk) : -1;
+		if (slot >= 0 && triggerMacros[slot] != null)
 		{
 			if (up)
 			{
@@ -936,7 +933,7 @@ internal class InputEngine : IDisposable
 			}
 			else if (macroKeysDown.Add(vk))
 			{
-				RunMacro(arrowMacros[slot]);
+				RunMacro(triggerMacros[slot]);
 			}
 			return;
 		}

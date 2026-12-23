@@ -54,7 +54,7 @@ Pages: Welcome, Install folder, Options, Install, Finish (with "Launch LiteSynap
      `log.old.txt`, including the `backup-*` folders. Setup also looks in `%USERPROFILE%\Documents` when
      Documents is redirected, and in the older `%APPDATA%\LiteSynapse`. The old folder is not changed.
   3. Otherwise, Setup copies in the bundled profiles from `installer/seed-data`. This is a copy of
-     `LiteSynapse/data/*.json`: mouse and keyboard profiles, macros, linked games, calibration and settings.
+     `LiteSynapse/data/*.json`: mouse profiles, macros, linked games, calibration and settings.
      The `.txt` files and `backup-*` folders are not included.
 
   Each step is appended to `<install folder>\data\install.log`.

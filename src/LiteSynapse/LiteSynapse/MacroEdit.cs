@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace LiteSynapse;
 
 // The macro editor's logic without the window: the words for a step, text as key steps, a recording as steps, the
-// names a macro may take, the keys it is bound to across the keyboard profiles, rename and delete with those
+// names a macro may take, the side buttons it is bound to across the mouse profiles, rename and delete with those
 // bindings, and the export file. Tested; MacroPage only draws and calls.
 internal static class MacroEdit
 {
@@ -24,15 +24,6 @@ internal static class MacroEdit
 
 	// MacroStep.Mouse -> words (index 0 unused).
 	public static readonly string[] MouseNames = new string[6] { "", "Left click", "Right click", "Middle click", "Back (X1)", "Forward (X2)" };
-
-	// The keyboard keys a macro can be bound to (KbProfile.MacroKeys), in the order the pages show them.
-	public static readonly (string Key, string Label)[] BindKeys = new (string, string)[4]
-	{
-		("KEY_UP_ARROW", "UP ARROW"),
-		("KEY_DOWN_ARROW", "DOWN ARROW"),
-		("KEY_LEFT_ARROW", "LEFT ARROW"),
-		("KEY_RIGHT_ARROW", "RIGHT ARROW")
-	};
 
 	// How a recording's timing is kept: as recorded, dropped, or a fixed gap between every step.
 	public const string DelaysRecorded = "recorded";
@@ -369,20 +360,10 @@ internal static class MacroEdit
 		return null;
 	}
 
-	// Where a macro is bound: "UP ARROW in \"gamer - S3\"", for every keyboard profile.
+	// Where a macro is bound: "side button 4 in \"dealer\"", for every mouse profile.
 	public static List<string> Bindings(ProfileStore store, string macro)
 	{
 		List<string> found = new List<string>();
-		foreach (KbProfile p in store?.Keyboard ?? new List<KbProfile>())
-		{
-			foreach (KeyValuePair<string, string> kv in p?.MacroKeys ?? new Dictionary<string, string>())
-			{
-				if (string.Equals(kv.Value, macro, StringComparison.Ordinal))
-				{
-					found.Add(BindLabel(kv.Key) + " in \"" + p.Name + "\"");
-				}
-			}
-		}
 		foreach ((MouseProfile p, string id) in MacroButtons(store, macro))
 		{
 			found.Add(ButtonLabel(id) + " in \"" + p.Name + "\"");
@@ -395,22 +376,17 @@ internal static class MacroEdit
 		return id.StartsWith("Side", StringComparison.Ordinal) ? "side button " + id.Substring(4) : id;
 	}
 
-	// Keys that can run a macro: the arrows (slots 0-3), then F13-F24, sent by Naga side buttons 1-12 (slots 4-15).
-	internal const int MacroSlots = 16;
+	// Keys that can run a macro: F13-F24, sent by Naga side buttons 1-12 (slots 0-11). No keyboard has these keys.
+	internal const int MacroSlots = 12;
 
 	// Slot of a virtual-key code among them, or -1.
 	internal static int MacroSlot(int vk)
 	{
-		if (vk >= 37 && vk <= 40)
-		{
-			return vk - 37;
-		}
-		return (vk >= 124 && vk <= 135) ? (vk - 120) : -1;
+		return (vk >= 124 && vk <= 135) ? (vk - 124) : -1;
 	}
 
-	// The macro each trigger slot runs, by name: the keyboard profile's arrow keys and the mouse profile's side
-	// buttons. null = the key is left alone.
-	internal static Macro[] MacroTriggers(KbProfile kb, MouseProfile mouse, IReadOnlyDictionary<string, Macro> byName)
+	// The macro each trigger slot runs, by name: the mouse profile's side buttons. null = the key is left alone.
+	internal static Macro[] MacroTriggers(MouseProfile mouse, IReadOnlyDictionary<string, Macro> byName)
 	{
 		Macro[] slots = new Macro[MacroSlots];
 		void Bind(string key, string name)
@@ -419,13 +395,6 @@ internal static class MacroEdit
 			if (slot >= 0 && name != null && byName.TryGetValue(name, out Macro m) && m.Steps.Count > 0)
 			{
 				slots[slot] = m;
-			}
-		}
-		foreach (string arrow in new[] { "KEY_LEFT_ARROW", "KEY_UP_ARROW", "KEY_RIGHT_ARROW", "KEY_DOWN_ARROW" })
-		{
-			if (kb?.MacroKeys != null && kb.MacroKeys.TryGetValue(arrow, out string name))
-			{
-				Bind(arrow, name);
 			}
 		}
 		if (mouse?.Buttons != null)
@@ -474,18 +443,6 @@ internal static class MacroEdit
 		}
 	}
 
-	public static string BindLabel(string key)
-	{
-		foreach ((string k, string label) in BindKeys)
-		{
-			if (string.Equals(k, key, StringComparison.OrdinalIgnoreCase))
-			{
-				return label;
-			}
-		}
-		return Pretty(key);
-	}
-
 	// Renames the macro and every binding that names it. The bindings moved, for the message.
 	public static List<string> Rename(ProfileStore store, string oldName, string newName)
 	{
@@ -496,17 +453,6 @@ internal static class MacroEdit
 			return moved;
 		}
 		m.Name = newName;
-		foreach (KbProfile p in store.Keyboard ?? new List<KbProfile>())
-		{
-			foreach (string key in (p?.MacroKeys ?? new Dictionary<string, string>()).Keys.ToList())
-			{
-				if (string.Equals(p.MacroKeys[key], oldName, StringComparison.Ordinal))
-				{
-					p.MacroKeys[key] = newName;
-					moved.Add(BindLabel(key) + " in \"" + p.Name + "\"");
-				}
-			}
-		}
 		foreach ((MouseProfile p, string id) in MacroButtons(store, oldName))
 		{
 			moved.Add(ButtonLabel(id) + " in \"" + p.Name + "\"");
@@ -521,16 +467,6 @@ internal static class MacroEdit
 		List<string> removed = Bindings(store, name);
 		store.Macros.RemoveAll((Macro x) => x.Name == name);
 		ReplaceMacroButtons(store, name, null);
-		foreach (KbProfile p in store.Keyboard ?? new List<KbProfile>())
-		{
-			foreach (string key in (p?.MacroKeys ?? new Dictionary<string, string>()).Keys.ToList())
-			{
-				if (string.Equals(p.MacroKeys[key], name, StringComparison.Ordinal))
-				{
-					p.MacroKeys.Remove(key);
-				}
-			}
-		}
 		return removed;
 	}
 

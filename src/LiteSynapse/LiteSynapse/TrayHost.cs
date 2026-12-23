@@ -453,10 +453,10 @@ internal sealed class TrayHost
 			break;
 		case PBT_APMRESUMEAUTOMATIC:
 			Safe("resume", svc.OnResume);
-			Settle(RazerDevices.Both);
+			Settle(RazerDevices.Mouse);
 			break;
 		case PBT_APMRESUMESUSPEND:
-			Settle(RazerDevices.Both);
+			Settle(RazerDevices.Mouse);
 			break;
 		}
 	}
@@ -487,8 +487,8 @@ internal sealed class TrayHost
 		}
 	}
 
-	// The devices that came, went or were powered down since the settle timer last fired. Remembered because a quick
-	// replug looks as if the device had never left by then.
+	// Whether the mouse came, went or was powered down since the settle timer last fired. Remembered because a quick
+	// replug looks as if it had never left by then.
 	private RazerDevices changedDevices;
 
 	private void Settle(RazerDevices which)

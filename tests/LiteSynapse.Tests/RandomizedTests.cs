@@ -126,7 +126,6 @@ public class RandomizedTests
 	{
 		MouseProfile macro = Profile("x", 1, 800, "#00FF00");
 		macro.Buttons["Side1"] = new KeyTarget { Key = "MACRO:Jumpthrow" };
-		KbProfile kb = new KbProfile { Name = "kb" };
 		List<string> exes = AntiCheat.Profiles.SelectMany(DefaultGames.ExesFor).Distinct().ToList();
 		Assert.Contains("cs2.exe", exes);
 		bool[] both = { false, true };
@@ -136,7 +135,7 @@ public class RandomizedTests
 			{
 				for (int bits = 0; bits < 64; bits++)
 				{
-					EngineInputs e = ServicePlan.Engine(macro, kb, (bits & 1) != 0, (bits & 2) != 0, profile, (bits & 4) != 0,
+					EngineInputs e = ServicePlan.Engine(macro, (bits & 1) != 0, (bits & 2) != 0, profile, (bits & 4) != 0,
 						pickedByHand: (bits & 8) != 0, foregroundExe: exe, macrosEverywhere: (bits & 16) != 0, ruleHasAntiCheat: (bits & 32) != 0);
 					Assert.True(e.IsOff, exe + " " + profile + " " + bits);
 				}
@@ -144,8 +143,9 @@ public class RandomizedTests
 		}
 	}
 
-	// Adding, copying, renaming, deleting and linking in any order never leaves a link to something that is gone, and a
-	// game that was protected stays protected for as long as it is linked.
+	// Adding, copying, renaming, deleting and linking in any order never leaves a link to something that is gone (a game
+	// rule to a profile, a side button to a macro), and a game that was protected stays protected for as long as it is
+	// linked.
 	[Theory]
 	[MemberData(nameof(Seeds))]
 	public void ProfilesAndGamesStayConsistent(int seed)
@@ -154,9 +154,9 @@ public class RandomizedTests
 		ProfileStore s = new ProfileStore
 		{
 			Mouse = new List<MouseProfile> { Profile("CS2", 1, 800, "#00FF00"), Profile("desktop", 2, 800, "#00FF00") },
-			Keyboard = new List<KbProfile> { new KbProfile { Name = "kb" } },
 			Macros = new List<Macro> { new Macro { Name = "m", Steps = new List<MacroStep>() } }
 		};
+		string[] sideButtons = Enumerable.Range(1, 12).Select((int n) => "Side" + n).ToArray();
 		List<GameRule> games = new List<GameRule> { new GameRule { Profile = "CS2", Exes = new List<string> { "cs2.exe" } } };
 		GameRule cs2 = games[0];
 		string[] names = { "CS2", "cs2 ", "a", "A", "Valorant", "", "  ", "con", "x/y", new string('n', 80), "é ü" };
@@ -164,7 +164,7 @@ public class RandomizedTests
 		for (int step = 0; step < 200; step++)
 		{
 			string mouse = Any(s.Mouse.Select((MouseProfile p) => p.Name));
-			string kb = Any(s.Keyboard.Select((KbProfile p) => p.Name));
+			string macro = Any(s.Macros.Select((Macro m) => m.Name));
 			string name = names[rnd.Next(names.Length)];
 			try
 			{
@@ -174,13 +174,13 @@ public class RandomizedTests
 				case 1: ProfileOps.DuplicateMouse(s, mouse); break;
 				case 2: ProfileOps.RenameMouse(s, games, mouse, name); break;
 				case 3: if (s.Mouse.Count > 1) { ProfileOps.DeleteMouse(s, games, mouse); } break;
-				case 4: ProfileOps.AddKeyboard(s, name, null); break;
-				case 5: ProfileOps.RenameKeyboard(s, games, kb, name); break;
-				case 6: if (s.Keyboard.Count > 1) { ProfileOps.DeleteKeyboard(s, games, kb); } break;
+				case 4: ProfileOps.SaveMacro(s, null, ProfileOps.CleanMacro(name, new List<MacroStep>())); break;
+				case 5: ProfileOps.SaveMacro(s, macro, ProfileOps.CleanMacro(name, new List<MacroStep>())); break;
+				case 6: if (s.Macros.Count > 1) { ProfileOps.DeleteMacro(s, macro); } break;
 				case 7: ProfileOps.AddGameWithProfile(s, games, s.Mouse[0], "Some Game.exe"); break;
 				case 8: ProfileOps.SetGameExes(s, games, mouse, new[] { "some.exe", name }); break;
-				case 9: ProfileOps.SetGameKeyboard(s, games, mouse, rnd.Next(2) == 0 ? "" : kb); break;
-				case 10: ProfileOps.DuplicateKeyboard(s, kb); break;
+				case 9: ProfileOps.SetButton(ProfileOps.FindMouse(s, mouse), sideButtons, sideButtons[rnd.Next(12)], KeyTarget.MacroPrefix + macro, null); break;
+				case 10: ProfileOps.RemoveGame(games, mouse); break;
 				case 11: ProfileOps.AddGame(s, games, mouse); break;
 				}
 			}
@@ -190,9 +190,10 @@ public class RandomizedTests
 			}
 			Assert.All(s.Mouse, (MouseProfile p) => Assert.Equal(p.Name.Trim(), p.Name));
 			Assert.Equal(s.Mouse.Count, s.Mouse.Select((MouseProfile p) => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
-			Assert.Equal(s.Keyboard.Count, s.Keyboard.Select((KbProfile p) => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+			Assert.Equal(s.Macros.Count, s.Macros.Select((Macro m) => m.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
 			Assert.All(games, (GameRule g) => Assert.Contains(s.Mouse, (MouseProfile p) => p.Name == g.Profile));
-			Assert.All(games, (GameRule g) => Assert.True(string.IsNullOrEmpty(g.KeyboardProfile) || s.Keyboard.Any((KbProfile p) => p.Name == g.KeyboardProfile)));
+			Assert.All(s.Mouse.SelectMany((MouseProfile p) => p.Buttons.Values).Where((KeyTarget t) => KeyTarget.IsMacro(t.Key)),
+				(KeyTarget t) => Assert.Contains(s.Macros, (Macro m) => m.Name == KeyTarget.MacroName(t.Key)));
 			if (games.Contains(cs2))
 			{
 				Assert.True(ServicePlan.BlockedByAntiCheat(true, cs2.Profile, "renamed.exe", cs2.HasAntiCheat), "CS2 lost its protection as " + cs2.Profile);

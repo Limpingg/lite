@@ -15,12 +15,6 @@ internal class RazerDevice
 	// Reply Command returns for a command (null = the device did not answer with success).
 	public Func<byte, byte, byte[], byte[]> CommandReply = (byte cls, byte id, byte[] args) => new byte[80];
 
-	public bool SetBrightnessResult = true;
-
-	public readonly List<int> BrightnessWrites = new List<int>();
-
-	public int? Brightness;
-
 	public string Name { get; } = "Fake";
 
 	public int Raw(byte txnId, byte cls, byte id, byte size, byte[] args)
@@ -51,21 +45,6 @@ internal class RazerDevice
 			Array.Copy(answer, reply, Math.Min(answer.Length, reply.Length));
 		}
 		return StatusOk;
-	}
-
-	public int? GetBrightness()
-	{
-		return Brightness;
-	}
-
-	public bool SetBrightness(int percent)
-	{
-		BrightnessWrites.Add(percent);
-		if (SetBrightnessResult)
-		{
-			Brightness = percent;
-		}
-		return SetBrightnessResult;
 	}
 
 	// Onboard slots (used by LiveProfile). ActiveSlot null = the mouse does not answer.

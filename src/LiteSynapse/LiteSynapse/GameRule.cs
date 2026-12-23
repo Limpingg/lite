@@ -11,8 +11,6 @@ public class GameRule
 
 	public List<string> Exes { get; set; } = new List<string>();
 
-	public string KeyboardProfile { get; set; } = "";
-
 	// Optional. When set, the rule only matches if the full exe path contains this text (case-insensitive),
 	// e.g. to tell apart two games that ship an exe with the same name.
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

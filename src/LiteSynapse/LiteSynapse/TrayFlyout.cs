@@ -10,13 +10,11 @@ internal sealed class TrayFlyout : Form
 {
 	private static int W => Theme.Px(360);
 
-	private static int H => Theme.Px(428);
+	private static int H => Theme.Px(352);
 
 	private readonly Service svc;
 
 	private readonly DarkCombo cbMouse;
-
-	private readonly DarkCombo cbKb;
 
 	private readonly Toggle auto;
 
@@ -24,7 +22,7 @@ internal sealed class TrayFlyout : Form
 
 	private string status;
 
-	private int devices;
+	private bool connected;
 
 	private bool loading;
 
@@ -36,7 +34,7 @@ internal sealed class TrayFlyout : Form
 
 	internal DarkCombo MouseCombo => cbMouse;
 
-	internal DarkCombo KeyboardCombo => cbKb;
+	internal Toggle AutoToggle => auto;
 
 	protected override CreateParams CreateParams
 	{
@@ -70,14 +68,8 @@ internal sealed class TrayFlyout : Form
 		((Control)darkCombo).BackColor = Theme.Top;
 		darkCombo.Inline = true;
 		cbMouse = darkCombo;
-		DarkCombo darkCombo2 = new DarkCombo();
-		((Control)darkCombo2).Location = new Point(Theme.Px(78), Theme.Px(192));
-		((Control)darkCombo2).Width = Theme.Px(252);
-		((Control)darkCombo2).BackColor = Theme.Top;
-		darkCombo2.Inline = true;
-		cbKb = darkCombo2;
 		Toggle toggle = new Toggle();
-		((Control)toggle).Location = new Point(Theme.Px(300), Theme.Px(306));
+		((Control)toggle).Location = new Point(Theme.Px(300), Theme.Px(230));
 		((Control)toggle).BackColor = Color.FromArgb(30, 30, 30);
 		auto = toggle;
 		IconBtn iconBtn = new IconBtn
@@ -105,7 +97,7 @@ internal sealed class TrayFlyout : Form
 		int y = ((cursor.Y > area.Top + area.Height / 2) ? (area.Bottom - H - Theme.Px(8)) : (area.Top + Theme.Px(8)));
 		base.Location = new Point(x, y);
 		logo = AppIcon.Make(Theme.Px(40));
-		base.Controls.AddRange(new Control[4] { cbMouse, cbKb, auto, gear });
+		base.Controls.AddRange(new Control[3] { cbMouse, auto, gear });
 		cbMouse.SelectedIndexChanged += () =>
 		{
 			if (!trayFlyout.loading && trayFlyout.cbMouse.SelectedItem is string text)
@@ -114,30 +106,18 @@ internal sealed class TrayFlyout : Form
 				svc.SelectMouse(text);
 			}
 		};
-		cbKb.SelectedIndexChanged += () =>
+		cbMouse.PopupOpened += () =>
 		{
-			if (!trayFlyout.loading && trayFlyout.cbKb.SelectedItem is string text)
+			trayFlyout.popupOpen = true;
+		};
+		cbMouse.PopupClosed += () =>
+		{
+			trayFlyout.popupOpen = false;
+			if (((Control)trayFlyout).IsHandleCreated && !((Control)trayFlyout).IsDisposed)
 			{
-				Cfg.Log("flyout: keyboard profile picked: " + text);
-				svc.SelectKeyboard(text);
+				((Control)trayFlyout).BeginInvoke((Action)trayFlyout.Reload);
 			}
 		};
-		DarkCombo[] array = new DarkCombo[2] { cbMouse, cbKb };
-		foreach (DarkCombo obj in array)
-		{
-			obj.PopupOpened += () =>
-			{
-				trayFlyout.popupOpen = true;
-			};
-			obj.PopupClosed += () =>
-			{
-				trayFlyout.popupOpen = false;
-				if (((Control)trayFlyout).IsHandleCreated && !((Control)trayFlyout).IsDisposed)
-				{
-					((Control)trayFlyout).BeginInvoke((Action)trayFlyout.Reload);
-				}
-			};
-		}
 		auto.CheckedChanged += () =>
 		{
 			if (!trayFlyout.loading)
@@ -201,12 +181,8 @@ internal sealed class TrayFlyout : Form
 			cbMouse.Items.Clear();
 			cbMouse.Items.AddRange(svc.Store.Mouse.Select((MouseProfile p) => p.Name).Cast<object>().ToList());
 			cbMouse.SelectedItem = svc.ActiveMouse;
-			cbKb.Items.Clear();
-			cbKb.Items.Add("(none)");
-			cbKb.Items.AddRange(svc.Store.Keyboard.Select((KbProfile p) => p.Name).Cast<object>().ToList());
-			cbKb.SelectedItem = ((svc.ActiveKeyboard.Length == 0) ? "(none)" : svc.ActiveKeyboard);
 			auto.Checked = svc.Auto;
-			devices = ((svc.Mouse != null) ? 1 : 0) + ((svc.Kb != null) ? 1 : 0);
+			connected = svc.Mouse != null;
 			ref string reference = ref status;
 			string text;
 			if (svc.Mouse == null)
@@ -246,7 +222,7 @@ internal sealed class TrayFlyout : Form
 	protected override void OnMouseClick(MouseEventArgs e)
 	{
 		base.OnMouseClick(e);
-		if (e.Y >= Theme.Px(372))
+		if (e.Y >= Theme.Px(296))
 		{
 			UiHost.ShowWindow(svc);
 			base.Close();
@@ -287,15 +263,7 @@ internal sealed class TrayFlyout : Form
 		try
 		{
 			Graphics g2 = g;
-			string s;
-			if (devices == 2)
-			{
-				s = "Naga and BlackWidow connected";
-			}
-			else
-			{
-				s = ((devices == 1) ? "1 device connected" : "No devices found");
-			}
+			string s = connected ? "Naga connected" : "Naga not connected";
 			Tx.Left(g2, s, f2, Theme.Dim, new RectangleF(Theme.Px(72f), Theme.Px(40f), Theme.Px(240f), Theme.Px(18f)));
 		}
 		finally
@@ -313,7 +281,7 @@ internal sealed class TrayFlyout : Form
 		Font f3 = Theme.P(8f, (FontStyle)1);
 		try
 		{
-			Tx.Center(g, "PROFILES", f3, Theme.Dim, new RectangleF(0f, Theme.Px(80f), W, Theme.Px(22f)));
+			Tx.Center(g, "PROFILE", f3, Theme.Dim, new RectangleF(0f, Theme.Px(80f), W, Theme.Px(22f)));
 			Pen p2 = new Pen(Color.FromArgb(50, 50, 50));
 			try
 			{
@@ -337,25 +305,16 @@ internal sealed class TrayFlyout : Form
 		finally
 		{
 		}
-		DrawKeyboardIcon(g, Theme.Px(24f), Theme.Px(194f));
-		Font f5 = Theme.P(7.5f, (FontStyle)0);
-		try
-		{
-			Tx.Left(g, "RAZER BLACKWIDOW LITE", f5, Theme.Dim, new RectangleF(Theme.Px(78f), Theme.Px(226f), Theme.Px(260f), Theme.Px(16f)));
-		}
-		finally
-		{
-		}
 		Pen p3 = new Pen(Color.FromArgb(40, 40, 40));
 		try
 		{
-			g.DrawLine(p3, 0, Theme.Px(258), W, Theme.Px(258));
+			g.DrawLine(p3, 0, Theme.Px(182), W, Theme.Px(182));
 		}
 		finally
 		{
 			((IDisposable)p3)?.Dispose();
 		}
-		GraphicsPath gp = Theme.Round(new RectangleF(Theme.Px(16f), Theme.Px(270f), Theme.Px(328f), Theme.Px(90f)), Theme.Px(6f));
+		GraphicsPath gp = Theme.Round(new RectangleF(Theme.Px(16f), Theme.Px(194f), Theme.Px(328f), Theme.Px(90f)), Theme.Px(6f));
 		try
 		{
 			SolidBrush b = new SolidBrush(Color.FromArgb(30, 30, 30));
@@ -375,7 +334,7 @@ internal sealed class TrayFlyout : Form
 		SolidBrush b2 = new SolidBrush((svc.Mouse == null) ? Color.FromArgb(230, 120, 80) : Theme.Green);
 		try
 		{
-			g.FillEllipse((Brush)(object)b2, Theme.Px(32), Theme.Px(288), Theme.Px(9), Theme.Px(9));
+			g.FillEllipse((Brush)(object)b2, Theme.Px(32), Theme.Px(212), Theme.Px(9), Theme.Px(9));
 		}
 		finally
 		{
@@ -384,7 +343,7 @@ internal sealed class TrayFlyout : Form
 		Font f6 = Theme.P(9.5f, (FontStyle)0);
 		try
 		{
-			Tx.Left(g, status, f6, Theme.Text, new RectangleF(Theme.Px(50f), Theme.Px(281f), Theme.Px(280f), Theme.Px(26f)));
+			Tx.Left(g, status, f6, Theme.Text, new RectangleF(Theme.Px(50f), Theme.Px(205f), Theme.Px(280f), Theme.Px(26f)));
 		}
 		finally
 		{
@@ -392,7 +351,7 @@ internal sealed class TrayFlyout : Form
 		Font f7 = Theme.P(9.5f, (FontStyle)0);
 		try
 		{
-			Tx.Left(g, "Switch profiles by game automatically", f7, Theme.Text, new RectangleF(Theme.Px(32f), Theme.Px(304f), Theme.Px(250f), Theme.Px(28f)));
+			Tx.Left(g, "Switch profiles by game automatically", f7, Theme.Text, new RectangleF(Theme.Px(32f), Theme.Px(228f), Theme.Px(250f), Theme.Px(28f)));
 		}
 		finally
 		{
@@ -400,7 +359,7 @@ internal sealed class TrayFlyout : Form
 		Font f8 = Theme.P(8f, (FontStyle)0);
 		try
 		{
-			Tx.Left(g, svc.Auto ? "Follows the program in front" : "Manual: the profile you picked stays", f8, Theme.Dim, new RectangleF(Theme.Px(32f), Theme.Px(330f), Theme.Px(296f), Theme.Px(18f)));
+			Tx.Left(g, svc.Auto ? "Follows the program in front" : "Manual: the profile you picked stays", f8, Theme.Dim, new RectangleF(Theme.Px(32f), Theme.Px(254f), Theme.Px(296f), Theme.Px(18f)));
 		}
 		finally
 		{
@@ -408,7 +367,7 @@ internal sealed class TrayFlyout : Form
 		SolidBrush b3 = new SolidBrush(Color.FromArgb(8, 8, 8));
 		try
 		{
-			g.FillRectangle((Brush)(object)b3, 0, Theme.Px(372), W, H - Theme.Px(372));
+			g.FillRectangle((Brush)(object)b3, 0, Theme.Px(296), W, H - Theme.Px(296));
 		}
 		finally
 		{
@@ -417,17 +376,17 @@ internal sealed class TrayFlyout : Form
 		Pen p4 = new Pen(Color.FromArgb(40, 40, 40));
 		try
 		{
-			g.DrawLine(p4, 0, Theme.Px(372), W, Theme.Px(372));
+			g.DrawLine(p4, 0, Theme.Px(296), W, Theme.Px(296));
 		}
 		finally
 		{
 			((IDisposable)p4)?.Dispose();
 		}
-		g.DrawImage((Image)(object)logo, Theme.Px(102), Theme.Px(382), Theme.Px(36), Theme.Px(36));
+		g.DrawImage((Image)(object)logo, Theme.Px(102), Theme.Px(306), Theme.Px(36), Theme.Px(36));
 		Font f9 = Theme.P(10.5f, (FontStyle)1);
 		try
 		{
-			Tx.Left(g, "LITESYNAPSE", f9, Color.White, new RectangleF(Theme.Px(146f), Theme.Px(382f), Theme.Px(140f), Theme.Px(36f)));
+			Tx.Left(g, "LITESYNAPSE", f9, Color.White, new RectangleF(Theme.Px(146f), Theme.Px(306f), Theme.Px(140f), Theme.Px(36f)));
 		}
 		finally
 		{
@@ -435,7 +394,7 @@ internal sealed class TrayFlyout : Form
 		Font f10 = Theme.P(8f, (FontStyle)0);
 		try
 		{
-			Tx.Right(g, "v" + AppInfo.Version, f10, Color.FromArgb(110, 110, 110), new RectangleF(Theme.Px(272f), Theme.Px(406f), Theme.Px(80f), Theme.Px(16f)));
+			Tx.Right(g, "v" + AppInfo.Version, f10, Color.FromArgb(110, 110, 110), new RectangleF(Theme.Px(272f), Theme.Px(330f), Theme.Px(80f), Theme.Px(16f)));
 		}
 		finally
 		{
@@ -469,46 +428,6 @@ internal sealed class TrayFlyout : Form
 			}
 			g.DrawLine(p, x + Theme.Px(15f), y, x + Theme.Px(15f), y + Theme.Px(11f));
 			g.DrawLine(p, x + Theme.Px(6f), y + Theme.Px(11f), x + Theme.Px(24f), y + Theme.Px(11f));
-		}
-		finally
-		{
-			((IDisposable)p)?.Dispose();
-		}
-	}
-
-	private static void DrawKeyboardIcon(Graphics g, float x, float y)
-	{
-		//IL_0019: Unknown result type (might be due to invalid IL or missing references)
-		//IL_001f: Expected Obj, but got Unknown
-		//IL_0033: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0039: Expected Obj, but got Unknown
-		Pen p = new Pen(Color.FromArgb(215, 215, 215), Theme.Px(1.6f));
-		try
-		{
-			SolidBrush b = new SolidBrush(Color.FromArgb(215, 215, 215));
-			try
-			{
-				GraphicsPath path = Theme.Round(new RectangleF(x, y, Theme.Px(34f), Theme.Px(17f)), Theme.Px(3f));
-				try
-				{
-					g.DrawPath(p, path);
-				}
-				finally
-				{
-					((IDisposable)path)?.Dispose();
-				}
-				for (int r = 0; r < 2; r++)
-				{
-					for (int c = 0; c < 6; c++)
-					{
-						g.FillRectangle((Brush)(object)b, x + Theme.Px(4f + (float)(c * 5)), y + Theme.Px(4f + (float)(r * 5)), Theme.Px(3f), Theme.Px(3f));
-					}
-				}
-			}
-			finally
-			{
-				((IDisposable)b)?.Dispose();
-			}
 		}
 		finally
 		{

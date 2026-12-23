@@ -9,7 +9,7 @@ namespace LiteSynapse;
 //
 // Transport rules (from Synapse's own host and OpenRazer):
 //  - one handle per device, kept open and reopened only when a call fails or the device changed;
-//  - a fixed transaction id per device (Naga Left-Handed 0x1F, BlackWidow Lite 0x3F), with a one-time
+//  - a fixed transaction id per device (Naga Left-Handed 0x1F), with a one-time
 //    probe of the other common ids if the device does not accept it;
 //  - after the SET, wait ~5 ms, then GET the status; while the device says "new" (0) or "busy" (1),
 //    wait a little longer and GET again. The SET is never sent twice. 2 = success, 3/4/5 = failure;
@@ -114,8 +114,6 @@ internal sealed class RazerDevice : IDisposable
 
 	private int? slot;
 
-	private int? brightness;
-
 	public string Name { get; }
 
 	public int ProductId { get; }
@@ -184,13 +182,12 @@ internal sealed class RazerDevice : IDisposable
 		txn = DefaultTransactionId(pid);
 	}
 
-	// OpenRazer: Naga Left-Handed 2020 uses 0x1F, BlackWidow Lite 0x3F; other Razer devices mostly 0xFF.
+	// OpenRazer: Naga Left-Handed 2020 uses 0x1F; other Razer devices mostly 0xFF.
 	internal static byte DefaultTransactionId(int pid)
 	{
 		return pid switch
 		{
 			0x008D => 0x1F,
-			0x0235 => 0x3F,
 			_ => 0xFF,
 		};
 	}
@@ -292,7 +289,7 @@ internal sealed class RazerDevice : IDisposable
 		}
 	}
 
-	// Forget the cached DPI/polling/slot/brightness so the next setter sends its value even if it looks
+	// Forget the cached DPI/polling/slot so the next setter sends its value even if it looks
 	// unchanged (the user may have changed it with a button on the device).
 	public void InvalidateCache()
 	{
@@ -307,7 +304,6 @@ internal sealed class RazerDevice : IDisposable
 		dpi = null;
 		polling = null;
 		slot = null;
-		brightness = null;
 	}
 
 	public void Dispose()
@@ -737,37 +733,6 @@ internal sealed class RazerDevice : IDisposable
 			SlotRefused = s == StatusFailed || s == StatusNotSupported;
 			Cfg.Log($"{Name}: could not activate slot {slot} after 3 tries (last status {s})");
 			return false;
-		}
-	}
-
-	public int? GetBrightness()
-	{
-		lock (gate)
-		{
-			byte[] a = new byte[80];
-			if (TransactAuto(15, 132, 3, stackalloc byte[2] { 1, 5 }, a) != StatusOk)
-			{
-				brightness = null;
-				return null;
-			}
-			brightness = (int)Math.Round((double)(int)a[2] * 100.0 / 255.0);
-			return brightness;
-		}
-	}
-
-	public bool SetBrightness(int percent)
-	{
-		percent = Math.Clamp(percent, 0, 100);
-		byte v = (byte)Math.Round((double)(percent * 255) / 100.0);
-		lock (gate)
-		{
-			if (brightness.HasValue && Math.Abs(brightness.Value - percent) <= 1)
-			{
-				return true;
-			}
-			int s = TransactAuto(15, 4, 3, stackalloc byte[3] { 1, 5, v }, null);
-			brightness = (s == StatusOk) ? percent : null;
-			return s == StatusOk;
 		}
 	}
 }

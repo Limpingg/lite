@@ -7,32 +7,56 @@ using LiteSynapse;
 
 namespace LiteSynapse.Tests;
 
-// Copies of the user's real data files (LiteSynapse/data in the repo), so tests never touch the originals.
+// Copies of the user's real data files, so tests never touch the originals. Two sets are in the repo:
+//  - tests/LiteSynapse.Tests/OldData: the files as version 1.2.34 and earlier wrote them (data version 0, with the
+//    keyboard profile, the keyboard profile each game named, and the saved tab order that names the keyboard's tab).
+//    This is what the data migrations are tested on.
+//  - LiteSynapse/data and installer/seed-data: the same data in the present form (what the migrations make of it).
 internal static class TestData
 {
-	public static string RepoDataDir()
+	// The top folder of the repository (or of a worktree of it), found by the old data files kept in it.
+	public static string RepoRoot()
 	{
 		DirectoryInfo dir = new DirectoryInfo(AppContext.BaseDirectory);
 		while (dir != null)
 		{
-			string candidate = Path.Combine(dir.FullName, "LiteSynapse", "data");
-			if (File.Exists(Path.Combine(candidate, "profiles.json")) && File.Exists(Path.Combine(candidate, "games.json")))
+			if (File.Exists(Path.Combine(dir.FullName, "tests", "LiteSynapse.Tests", "OldData", "profiles.json")))
 			{
-				return candidate;
+				return dir.FullName;
 			}
 			dir = dir.Parent;
 		}
-		throw new InvalidOperationException("LiteSynapse/data/profiles.json not found above " + AppContext.BaseDirectory);
+		throw new InvalidOperationException("tests/LiteSynapse.Tests/OldData/profiles.json not found above " + AppContext.BaseDirectory);
 	}
 
-	// A fresh temp folder holding profiles.json and games.json copied from the repo.
+	// The data files of version 1.2.34.
+	public static string OldDataDir()
+	{
+		return Path.Combine(RepoRoot(), "tests", "LiteSynapse.Tests", "OldData");
+	}
+
+	// The same data as the present version keeps it (the installer's seed data is a copy of it).
+	public static string RepoDataDir()
+	{
+		return Path.Combine(RepoRoot(), "LiteSynapse", "data");
+	}
+
+	public static string SeedDataDir()
+	{
+		return Path.Combine(RepoRoot(), "installer", "seed-data");
+	}
+
+	// A fresh temp folder holding the data files of version 1.2.34: profiles.json, games.json, settings.json and
+	// tabs.json.
 	public static string CopyRealData()
 	{
-		string src = RepoDataDir();
+		string src = OldDataDir();
 		string dst = Path.Combine(Path.GetTempPath(), "litesynapse-tests-" + Guid.NewGuid().ToString("N"));
 		Directory.CreateDirectory(dst);
-		File.Copy(Path.Combine(src, "profiles.json"), Path.Combine(dst, "profiles.json"));
-		File.Copy(Path.Combine(src, "games.json"), Path.Combine(dst, "games.json"));
+		foreach (string file in new[] { "profiles.json", "games.json", "settings.json", "tabs.json" })
+		{
+			File.Copy(Path.Combine(src, file), Path.Combine(dst, file));
+		}
 		return dst;
 	}
 

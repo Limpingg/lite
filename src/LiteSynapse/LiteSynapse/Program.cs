@@ -278,7 +278,7 @@ internal static class Program
 			if (ipr >= 0 && ipr + 1 < cl.Count)
 			{
 				svc.Auto = false;
-				svc.ApplyNames(cl[ipr + 1], svc.DefaultKeyboard, inGame: true);
+				svc.ApplyNames(cl[ipr + 1], inGame: true);
 			}
 			if (!cl.Contains("--tray"))
 			{
@@ -325,17 +325,7 @@ internal static class Program
 			}
 		}
 		int m = store.Mouse.RemoveAll((MouseProfile p) => p.Name.StartsWith("PC-Default", StringComparison.OrdinalIgnoreCase));
-		int k = store.Keyboard.RemoveAll((KbProfile p) => p.Name.StartsWith("PC-Default", StringComparison.OrdinalIgnoreCase));
 		int g = games.RemoveAll((GameRule gameRule) => (gameRule.Profile ?? "").StartsWith("PC-Default", StringComparison.OrdinalIgnoreCase));
-		int r = 0;
-		foreach (GameRule x in games)
-		{
-			if ((x.KeyboardProfile ?? "").StartsWith("PC-Default", StringComparison.OrdinalIgnoreCase))
-			{
-				x.KeyboardProfile = "";
-				r++;
-			}
-		}
 		Cfg.Save(Cfg.Profiles, store);
 		Cfg.Save(Cfg.Games, games);
 		JsonObject node = (File.Exists(settingsFile) ? (JsonNode.Parse(File.ReadAllText(settingsFile)) as JsonObject) : null);
@@ -344,30 +334,24 @@ internal static class Program
 			node = new JsonObject();
 		}
 		node["DefaultMouse"] = "CS2";
-		node["DefaultKeyboard"] = (store.Keyboard.Any((KbProfile p) => p.Name == "gamer - S3") ? "gamer - S3" : "");
 		File.WriteAllText(settingsFile, node.ToJsonString(new JsonSerializerOptions
 		{
 			WriteIndented = true
 		}));
-		Console.WriteLine($"Removed {m} mouse profile(s), {k} keyboard profile(s), {g} game rule(s); cleared the keyboard profile on {r} game(s).");
-		Console.WriteLine($"Starting profiles: mouse CS2, keyboard {node["DefaultKeyboard"]}. Backup: {backup}");
+		Console.WriteLine($"Removed {m} mouse profile(s), {g} game rule(s).");
+		Console.WriteLine($"Starting profile: CS2. Backup: {backup}");
 		return 0;
 	}
 
-	// Checks the HID transport on the real devices: one handle kept open, the fixed transaction id, short
+	// Checks the HID transport on the real mouse: one handle kept open, the fixed transaction id, short
 	// SET/GET round trips, and setters that send nothing when the value is already set. Read-only except for
-	// re-sending values the devices already have.
+	// re-sending values the mouse already has.
 	private static int TransportCheck()
 	{
 		int fails = 0;
 		Console.WriteLine("-- HID transport");
 		RazerDevice mouse = RazerDevice.Find(141, "Naga");
-		RazerDevice kb = RazerDevice.Find(565, "BlackWidow Lite");
 		Report("Naga found", mouse != null);
-		if (kb == null)
-		{
-			Console.WriteLine("INFO  BlackWidow Lite not found (keyboard checks skipped)");
-		}
 		if (mouse != null)
 		{
 			Device(mouse, 0x1F, () => mouse.GetActiveSlot().HasValue);
@@ -385,19 +369,7 @@ internal static class Program
 			int? polling = mouse.GetPolling();
 			Report("mouse: polling rate read", polling.HasValue, $"{polling} Hz");
 		}
-		if (kb != null)
-		{
-			Device(kb, 0x3F, () => kb.GetBrightness().HasValue);
-			int? b = kb.GetBrightness();
-			if (b.HasValue)
-			{
-				int before2 = kb.Transactions;
-				bool ok2 = kb.SetBrightness(b.Value);
-				Report("keyboard: setting the brightness it already has sends nothing", ok2 && kb.Transactions == before2, $"{kb.Transactions - before2} transaction(s)");
-			}
-		}
 		mouse?.Dispose();
-		kb?.Dispose();
 		Console.WriteLine((fails == 0) ? "TRANSPORT OK" : $"TRANSPORT: {fails} FAILED");
 		return fails;
 		void Device(RazerDevice d, byte expectedTxn, Func<bool> read)
@@ -437,20 +409,15 @@ internal static class Program
 	private static void SelfTest()
 	{
 		RazerDevice m = RazerDevice.Find(141, "Naga");
-		RazerDevice k = RazerDevice.Find(565, "BlackWidow Lite");
 		int d0 = m.GetDpi().Value.x;
-		int b0 = k.GetBrightness().Value;
 		Console.WriteLine($"DPI {d0}->1600 ok={m.SetDpi(1600)} now {m.GetDpi()}; restore ok={m.SetDpi(d0)} now {m.GetDpi()}");
-		Console.WriteLine($"Brightness {b0}->40 ok={k.SetBrightness(40)} now {k.GetBrightness()}; restore ok={k.SetBrightness(b0)} now {k.GetBrightness()}");
 	}
 
 	private static void Status()
 	{
 		AttachConsole(-1);
 		RazerDevice mouse = RazerDevice.Find(141, "Naga");
-		RazerDevice kb = RazerDevice.Find(565, "BlackWidow Lite");
 		Console.WriteLine("Naga: " + ((mouse == null) ? "not found" : $"DPI {mouse.GetDpi()}  polling {mouse.GetPolling()}  slot {mouse.GetActiveSlot()}"));
-		Console.WriteLine("Keyboard: " + ((kb == null) ? "not found" : $"brightness {kb.GetBrightness()}"));
 	}
 
 	[DllImport("kernel32")]

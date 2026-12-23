@@ -289,7 +289,7 @@ internal sealed class MacroPage : Panel
 		}
 		List<string> binds = MacroEdit.Bindings(app.Store, editingStored);
 		string where = binds.Count == 0
-			? "Not bound yet. On the NAGA tab click a side button, pick \"A macro\" and choose it - or use an arrow key on the BLACKWIDOW tab."
+			? "Not bound yet. On the NAGA tab click a side button, pick \"A macro\" and choose it."
 			: "Runs on: " + string.Join(", ", binds) + ".";
 		lblBinds.Text = where + "\n" + VacNote;
 	}
@@ -778,7 +778,7 @@ internal sealed class MacroPage : Panel
 	private bool Persist()
 	{
 		bool saved = Ui.TrySave(owner, "macros", () => Cfg.Save(Cfg.Profiles, app.Store));
-		app.ApplyNames(app.ActiveMouse, app.ActiveKeyboard, app.InGame);
+		app.ApplyNames(app.ActiveMouse, app.InGame);
 		return saved;
 	}
 

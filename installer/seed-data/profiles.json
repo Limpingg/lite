@@ -78,7 +78,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#C06000",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "APEXLEGENDS",
@@ -149,8 +155,22 @@
         "Side12": {
           "Key": "KEY_D",
           "Mods": []
+        },
+        "Side3": {
+          "Key": "DISABLED",
+          "Mods": []
+        },
+        "Side4": {
+          "Key": "DISABLED",
+          "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "Arc Raiders",
@@ -233,7 +253,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#808000",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "BF",
@@ -316,7 +342,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#404040",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "crabgame",
@@ -399,12 +431,18 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#008000",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "cyberpunk",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800,
@@ -412,7 +450,7 @@
         3200,
         6400
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -482,7 +520,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "Call of Duty",
@@ -565,7 +609,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#404040",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "CS2",
@@ -645,12 +695,18 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "deadrising",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800,
@@ -658,7 +714,7 @@
         3200,
         6400
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -723,13 +779,23 @@
         "Side12": {
           "Key": "KEY_D",
           "Mods": []
+        },
+        "Side1": {
+          "Key": "DISABLED",
+          "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "dealer",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800,
@@ -737,7 +803,7 @@
         3200,
         6400
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -772,7 +838,7 @@
           "Mods": []
         },
         "Side4": {
-          "Key": "KEY_UP_ARROW",
+          "Key": "MACRO:W Jumpthrow",
           "Mods": []
         },
         "Side5": {
@@ -807,12 +873,18 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "Deceit",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800,
@@ -820,7 +892,7 @@
         3200,
         6400
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -890,17 +962,23 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "DEADLOCK",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -970,7 +1048,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "embr",
@@ -1053,12 +1137,18 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#008080",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "fortnite",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800,
@@ -1066,7 +1156,7 @@
         3200,
         6400
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -1136,12 +1226,18 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#8080FF",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "Fallout76",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800,
@@ -1149,7 +1245,7 @@
         3200,
         6400
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -1214,8 +1310,18 @@
         "Side12": {
           "Key": "KEY_D",
           "Mods": []
+        },
+        "Side2": {
+          "Key": "DISABLED",
+          "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "gta",
@@ -1298,7 +1404,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "h1z1",
@@ -1381,12 +1493,18 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "Halo",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800,
@@ -1394,7 +1512,7 @@
         3200,
         6400
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -1459,8 +1577,18 @@
         "Side12": {
           "Key": "KEY_D",
           "Mods": []
+        },
+        "Side2": {
+          "Key": "DISABLED",
+          "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "Harrypotter",
@@ -1543,7 +1671,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#008080",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "lastofus",
@@ -1626,7 +1760,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#FF8000",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "lethalcompany",
@@ -1709,7 +1849,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#FFFFFF",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "LeagueOfLegends",
@@ -1768,12 +1914,18 @@
           "Key": "KEY_F",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "metro",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800,
@@ -1781,7 +1933,7 @@
         3200,
         6400
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -1851,7 +2003,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "minecraft",
@@ -1918,7 +2076,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "Marathon",
@@ -2001,12 +2165,18 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#FFFFFF",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "MarvelRivals",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800,
@@ -2014,7 +2184,7 @@
         3200,
         6400
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -2084,7 +2254,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "new world",
@@ -2167,7 +2343,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "overcooked",
@@ -2250,7 +2432,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "Overwatch",
@@ -2333,7 +2521,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "paintgame",
@@ -2413,12 +2607,18 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "phas",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800,
@@ -2426,7 +2626,7 @@
         3200,
         6400
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "M1": {
           "Key": "KEY_LEFT_SHIFT",
@@ -2483,8 +2683,22 @@
         "Side12": {
           "Key": "KEY_D",
           "Mods": []
+        },
+        "Side2": {
+          "Key": "DISABLED",
+          "Mods": []
+        },
+        "Side3": {
+          "Key": "DISABLED",
+          "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "PEAK",
@@ -2564,7 +2778,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "PUBG",
@@ -2644,7 +2864,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#804000",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "raft",
@@ -2724,7 +2950,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "roblox",
@@ -2804,12 +3036,18 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "rogue",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800,
@@ -2817,7 +3055,7 @@
         3200,
         6400
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -2887,7 +3125,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#008000",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "rust",
@@ -2970,7 +3214,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#FFC0C0",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "REPO",
@@ -3050,12 +3300,18 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "splitgate",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800,
@@ -3063,7 +3319,7 @@
         3200,
         6400
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -3133,7 +3389,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#008000",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "Schedule1",
@@ -3213,7 +3475,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "SeaOfthieves",
@@ -3296,7 +3564,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#008000",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "SIEGE",
@@ -3376,17 +3650,23 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#C000C0",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "SPECTRE",
       "PollingRate": 1000,
-      "Dpi": 400,
+      "Dpi": 800,
       "DpiStages": [
         400,
         800
       ],
-      "DpiActive": 1,
+      "DpiActive": 2,
       "Buttons": {
         "Scroll": {
           "Key": "KEY_SPACEBAR",
@@ -3456,7 +3736,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "Tarky",
@@ -3536,8 +3822,18 @@
         "Side12": {
           "Key": "KEY_D",
           "Mods": []
+        },
+        "Side4": {
+          "Key": "MOUSE_MIDDLE",
+          "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#FFFFFF",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "Valorant",
@@ -3620,7 +3916,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#008080",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "WorldofWarcraft",
@@ -3671,7 +3973,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
+      },
+      "Lighting": {
+        "Effect": "spectrum",
+        "Color": "#00FF00",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     },
     {
       "Name": "zomb",
@@ -3754,18 +4062,13 @@
           "Key": "KEY_D",
           "Mods": []
         }
-      }
-    }
-  ],
-  "Keyboard": [
-    {
-      "Name": "gamer - S3",
-      "Brightness": 7,
-      "SnapTap": true,
-      "MacroKeys": {
-        "KEY_UP_ARROW": "W Jumpthrow",
-        "KEY_RIGHT_ARROW": "Jumpthrow"
-      }
+      },
+      "Lighting": {
+        "Effect": "static",
+        "Color": "#404040",
+        "Brightness": 100
+      },
+      "ClickSwap": true
     }
   ],
   "Macros": [
@@ -3776,37 +4079,49 @@
           "Vk": 109,
           "Ext": false,
           "Down": true,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         },
         {
           "Vk": 13,
           "Ext": true,
           "Down": true,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         },
         {
           "Vk": 107,
           "Ext": false,
           "Down": true,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         },
         {
           "Vk": 107,
           "Ext": false,
           "Down": false,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         },
         {
           "Vk": 13,
           "Ext": true,
           "Down": false,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         },
         {
           "Vk": 109,
           "Ext": false,
           "Down": false,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         }
       ]
     },
@@ -3817,57 +4132,76 @@
           "Vk": 106,
           "Ext": false,
           "Down": true,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         },
         {
           "Vk": 109,
           "Ext": false,
           "Down": true,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         },
         {
           "Vk": 13,
           "Ext": true,
           "Down": true,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         },
         {
           "Vk": 107,
           "Ext": false,
           "Down": true,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         },
         {
           "Vk": 107,
           "Ext": false,
           "Down": false,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         },
         {
           "Vk": 13,
           "Ext": true,
           "Down": false,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         },
         {
           "Vk": 109,
           "Ext": false,
           "Down": false,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         },
         {
           "Vk": 0,
           "Ext": false,
           "Down": false,
-          "DelayMs": 200
+          "DelayMs": 200,
+          "Mouse": 0,
+          "IsEvent": false
         },
         {
           "Vk": 106,
           "Ext": false,
           "Down": false,
-          "DelayMs": 0
+          "DelayMs": 0,
+          "Mouse": 0,
+          "IsEvent": true
         }
       ]
     }
-  ]
+  ],
+  "MigrationVersion": 3
 }

@@ -169,19 +169,18 @@ internal static class UiTests
 		{
 			DryRun = true
 		};
-		Check("no PC-Default profile is left", !svc.Store.Mouse.Any((MouseProfile p) => p.Name.StartsWith("PC-Default")) && !svc.Store.Keyboard.Any((KbProfile p) => p.Name.StartsWith("PC-Default")) && !svc.Games.Any((GameRule g) => (g.Profile ?? "").StartsWith("PC-Default") || (g.KeyboardProfile ?? "").StartsWith("PC-Default")));
-		Check("starting profiles are CS2 (mouse) and gamer - S3 (keyboard)", svc.DefaultMouse == "CS2" && svc.DefaultKeyboard == "gamer - S3" && svc.ActiveMouse == "CS2" && svc.ActiveKeyboard == "gamer - S3", svc.ActiveMouse + " / " + svc.ActiveKeyboard);
+		Check("no PC-Default profile is left", !svc.Store.Mouse.Any((MouseProfile p) => p.Name.StartsWith("PC-Default")) && !svc.Games.Any((GameRule g) => (g.Profile ?? "").StartsWith("PC-Default")));
+		Check("starting profile is CS2", svc.DefaultMouse == "CS2" && svc.ActiveMouse == "CS2", svc.ActiveMouse);
 		GameRule cs2 = svc.Games.FirstOrDefault((GameRule g) => g.Profile == "CS2");
-		Check("CS2 game rule: cs2.exe with keyboard profile gamer - S3", cs2 != null && cs2.Exes.Contains("cs2.exe") && cs2.KeyboardProfile == "gamer - S3");
-		Check("no other game forces a keyboard profile that does not exist", svc.Games.All((GameRule g) => string.IsNullOrEmpty(g.KeyboardProfile) || svc.Store.Keyboard.Any((KbProfile p) => p.Name == g.KeyboardProfile)));
+		Check("CS2 game rule: cs2.exe", cs2 != null && cs2.Exes.Contains("cs2.exe"));
+		Check("no keyboard profile is left in the loaded data", svc.Store.MigrationVersion == DataMigrations.CurrentVersion && svc.Store.ExtraData?.ContainsKey("Keyboard") != true && svc.Games.All((GameRule g) => g.ExtraData?.ContainsKey("KeyboardProfile") != true));
 		TrayFlyout fly = new TrayFlyout(svc, new Point(600, 400));
 		((Control)fly).Show();
 		Pump(400);
 		DarkCombo m = fly.MouseCombo;
-		DarkCombo k = fly.KeyboardCombo;
+		Toggle next = fly.AutoToggle;
 		Check("flyout opens", ((Control)fly).Visible && !((Control)fly).IsDisposed);
 		Check("mouse list: all profiles, CS2 selected, no PC-Default", m.Items.Count == svc.Store.Mouse.Count && (string)m.SelectedItem == "CS2" && !m.Items.Any((object i) => ((string)i).StartsWith("PC-Default")), $"{m.Items.Count} profiles, shows {m.SelectedItem}");
-		Check("keyboard list: (none) first, gamer - S3 selected", (string)k.Items[0] == "(none)" && (string)k.SelectedItem == "gamer - S3" && k.Items.Count == svc.Store.Keyboard.Count + 1, string.Join(" | ", k.Items));
 		ClickCombo(m);
 		Check("clicking the mouse box opens the list inside the panel (no separate window)", m.IsOpen && m.TestList != null && (object)((Control)m.TestList).FindForm() == fly);
 		Check("the open list stays inside the panel", m.TestList != null && ((Control)fly).ClientRectangle.Contains(((Control)m.TestList).Parent.Bounds), (m.TestList == null) ? "" : $"list {((Control)m.TestList).Parent.Bounds}, panel {((Control)fly).ClientRectangle}");
@@ -202,30 +201,10 @@ internal static class UiTests
 		Check("the list closes and the panel stays open after a pick", !m.IsOpen && ((Control)fly).Visible && !((Control)fly).IsDisposed);
 		Check("the mouse box shows the pick", (string)m.SelectedItem == "Valorant");
 		Snap((Form)(object)fly, picture, "_picked");
-		ClickCombo(k);
-		Check("clicking the keyboard box opens its list", k.IsOpen && k.TestList != null && (object)((Control)k.TestList).FindForm() == fly);
-		ClickRow(k, "(none)");
-		if (svc.ActiveKeyboard != "")
-		{
-			Console.WriteLine("NOTE  a posted click on the list row did not register on the hidden desktop; using the row's pick handler instead");
-			k.TestPick(0);
-			Pump(150);
-		}
-		Check("keyboard: picking (none) removes the keyboard profile", svc.ActiveKeyboard == "" && (string)k.SelectedItem == "(none)" && !k.IsOpen && ((Control)fly).Visible, "[" + svc.ActiveKeyboard + "]");
-		ClickCombo(k);
-		ClickRow(k, "gamer - S3");
-		if (svc.ActiveKeyboard != "gamer - S3")
-		{
-			k.TestPick(k.Items.IndexOf("gamer - S3"));
-			Pump(150);
-		}
-		Check("keyboard: picking gamer - S3 selects it", svc.ActiveKeyboard == "gamer - S3" && (string)k.SelectedItem == "gamer - S3" && ((Control)fly).Visible, svc.ActiveKeyboard);
 		ClickCombo(m);
 		bool openedMouse = m.IsOpen;
-		ClickCombo(k);
-		Check("opening the keyboard list closes the mouse list", openedMouse && !m.IsOpen && k.IsOpen);
-		ClickCombo(k);
-		Check("clicking the open box again closes it (and does not reopen it)", !k.IsOpen);
+		ClickCombo(m);
+		Check("clicking the open box again closes it (and does not reopen it)", openedMouse && !m.IsOpen);
 		ClickCombo(m);
 		Click((Control)(object)fly, Theme.Px(150), Theme.Px(30));
 		Check("clicking elsewhere on the panel closes the list; the panel stays", !m.IsOpen && ((Control)fly).Visible && !((Control)fly).IsDisposed);
@@ -242,16 +221,16 @@ internal static class UiTests
 			PostMessage(m.TestList.Handle, 256, 9, IntPtr.Zero);
 			Pump(100);
 		}
-		Check("Tab closes the list and goes on to the next control", !m.IsOpen && k.Focused && fly.Visible);
+		Check("Tab closes the list and goes on to the next control", !m.IsOpen && next.Focused && fly.Visible);
 		ClickCombo(m);
 		bool wasOpen = m.IsOpen;
-		k.Focus();
+		next.Focus();
 		Pump(100);
-		Check("the list closes when the focus moves away", wasOpen && !m.IsOpen && k.Focused, $"was open {wasOpen}, open {m.IsOpen}, focus moved {k.Focused}");
-		svc.ApplyNames("Overwatch", "", inGame: true);
+		Check("the list closes when the focus moves away", wasOpen && !m.IsOpen && next.Focused, $"was open {wasOpen}, open {m.IsOpen}, focus moved {next.Focused}");
+		svc.ApplyNames("Overwatch", inGame: true);
 		Pump(250);
-		Check("boxes follow a change made elsewhere", (string)m.SelectedItem == "Overwatch" && (string)k.SelectedItem == "(none)", $"{m.SelectedItem} / {k.SelectedItem}");
-		svc.ApplyNames("CS2", "gamer - S3", inGame: true);
+		Check("the box follows a change made elsewhere", (string)m.SelectedItem == "Overwatch", $"{m.SelectedItem}");
+		svc.ApplyNames("CS2", inGame: true);
 		Pump(250);
 		ClickCombo(m);
 		Pump(150);

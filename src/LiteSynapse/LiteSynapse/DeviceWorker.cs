@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace LiteSynapse;
 
-// Pending work by kind ("mouse", "kb", "prewrite", ...). Posting a kind again replaces what was waiting
+// Pending work by kind ("mouse", "devices", "prewrite", ...). Posting a kind again replaces what was waiting
 // for that kind, so only the latest request of each kind ever runs. A request can be due later (for
 // example the desktop restore 3 s after a game left the foreground); posting the same kind again
 // before then cancels it. Times are plain numbers (milliseconds) so this can be tested without a clock.

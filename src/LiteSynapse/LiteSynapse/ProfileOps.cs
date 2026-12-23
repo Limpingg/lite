@@ -28,9 +28,6 @@ internal static class ProfileOps
 
 	public static readonly int[] PollingRates = new int[3] { 125, 500, 1000 };
 
-	// Keys that can run a macro (keyboard profiles).
-	public static readonly string[] MacroKeys = new string[4] { "KEY_UP_ARROW", "KEY_DOWN_ARROW", "KEY_LEFT_ARROW", "KEY_RIGHT_ARROW" };
-
 	// Modifier names, in the order they are stored.
 	public static readonly string[] Modifiers = new string[8]
 	{
@@ -41,12 +38,11 @@ internal static class ProfileOps
 	private static readonly char[] BadFileChars = "<>:\"/\\|?*".ToCharArray();
 
 	// Everything a row of the Linked games page shows, as one text to compare.
-	public static string GamesState(IEnumerable<GameRule> games, IEnumerable<KbProfile> keyboards)
+	public static string GamesState(IEnumerable<GameRule> games)
 	{
 		return JsonSerializer.Serialize(new
 		{
-			keyboards = keyboards.Select(k => k.Name),
-			games = games.Select(g => new { g.Profile, g.KeyboardProfile, g.HasAntiCheat, g.Exes })
+			games = games.Select(g => new { g.Profile, g.HasAntiCheat, g.Exes })
 		});
 	}
 
@@ -95,11 +91,6 @@ internal static class ProfileOps
 		return s.Mouse.FirstOrDefault(p => p != null && p.Name == name) ?? throw new OpError($"No mouse profile named \"{name}\".");
 	}
 
-	public static KbProfile FindKeyboard(ProfileStore s, string name)
-	{
-		return s.Keyboard.FirstOrDefault(p => p != null && p.Name == name) ?? throw new OpError($"No keyboard profile named \"{name}\".");
-	}
-
 	// ---- Add, duplicate, rename, delete, reset -------------------------------------------------------------
 
 	// A new mouse profile with the DPI and polling rate of 'template' (the active profile), no remaps.
@@ -131,24 +122,6 @@ internal static class ProfileOps
 		return p;
 	}
 
-	public static KbProfile AddKeyboard(ProfileStore s, string name, KbProfile template)
-	{
-		name = CleanName(name, "Profile name");
-		if (NameTaken(s.Keyboard.Select(p => p?.Name), name))
-		{
-			throw new OpError($"A keyboard profile named \"{name}\" already exists.");
-		}
-		KbProfile p = new KbProfile
-		{
-			Name = name,
-			Brightness = template?.Brightness ?? 100,
-			Effect = template?.Effect ?? "static",
-			EffectSpeed = template?.EffectSpeed ?? 2
-		};
-		s.Keyboard = new List<KbProfile>(s.Keyboard) { p };
-		return p;
-	}
-
 	// A copy named "X copy" (or "X copy 2", ...), placed right after the original.
 	public static MouseProfile DuplicateMouse(ProfileStore s, string name)
 	{
@@ -158,17 +131,6 @@ internal static class ProfileOps
 		List<MouseProfile> list = s.Mouse.ToList();
 		list.Insert(list.IndexOf(src) + 1, copy);
 		s.Mouse = list;
-		return copy;
-	}
-
-	public static KbProfile DuplicateKeyboard(ProfileStore s, string name)
-	{
-		KbProfile src = FindKeyboard(s, name);
-		KbProfile copy = Clone(src);
-		copy.Name = CopyName(s.Keyboard.Select(p => p?.Name), src.Name);
-		List<KbProfile> list = s.Keyboard.ToList();
-		list.Insert(list.IndexOf(src) + 1, copy);
-		s.Keyboard = list;
 		return copy;
 	}
 
@@ -204,29 +166,6 @@ internal static class ProfileOps
 		return to;
 	}
 
-	public static string RenameKeyboard(ProfileStore s, List<GameRule> games, string from, string to)
-	{
-		KbProfile p = FindKeyboard(s, from);
-		to = CleanName(to, "New name");
-		if (to == from)
-		{
-			return to;
-		}
-		if (NameTaken(s.Keyboard.Select(x => x?.Name), to, from))
-		{
-			throw new OpError($"A keyboard profile named \"{to}\" already exists.");
-		}
-		p.Name = to;
-		foreach (GameRule g in games)
-		{
-			if (g.KeyboardProfile == from)
-			{
-				g.KeyboardProfile = to;
-			}
-		}
-		return to;
-	}
-
 	// Removes the profile and its game rules. The caller refuses the starting profile first.
 	public static void DeleteMouse(ProfileStore s, List<GameRule> games, string name)
 	{
@@ -235,29 +174,10 @@ internal static class ProfileOps
 		games.RemoveAll(g => g.Profile == name);
 	}
 
-	// Removes the profile; game rules that used it switch no keyboard profile any more.
-	public static void DeleteKeyboard(ProfileStore s, List<GameRule> games, string name)
-	{
-		FindKeyboard(s, name);
-		s.Keyboard = s.Keyboard.Where(p => p != null && p.Name != name).ToList();
-		foreach (GameRule g in games)
-		{
-			if (g.KeyboardProfile == name)
-			{
-				g.KeyboardProfile = "";
-			}
-		}
-	}
-
-	// Mouse: clears the button remaps. Keyboard: clears the macro keys.
+	// Clears the button remaps.
 	public static void ResetMouse(MouseProfile p)
 	{
 		p.Buttons = new Dictionary<string, KeyTarget>();
-	}
-
-	public static void ResetKeyboard(KbProfile p)
-	{
-		p.MacroKeys = new Dictionary<string, string>();
 	}
 
 	// ---- Mouse performance and buttons ---------------------------------------------------------------------
@@ -429,43 +349,6 @@ internal static class ProfileOps
 		return string.Equals(a.Effect, b.Effect, StringComparison.OrdinalIgnoreCase) && string.Equals(a.Color, b.Color, StringComparison.OrdinalIgnoreCase) && a.Brightness == b.Brightness;
 	}
 
-	// ---- Keyboard ------------------------------------------------------------------------------------------
-
-	public static void SetKbEffect(KbProfile p, string effect, int speed)
-	{
-		string e = KbLighting.Effects.FirstOrDefault(x => string.Equals(x, effect, StringComparison.OrdinalIgnoreCase))
-			?? throw new OpError($"The BlackWidow Lite has no \"{effect}\" effect. Use off, static or breathing.");
-		if (speed < 1 || speed > 3)
-		{
-			throw new OpError("Effect speed must be 1, 2 or 3.");
-		}
-		p.Effect = e;
-		p.EffectSpeed = speed;
-	}
-
-	// macro "" removes the macro from that key.
-	public static void SetMacroKey(ProfileStore s, KbProfile p, string key, string macro)
-	{
-		if (Array.IndexOf(MacroKeys, key) < 0)
-		{
-			throw new OpError("Only the arrow keys can run macros.");
-		}
-		Dictionary<string, string> keys = new Dictionary<string, string>(p.MacroKeys ?? new Dictionary<string, string>());
-		if (string.IsNullOrEmpty(macro))
-		{
-			keys.Remove(key);
-		}
-		else
-		{
-			if (!s.Macros.Any(m => m?.Name == macro))
-			{
-				throw new OpError($"No macro named \"{macro}\".");
-			}
-			keys[key] = macro;
-		}
-		p.MacroKeys = keys;
-	}
-
 	// ---- Games ---------------------------------------------------------------------------------------------
 
 	// Program file names as game rules match them: "C:\Games\cs2.exe" -> "cs2.exe", "cs2" -> "cs2.exe".
@@ -565,26 +448,6 @@ internal static class ProfileOps
 		return rule;
 	}
 
-	// keyboardProfile "" = the game switches no keyboard profile.
-	public static void SetGameKeyboard(ProfileStore s, List<GameRule> games, string profile, string keyboardProfile)
-	{
-		if (FindGame(games, profile) == null)
-		{
-			throw new OpError($"\"{profile}\" is not linked to a game.");
-		}
-		if (!string.IsNullOrEmpty(keyboardProfile))
-		{
-			FindKeyboard(s, keyboardProfile);
-		}
-		foreach (GameRule g in games)
-		{
-			if (g != null && g.Profile == profile)
-			{
-				g.KeyboardProfile = keyboardProfile ?? "";
-			}
-		}
-	}
-
 	public static void RemoveGame(List<GameRule> games, string profile)
 	{
 		if (games.RemoveAll(g => g != null && g.Profile == profile) == 0)
@@ -644,7 +507,7 @@ internal static class ProfileOps
 		};
 	}
 
-	// Adds m, or replaces the macro called originalName. A rename also renames the keyboard profiles' macro keys.
+	// Adds m, or replaces the macro called originalName. A rename also points the mouse buttons that ran it at the new name.
 	public static void SaveMacro(ProfileStore s, string originalName, Macro m)
 	{
 		Macro old = null;
@@ -669,11 +532,11 @@ internal static class ProfileOps
 		s.Macros = list;
 		if (old != null && old.Name != m.Name)
 		{
-			ReplaceMacroKeys(s, old.Name, m.Name);
+			MacroEdit.ReplaceMacroButtons(s, old.Name, m.Name);
 		}
 	}
 
-	// Removes the macro and every key that ran it.
+	// Removes the macro; the mouse buttons that ran it go back to their default.
 	public static void DeleteMacro(ProfileStore s, string name)
 	{
 		if (!s.Macros.Any(x => x?.Name == name))
@@ -681,33 +544,7 @@ internal static class ProfileOps
 			throw new OpError($"No macro named \"{name}\".");
 		}
 		s.Macros = s.Macros.Where(x => x != null && x.Name != name).ToList();
-		ReplaceMacroKeys(s, name, null);
-	}
-
-	// Points macro keys that run 'from' to 'to' (null = removes them).
-	private static void ReplaceMacroKeys(ProfileStore s, string from, string to)
-	{
-		MacroEdit.ReplaceMacroButtons(s, from, to);
-		foreach (KbProfile kp in s.Keyboard)
-		{
-			if (kp?.MacroKeys == null || !kp.MacroKeys.ContainsValue(from))
-			{
-				continue;
-			}
-			Dictionary<string, string> keys = new Dictionary<string, string>();
-			foreach (KeyValuePair<string, string> kv in kp.MacroKeys)
-			{
-				if (kv.Value != from)
-				{
-					keys[kv.Key] = kv.Value;
-				}
-				else if (to != null)
-				{
-					keys[kv.Key] = to;
-				}
-			}
-			kp.MacroKeys = keys;
-		}
+		MacroEdit.ReplaceMacroButtons(s, name, null);
 	}
 
 	// ---- Misc ----------------------------------------------------------------------------------------------

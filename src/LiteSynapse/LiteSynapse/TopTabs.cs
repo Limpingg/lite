@@ -9,6 +9,7 @@ namespace LiteSynapse;
 
 internal class TopTabs : Control
 {
+	// By tab number. An entry without a caption is no tab: it is never drawn, hit or put in Order (see TabOrder).
 	public (string text, string glyph)[] Items = Array.Empty<(string, string)>();
 
 	public int Selected;
@@ -113,28 +114,29 @@ internal class TopTabs : Control
 		e.Handled = true;
 	}
 
-	// The order list last checked, so a hit test or a paint does not rebuild it with LINQ every time.
+	// The order list last checked, and the tabs it was checked for, so a hit test or a paint does not rebuild it
+	// every time.
 	private List<int> normalized;
+
+	private (string text, string glyph)[] normalizedFor;
 
 	private void Normalize()
 	{
-		if (ReferenceEquals(normalized, Order) && Order.Count == Items.Length)
+		if (normalized != null && ReferenceEquals(normalized, Order) && ReferenceEquals(normalizedFor, Items) && Order.Count == tabCount)
 		{
 			return;
 		}
-		List<int> o = (Order ?? new List<int>()).Where((int num) => num >= 0 && num < Items.Length).Distinct().ToList();
-		for (int i = 0; i < Items.Length; i++)
-		{
-			if (!o.Contains(i))
-			{
-				o.Add(i);
-			}
-		}
+		List<int> o = TabOrder.Clean(Order, Items);
 		Order = o;
 		normalized = o;
+		normalizedFor = Items;
+		tabCount = o.Count;
 	}
 
-	// Each tab is its glyph, its caption and some padding. With seven tabs that can be wider than the window
+	// How many of Items are tabs.
+	private int tabCount;
+
+	// Each tab is its glyph, its caption and some padding. With all the tabs that can be wider than the window
 	// at the minimum size, or at a display scale above 100% where the text grows and the window does not -
 	// and this row has no wrap and no scroll, so an overflowing tab was simply clipped off the right edge.
 	// When the total does not fit, the padding is squeezed down to a floor before anything is cut.
@@ -160,7 +162,7 @@ internal class TopTabs : Control
 		if (!ReferenceEquals(measuredFor, Items))
 		{
 			Font tf = Theme.P(9.5f, (FontStyle)0);
-			textWidths = Items.Select(((string text, string glyph) i) => Tx.Measure(i.text.ToUpperInvariant(), tf).Width).ToArray();
+			textWidths = Items.Select(((string text, string glyph) i) => (i.text == null) ? 0f : Tx.Measure(i.text.ToUpperInvariant(), tf).Width).ToArray();
 			measuredFor = Items;
 			layout = null;
 		}
@@ -182,8 +184,10 @@ internal class TopTabs : Control
 			float glyph = Theme.Px(46f);
 			float padding = Theme.Px(18f);
 			float minPadding = Theme.Px(4f);
-			float[] w = text.Select((float t) => glyph + t + padding).ToArray();
-			float available = base.Width - Theme.Px(8f) - Theme.Px(4f) * Math.Max(0, Items.Length - 1);
+			// An entry that is no tab takes no room.
+			int tabs = Items.Count(((string text, string glyph) i) => i.text != null);
+			float[] w = text.Select((float t, int i) => (Items[i].text == null) ? 0f : glyph + t + padding).ToArray();
+			float available = base.Width - Theme.Px(8f) - Theme.Px(4f) * Math.Max(0, tabs - 1);
 			float total = w.Sum();
 			if (available <= 0f || total <= available)
 			{
@@ -191,8 +195,8 @@ internal class TopTabs : Control
 			}
 			// Take the overflow out of the padding, evenly, no further than the floor.
 			float over = total - available;
-			float give = Math.Min(over / Math.Max(1, Items.Length), padding - minPadding);
-			return text.Select((float t) => glyph + t + padding - give).ToArray();
+			float give = Math.Min(over / Math.Max(1, tabs), padding - minPadding);
+			return text.Select((float t, int i) => (Items[i].text == null) ? 0f : glyph + t + padding - give).ToArray();
 		}
 		finally
 		{
@@ -266,7 +270,7 @@ internal class TopTabs : Control
 				if (base.Focused && base.Enabled)
 				{
 					int fi = (focusIdx >= 0) ? focusIdx : Selected;
-					if (fi >= 0 && fi < Items.Length)
+					if (Order.Contains(fi))
 					{
 						Theme.FocusRing(g, new RectangleF(xs[fi], Theme.Px(3f), w[fi], base.Height - Theme.Px(4f)), Theme.Px(6f));
 					}
@@ -286,7 +290,8 @@ internal class TopTabs : Control
 		Normalize();
 		float[] w = Widths();
 		float[] xs = Lefts(w);
-		for (int i = 0; i < Items.Length; i++)
+		// The tabs only: an entry that is no tab has no place.
+		foreach (int i in Order)
 		{
 			if ((float)pt.X >= xs[i] && (float)pt.X <= xs[i] + w[i])
 			{
