@@ -128,6 +128,10 @@ internal static class Native
 	[DllImport("user32")]
 	private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
 
+	// Whether a window is inside another, at any depth.
+	[DllImport("user32")]
+	public static extern bool IsChild(nint parent, nint window);
+
 	[DllImport("user32", EntryPoint = "SendMessageW")]
 	private static extern nint SendMessage(nint h, int message, nint w, nint l);
 

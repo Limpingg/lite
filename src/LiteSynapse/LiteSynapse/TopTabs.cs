@@ -7,12 +7,26 @@ using System.Windows.Forms;
 
 namespace LiteSynapse;
 
-internal class TopTabs : Control
+internal class TopTabs : Control, ILooks
 {
 	// By tab number. An entry without a caption is no tab: it is never drawn, hit or put in Order (see TabOrder).
 	public (string text, string glyph)[] Items = Array.Empty<(string, string)>();
 
-	public int Selected;
+	// Setting it asks for a new drawing by itself, and only when it changes.
+	public int Selected
+	{
+		get => selected;
+		set
+		{
+			if (selected != value)
+			{
+				selected = value;
+				base.Invalidate();
+			}
+		}
+	}
+
+	private int selected;
 
 	public List<int> Order = new List<int>();
 
@@ -30,6 +44,77 @@ internal class TopTabs : Control
 	public event Action Changed;
 
 	public event Action OrderChanged;
+
+	// ---- Looks (Retained) ---------------------------------------------------------------------------------
+
+	// Everything the drawing shows, as one number: the chosen tab, the one under the mouse, the one with the keyboard ring
+	// and the order of the tabs. Four bits each, plus one. A tab that is being dragged follows the mouse, and that has no number.
+	public long Look => dragging ? -1 : LookOf(Selected, hover, Ring(Selected));
+
+	// As it will look with another tab chosen and nothing else changed.
+	public long LookWith(int chosen)
+	{
+		return dragging ? -1 : LookOf(chosen, hover, Ring(chosen));
+	}
+
+	// The mouse is on one of the tabs.
+	public bool Hovered => hover >= 0;
+
+	// As it looks after a click on a tab: the mouse is on it, and so is the keyboard.
+	public long LookClicked(int chosen)
+	{
+		return LookOf(chosen, chosen, base.Enabled ? chosen : -1);
+	}
+
+	// As it looks with the mouse and the keyboard somewhere else.
+	public long LookAlone(int chosen)
+	{
+		return LookOf(chosen, -1, -1);
+	}
+
+	// The tab under the mouse changes with every move across the bar: enough for those and the ones a click leads to.
+	public int Pictures => 8;
+
+	private long pretend = -1;
+
+	public void As(long look, Action draw)
+	{
+		pretend = look;
+		try
+		{
+			draw();
+		}
+		finally
+		{
+			pretend = -1;
+		}
+	}
+
+	private int Ring(int chosen)
+	{
+		if (!base.Focused || !base.Enabled)
+		{
+			return -1;
+		}
+		int fi = (focusIdx >= 0) ? focusIdx : chosen;
+		return Order.Contains(fi) ? fi : -1;
+	}
+
+	private long LookOf(int chosen, int under, int ring)
+	{
+		long look = (long)((chosen + 1) & 15) | (long)((under + 1) & 15) << 4 | (long)((ring + 1) & 15) << 8;
+		int at = 12;
+		foreach (int i in Order)
+		{
+			if (at > 56)
+			{
+				break;
+			}
+			look |= (long)((i + 1) & 15) << at;
+			at += 4;
+		}
+		return look;
+	}
 
 	public TopTabs()
 	{
@@ -110,7 +195,10 @@ internal class TopTabs : Control
 		default:
 			return;
 		}
-		base.Invalidate();
+		if (fi != focusIdx)
+		{
+			base.Invalidate();
+		}
 		e.Handled = true;
 	}
 
@@ -233,15 +321,24 @@ internal class TopTabs : Control
 			Font gf = Theme.P(8.5f, (FontStyle)1);
 			try
 			{
+				// What it shows: as it is, or as Retained asks for it (As).
+				int chosen = Selected, under = hover, ring = Ring(Selected), up = dragging ? downIdx : -1;
+				if (pretend >= 0)
+				{
+					chosen = (int)(pretend & 15) - 1;
+					under = (int)(pretend >> 4 & 15) - 1;
+					ring = (int)(pretend >> 8 & 15) - 1;
+					up = -1;
+				}
 				foreach (int i in Order)
 				{
 					float x = xs[i];
 					RectangleF r = new RectangleF(x, Theme.Px(3), w[i], base.Height - Theme.Px(4));
-					bool lifted = dragging && i == downIdx;
-					bool sel = i == Selected;
+					bool lifted = i == up;
+					bool sel = i == chosen;
 					// The selected tab is a soft raised surface with a short accent bar along its bottom, the way
 					// Windows 11 marks the current page; the tab under the pointer gets the surface alone.
-					if (sel || lifted || i == hover)
+					if (sel || lifted || i == under)
 					{
 						using GraphicsPath p = Theme.Round(r, Theme.Px(6f));
 						using SolidBrush fb = new SolidBrush(lifted ? Color.FromArgb(40, 40, 40) : (sel ? Theme.Deep : Theme.Hover));
@@ -266,17 +363,13 @@ internal class TopTabs : Control
 						((IDisposable)gb)?.Dispose();
 					}
 					Tx.Center(g, Items[i].glyph, gf, Color.Black, new RectangleF(cx - Theme.Px(11f), cy - Theme.Px(11f), Theme.Px(22f), Theme.Px(22f)));
-					Tx.Left(g, Items[i].text.ToUpperInvariant(), f, (i == Selected || i == hover) ? Color.White : Color.FromArgb(205, 205, 205), new RectangleF(x + Theme.Px(42f), 0f, w[i] - Theme.Px(44f), base.Height));
+					Tx.Left(g, Items[i].text.ToUpperInvariant(), f, (i == chosen || i == under) ? Color.White : Color.FromArgb(205, 205, 205), new RectangleF(x + Theme.Px(42f), 0f, w[i] - Theme.Px(44f), base.Height));
 				}
-				if (base.Focused && base.Enabled)
+				if (ring >= 0 && Order.Contains(ring))
 				{
-					int fi = (focusIdx >= 0) ? focusIdx : Selected;
-					if (Order.Contains(fi))
-					{
-						// Along the tab's edge, as it always was: further in, it would run into the green bar.
-						using GraphicsPath ring = Theme.Round(new RectangleF(xs[fi], Theme.Px(3), w[fi], base.Height - Theme.Px(4)), Theme.Px(6f));
-						Theme.FocusRing(g, ring);
-					}
+					// Along the tab's edge, as it always was: further in, it would run into the green bar.
+					using GraphicsPath edge = Theme.Round(new RectangleF(xs[ring], Theme.Px(3), w[ring], base.Height - Theme.Px(4)), Theme.Px(6f));
+					Theme.FocusRing(g, edge);
 				}
 			}
 			finally
@@ -287,6 +380,16 @@ internal class TopTabs : Control
 		{
 		}
 	}
+
+#if UISTRESS
+	// For the bench: the middle of a tab, to click on.
+	internal Point Middle(int tab)
+	{
+		Normalize();
+		float[] w = Widths();
+		return new Point((int)(Lefts(w)[tab] + w[tab] / 2f), base.Height / 2);
+	}
+#endif
 
 	private int Hit(Point pt)
 	{
@@ -412,7 +515,7 @@ internal class TopTabs : Control
 
 	protected override void OnMouseLeave(EventArgs e)
 	{
-		if (!dragging)
+		if (!dragging && hover != -1)
 		{
 			hover = -1;
 			base.Invalidate();

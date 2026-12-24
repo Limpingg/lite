@@ -27,6 +27,9 @@ internal class GreenSlider : Control
 	// The arrow keys moved the value and it is not committed yet.
 	private bool keyMoved;
 
+	// Moved with a key that is still down: the new value is not saved yet, and must not be loaded over.
+	public bool Unsaved => keyMoved;
+
 	public int Value
 	{
 		get

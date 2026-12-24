@@ -150,9 +150,21 @@ internal static class Program
 			return UiTests.Run((args.Length >= 2) ? args[1] : null);
 		}
 #if UISTRESS
+		if (args.Length >= 3 && args[0] == "uifollow")
+		{
+			return UiStress.Follow(int.Parse(args[1]), int.Parse(args[2]), (args.Length >= 4) ? args[3] : "");
+		}
+		if (args.Length >= 2 && args[0] == "uigdi")
+		{
+			return UiStress.Gdi(int.Parse(args[1]), (args.Length >= 3) ? args[2] : "");
+		}
 		if (args.Length >= 2 && args[0] == "uibench")
 		{
-			return UiStress.Bench(int.Parse(args[1]));
+			return UiStress.Bench(int.Parse(args[1]), (args.Length >= 3) ? args[2] : "");
+		}
+		if (args.Length >= 3 && args[0] == "uiperson")
+		{
+			return UiStress.Person(int.Parse(args[1]), int.Parse(args[2]));
 		}
 		if (args.Length >= 4 && args[0] == "uistress")
 		{

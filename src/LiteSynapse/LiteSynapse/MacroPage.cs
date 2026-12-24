@@ -91,16 +91,21 @@ internal sealed class MacroPage : Panel
 
 		lblBinds.AutoSize = false;
 		lblBinds.Dock = (DockStyle)2; // Bottom
-		void FitNote()
+		// As high as its text needs at the width it has. When the card changes size the note is fitted before the card
+		// places what is in it, for the width it is about to get (the card's inside: everything in it is docked above or
+		// below). Fitted after it was placed, it kept its old top edge until something else moved: a card does not place
+		// its controls again for a change made while it is placing them, so after the window was maximised the note sat
+		// a line too high.
+		void FitNote(int width)
 		{
-			int h = TextRenderer.MeasureText(lblBinds.Text, lblBinds.Font, new Size(Math.Max(Theme.Px(100), lblBinds.Width), 0), TextFormatFlags.WordBreak).Height + Theme.Px(10);
+			int h = TextRenderer.MeasureText(lblBinds.Text, lblBinds.Font, new Size(Math.Max(Theme.Px(100), width), 0), TextFormatFlags.WordBreak).Height + Theme.Px(10);
 			if (lblBinds.Height != h)
 			{
 				lblBinds.Height = h;
 			}
 		}
-		lblBinds.TextChanged += (object _, EventArgs _) => FitNote();
-		lblBinds.SizeChanged += (object _, EventArgs _) => FitNote();
+		lblBinds.TextChanged += (object _, EventArgs _) => FitNote(lblBinds.Width);
+		((Control)right).Layout += (object _, LayoutEventArgs _) => FitNote(((Control)right).DisplayRectangle.Width);
 		lblBinds.ForeColor = Theme.Dim;
 		lblBinds.BackColor = Color.Transparent;
 		lblBinds.Font = Theme.P(9.5f, (FontStyle)0);

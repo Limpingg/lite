@@ -14,11 +14,15 @@ namespace LiteSynapse;
 // A kept picture is used only while nothing its drawing looks at has changed. Most changes the control reports itself
 // (Invalidated, and the events taken in the constructor). What it is never told is compared every time, see Unchanged:
 // its size, the colour it lies on, what is under a see-through control, and the settings of Windows.
-internal sealed class Retained : NativeWindow
+//
+// The whole window as one picture, and that picture shown before a page change is done, are in RetainedWindow.cs.
+internal sealed partial class Retained : NativeWindow
 {
 	private const int WmPaint = 0x000F;
 
 	private const int WmEraseBackground = 0x0014;
+
+	private const int WmWindowPosChanging = 0x0046;
 
 	private readonly Control control;
 
@@ -28,10 +32,14 @@ internal sealed class Retained : NativeWindow
 
 	private int height;
 
-	// Counts the drawings of all controls: a different number is a different picture.
+	// Counts the drawings of all controls.
 	private static long drawings;
 
+	// The picture as one number, made from its pixels and its size: the same number is the same picture, whenever it was
+	// drawn. Worked out when it is first asked for, see Number.
 	private long drawing;
+
+	private bool numbered;
 
 	// Nothing the control knows of has changed since the picture was made.
 	private bool current;
@@ -60,18 +68,59 @@ internal sealed class Retained : NativeWindow
 
 	private string showed;
 
+	// A control whose every look has a number (ILooks): the look its picture shows, and the pictures of the looks and
+	// sizes it had before. Back in one of those, with nothing else about it changed, that picture is its picture again.
+	private readonly ILooks looks;
+
+	private long look;
+
+	// Nothing but its look and its size has changed since its picture was made: the pictures put aside are still right.
+	private bool sound;
+
+	private List<Spare> spares;
+
+	private sealed class Spare
+	{
+		public long Look;
+
+		public int W, H;
+
+		// 0: only its number is still known, which is enough to tell that a picture of the window with it in is right.
+		public nint Picture;
+
+		public long Number;
+
+		public long Used;
+	}
+
+	private const int MostSpares = 40;
+
 	private Retained(Control control)
 	{
 		this.control = control;
 		showing = control as IShowing;
-		control.Invalidated += (object _, InvalidateEventArgs _) => current = false;
+		looks = (showing == null && control.BackColor.A == 255) ? control as ILooks : null;
+		control.Invalidated += (object _, InvalidateEventArgs _) => Changed();
 		// A drawing may show these, and WinForms asks for no new drawing when they change: the text of a control that is
 		// not a Label, whether the keyboard is on the control (the green ring), and its mouse pointer (a card that can be clicked).
-		EventHandler changed = (object _, EventArgs _) => current = false;
+		EventHandler changed = (object _, EventArgs _) => Changed();
 		control.TextChanged += changed;
 		control.GotFocus += changed;
 		control.LostFocus += changed;
 		control.CursorChanged += changed;
+		if (looks != null)
+		{
+			// What a look does not name.
+			EventHandler other = (object _, EventArgs _) =>
+			{
+				sound = false;
+				Changed();
+			};
+			control.EnabledChanged += other;
+			control.FontChanged += other;
+			control.ForeColorChanged += other;
+			control.BackColorChanged += other;
+		}
 		control.HandleCreated += (object _, EventArgs _) => Take();
 		control.Disposed += (object _, EventArgs _) => Forget();
 		if (control.IsHandleCreated)
@@ -80,9 +129,17 @@ internal sealed class Retained : NativeWindow
 		}
 	}
 
+	// The control has to be drawn again, or says so.
+	private void Changed()
+	{
+		current = false;
+		Stir();
+	}
+
 	private void Take()
 	{
 		current = false;
+		sound = false;
 		if (Handle != 0)
 		{
 			ReleaseHandle();
@@ -97,14 +154,17 @@ internal sealed class Retained : NativeWindow
 	private void Forget()
 	{
 		current = false;
+		sound = false;
+		numbered = false;
 		Drop();
+		ClearSpares();
 	}
 
 	private void Drop()
 	{
 		if (picture != 0)
 		{
-			DeleteObject(picture);
+			Free(picture);
 			picture = 0;
 		}
 	}
@@ -113,16 +173,286 @@ internal sealed class Retained : NativeWindow
 	// it is asked for on its own.
 	private void Release()
 	{
+		if (looks != null)
+		{
+			// The pictures of its looks are what makes going from one to another cost nothing.
+			return;
+		}
 		if (picture != 0 && width * height > 20000)
 		{
-#if UISTRESS
-			if (Judging && Unchanged())
+			if (Unchanged())
 			{
-				proof = Sum(Pixels(picture, width, height)) | 1;
-			}
+				// Its number stays, and tells what it showed.
+				Number();
+#if UISTRESS
+				if (Judging)
+				{
+					proof = Sum(Pixels(picture, width, height)) | 1;
+				}
 #endif
+			}
 			Drop();
 		}
+	}
+
+	// The number of the picture it has, or had before it was released. 0: there is none.
+	private long Number()
+	{
+		if (!numbered)
+		{
+			if (picture == 0)
+			{
+				return 0;
+			}
+			drawing = NumberOf(picture, width, height);
+			numbered = true;
+		}
+		return drawing;
+	}
+
+	// ---- Looks with numbers ------------------------------------------------------------------------------
+
+	private void ClearSpares()
+	{
+		if (spares != null)
+		{
+			foreach (Spare s in spares)
+			{
+				if (s.Picture != 0)
+				{
+					Free(s.Picture);
+				}
+			}
+			spares.Clear();
+		}
+	}
+
+	private Spare Find(long want, int w, int h)
+	{
+		if (spares != null)
+		{
+			foreach (Spare s in spares)
+			{
+				if (s.Look == want && s.W == w && s.H == h)
+				{
+					return s;
+				}
+			}
+		}
+		return null;
+	}
+
+	// The pictures put aside are still what the control would draw in those looks.
+	private bool Sound()
+	{
+		if (!sound || settings != windows)
+		{
+			return false;
+		}
+		Outside(out int colour, out _);
+		return colour == behind;
+	}
+
+	// The picture it has goes with those of the looks and sizes it had before. The control is left without one.
+	private void Aside()
+	{
+		spares ??= new List<Spare>();
+		Spare s = Find(look, width, height);
+		if (s == null)
+		{
+			s = new Spare { Look = look, W = width, H = height };
+			spares.Add(s);
+		}
+		else if (s.Picture != 0)
+		{
+			Free(s.Picture);
+		}
+		s.Number = Number();
+		s.Picture = picture;
+		s.Used = ++uses;
+		picture = 0;
+		numbered = false;
+		Trim();
+	}
+
+	// The pictures of the looks asked for least lately go first; their numbers stay a while longer.
+	private void Trim()
+	{
+		while (true)
+		{
+			Spare oldest = null;
+			int pictures = 0;
+			foreach (Spare s in spares)
+			{
+				if (s.Picture != 0)
+				{
+					pictures++;
+					if (oldest == null || s.Used < oldest.Used)
+					{
+						oldest = s;
+					}
+				}
+			}
+			// Always the one asked for last: it is about to be copied from.
+			if (pictures <= Math.Max(1, looks.Pictures))
+			{
+				break;
+			}
+			Free(oldest.Picture);
+			oldest.Picture = 0;
+		}
+		while (spares.Count > MostSpares)
+		{
+			Spare oldest = spares[0];
+			foreach (Spare s in spares)
+			{
+				if (s.Used < oldest.Used)
+				{
+					oldest = s;
+				}
+			}
+			if (oldest.Picture != 0)
+			{
+				Free(oldest.Picture);
+			}
+			spares.Remove(oldest);
+		}
+	}
+
+	// In a look and size it has a picture of, with nothing else about it changed: that picture is its picture again.
+	private void Adopt()
+	{
+		long now = looks.Look;
+		int w = control.Width, h = control.Height;
+		if (now < 0 || !Sound())
+		{
+			return;
+		}
+		if (now == look && w == width && h == height)
+		{
+			// It left the look its picture shows and came back, or was asked to draw the same again.
+			current = picture != 0 || numbered;
+			return;
+		}
+		Spare s = Find(now, w, h);
+		if (s == null)
+		{
+			return;
+		}
+		spares.Remove(s);
+		if (picture != 0 || numbered)
+		{
+			// With only its number, when the picture was given up: the number is what the pictures of pages go by.
+			Aside();
+		}
+		picture = s.Picture;
+		drawing = s.Number;
+		numbered = true;
+		look = now;
+		width = w;
+		height = h;
+		current = true;
+#if UISTRESS
+		proof = 0;
+#endif
+	}
+
+	// A picture of the control in a look it is not in, drawn now and put aside. The control is as big as the picture.
+	private Spare Make(long want, Spare into)
+	{
+		int w = control.Width, h = control.Height;
+		nint bitmap = (w > 0 && h > 0 && Handle != 0) ? NewPicture(w, h) : 0;
+		if (bitmap == 0)
+		{
+			return null;
+		}
+		nint memory = CreateCompatibleDC(0);
+		nint before = SelectObject(memory, bitmap);
+		looks.As(want, () =>
+		{
+			Message erase = Message.Create(Handle, WmEraseBackground, memory, 0);
+			base.WndProc(ref erase);
+			Message paint = Message.Create(Handle, WmPaint, memory, 0);
+			base.WndProc(ref paint);
+		});
+		SelectObject(memory, before);
+		DeleteDC(memory);
+		System.Threading.Interlocked.Increment(ref drawings);
+		if (into == null)
+		{
+			into = new Spare { Look = want, W = w, H = h };
+			(spares ??= new List<Spare>()).Add(into);
+		}
+		into.Number = NumberOf(bitmap, w, h);
+		into.Picture = bitmap;
+		into.Used = ++uses;
+		Trim();
+		return into;
+	}
+
+	// The number of its picture in a look, at a size: of the picture it has, or of one put aside. With draw, a picture
+	// that is missing is made now. 0: not known without drawing.
+	private long Number(long want, int w, int h, bool draw)
+	{
+		bool fits = w == control.Width && h == control.Height;
+		if (fits && want == looks.Look)
+		{
+			return (Unchanged() || (draw && Render())) ? Number() : 0;
+		}
+		if (!Sound())
+		{
+			// Its own picture first: the others go by it.
+			if (!draw || !Render() || !Sound())
+			{
+				return 0;
+			}
+		}
+		Spare s = Find(want, w, h);
+		if (s == null && draw && fits)
+		{
+			s = Make(want, null);
+		}
+		if (s == null)
+		{
+			return 0;
+		}
+		s.Used = ++uses;
+		return s.Number;
+	}
+
+	// The picture of a look at a size, to copy from. 0: there is none (and, without draw, none may be made).
+	private nint Bits(long want, int w, int h, bool draw)
+	{
+		bool fits = w == control.Width && h == control.Height;
+		if (fits && want == looks.Look)
+		{
+			return ((Unchanged() && picture != 0) || (draw && Render())) ? picture : 0;
+		}
+		if (!Sound())
+		{
+			return 0;
+		}
+		Spare s = Find(want, w, h);
+		if (s != null && s.Picture == 0 && draw && fits)
+		{
+			Make(want, s);
+		}
+		if (s == null || s.Picture == 0)
+		{
+			return 0;
+		}
+		s.Used = ++uses;
+		return s.Picture;
+	}
+
+	// A picture of the control in a look it may soon have, made ahead. True: it was made now.
+	public static bool Looks(Control c, long look)
+	{
+		if (!On || look < 0 || !all.TryGetValue(c, out Retained r) || r.looks == null || r.Handle == 0 || r.Bits(look, c.Width, c.Height, draw: false) != 0)
+		{
+			return false;
+		}
+		return r.Number(look, c.Width, c.Height, draw: true) != 0 && r.Bits(look, c.Width, c.Height, draw: true) != 0;
 	}
 
 	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, Retained> all = new();
@@ -143,6 +473,19 @@ internal sealed class Retained : NativeWindow
 		foreach (KeyValuePair<Control, Retained> one in all)
 		{
 			if (!one.Key.IsDisposed && !one.Key.InvokeRequired)
+			{
+				one.Value.Forget();
+			}
+		}
+	}
+
+	// The window closed: the pictures of its controls go now, not when the controls are collected.
+	public static void ForgetAll()
+	{
+		ForgetPages();
+		foreach (KeyValuePair<Control, Retained> one in all)
+		{
+			if (!one.Key.InvokeRequired)
 			{
 				one.Value.Forget();
 			}
@@ -202,14 +545,18 @@ internal sealed class Retained : NativeWindow
 			base.WndProc(ref m);
 			return;
 		}
+		if (m.Msg == WmWindowPosChanging && early != null)
+		{
+			NoCopy(m.LParam);
+		}
 		if (m.WParam == 0 && m.Msg == WmPaint && Paint())
 		{
 			m.Result = 0;
 			return;
 		}
-		if (m.Msg == WmEraseBackground && current)
+		if (m.Msg == WmEraseBackground && (current || early != null))
 		{
-			// The picture covers everything.
+			// The picture covers everything; and so does the picture of the next page while it is on the window.
 			m.Result = 1;
 			return;
 		}
@@ -237,7 +584,7 @@ internal sealed class Retained : NativeWindow
 	private bool Render()
 	{
 		int w = control.Width, h = control.Height;
-		if (w <= 0 || h <= 0 || Handle == 0)
+		if (w <= 0 || h <= 0 || Handle == 0 || !Placed())
 		{
 			return false;
 		}
@@ -246,10 +593,24 @@ internal sealed class Retained : NativeWindow
 		{
 			// Drawn again only because the picture was dropped: it still looks the same.
 			bool same = Unchanged();
+			if (looks != null)
+			{
+				long now = looks.Look;
+				if (now < 0 || !Sound())
+				{
+					// Something other than its look or its size changed: no picture of another look is right any more.
+					ClearSpares();
+				}
+				else if ((picture != 0 || numbered) && (now != look || w != width || h != height))
+				{
+					Aside();
+				}
+				look = now;
+			}
 			if (picture == 0 || w != width || h != height || settings != windows)
 			{
 				Drop();
-				picture = CreateCompatibleBitmap(screen, w, h);
+				picture = NewPicture(w, h);
 				if (picture == 0)
 				{
 					return false;
@@ -262,6 +623,7 @@ internal sealed class Retained : NativeWindow
 			nint before = SelectObject(memory, picture);
 			// Before drawing, so that a control that asks for another drawing while it draws gets it.
 			current = true;
+			sound = looks != null && look >= 0;
 			settings = windows;
 			through = control.BackColor.A != 255;
 			under = through ? control.Parent : null;
@@ -273,13 +635,14 @@ internal sealed class Retained : NativeWindow
 				{
 					underKept.Render();
 				}
-				underDrawing = underKept.drawing;
+				underDrawing = underKept.Number();
 			}
 			Outside(out behind, out covered);
 			showed = showing?.Showing();
 			if (!same)
 			{
-				drawing = System.Threading.Interlocked.Increment(ref drawings);
+				numbered = false;
+				System.Threading.Interlocked.Increment(ref drawings);
 			}
 #if UISTRESS
 			proof = 0;
@@ -299,318 +662,19 @@ internal sealed class Retained : NativeWindow
 		}
 	}
 
-	// ---- A whole page at once ----------------------------------------------------------------------------
-
-	// Puts everything in area on the screen in one copy, instead of having Windows ask a hundred controls in turn. What
-	// Windows itself draws (text boxes, lists, tables, scroll bars) is left to it. Drawing of area was paused.
-	public static void ShowAll(Control area, Control shown)
-	{
-		if (!On)
-		{
-			Native.ResumeDrawing(area.Handle);
-			return;
-		}
-		int w = area.ClientSize.Width, h = area.ClientSize.Height;
-		nint screen = (w > 0 && h > 0) ? GetDCEx(area.Handle, 0, FromCache) : 0;
-		if (screen == 0)
-		{
-			Native.ResumeDrawing(area.Handle);
-			return;
-		}
-		pages.TryGetValue(shown, out Page page);
-		Look(area, w, h);
-		bool same = page != null && page.Width == w && page.Height == h && page.Same(looking, seeing);
-		if (page == null || page.Width != w || page.Height != h)
-		{
-			page?.Forget();
-			pages.Remove(shown);
-			page = new Page { Picture = CreateCompatibleBitmap(screen, w, h), Width = w, Height = h, Area = area };
-			if (page.Picture == 0)
-			{
-				// No memory for it: the controls draw themselves.
-				ReleaseDC(area.Handle, screen);
-				Native.ResumeDrawing(area.Handle);
-				return;
-			}
-		}
-		nint memory = CreateCompatibleDC(screen);
-		List<Control> others = page.Others;
-		nint before = SelectObject(memory, page.Picture);
-		try
-		{
-			if (!same)
-			{
-				others.Clear();
-				Compose(area, memory, Memory(screen), new Rectangle(0, 0, w, h), Point.Empty, others, null, Point.Empty, Behind(area));
-				page.Look = looking.ToArray();
-				page.Seen = seeing.ToArray();
-				DropBig(area);
-			}
-			Native.ResumeDrawing(area.Handle, draw: false);
-			foreach ((Control _, Rectangle at) in Places(others, area))
-			{
-				ExcludeClipRect(screen, at.Left, at.Top, at.Right, at.Bottom);
-			}
-			BitBlt(screen, 0, 0, w, h, memory, 0, 0, SourceCopy);
-		}
-		finally
-		{
-			SelectObject(memory, before);
-			DeleteDC(memory);
-			ReleaseDC(area.Handle, screen);
-			Keep(shown, page);
-		}
-		Native.Drawn(area.Handle);
-		foreach (Control c in others)
-		{
-			Native.DrawAgain(c.Handle);
-		}
-		ScrollBars(area);
-	}
-
-	// A page as it was last put together. It is used again only if everything on it is where it was and looks as it did.
-	private sealed class Page
-	{
-		public nint Picture;
-
-		public int Width;
-
-		public int Height;
-
-		// What Look found when the picture was made.
-		public long[] Look;
-
-		public Control[] Seen;
-
-		public long Used;
-
-		public Control Area;
-
-		public readonly List<Control> Others = new List<Control>();
-
-		// Number by number: nothing else can pass for the same page.
-		public bool Same(List<long> look, List<Control> seen)
-		{
-			if (Picture == 0 || Look == null || Look.Length != look.Count || Seen.Length != seen.Count)
-			{
-				return false;
-			}
-			for (int i = 0; i < Look.Length; i++)
-			{
-				if (Look[i] != look[i])
-				{
-					return false;
-				}
-			}
-			for (int i = 0; i < Seen.Length; i++)
-			{
-				if (Seen[i] != seen[i])
-				{
-					return false;
-				}
-			}
-			return true;
-		}
-
-		public void Forget()
-		{
-			DeleteObject(Picture);
-			Picture = 0;
-			Look = null;
-		}
-	}
-
-	// Of the window on this thread.
-	[ThreadStatic]
-	private static Dictionary<Control, Page> pagesOfThread;
-
-	private static Dictionary<Control, Page> pages => pagesOfThread ??= new Dictionary<Control, Page>();
-
-	// Four bytes a pixel: about 30 MB, which is nearly every page of a normal window, or the last few of one that fills a 4K screen.
-	private const long MostPixels = 8_000_000;
-
-	private static void Keep(Control shown, Page page)
-	{
-		page.Used = ++uses;
-		pages[shown] = page;
-		// The ones not looked at for the longest time go first.
-		while (pages.Count > 1 && pages.Values.Sum((Page p) => (long)p.Width * p.Height) > MostPixels)
-		{
-			(Control oldest, Page kept) = pages.MinBy((KeyValuePair<Control, Page> p) => p.Value.Used);
-			kept.Forget();
-			pages.Remove(oldest);
-		}
-	}
-
-	[ThreadStatic]
-	private static long uses;
-
-	// The window closed.
-	public static void ForgetPages()
-	{
-		foreach (Page page in pages.Values)
-		{
-			page.Forget();
-		}
-		pages.Clear();
-	}
-
-	// What shows in area, as numbers: which picture each control has now (drawn first if it has none that is right), the
-	// colour of a plain panel, where everything is, and in seeing the controls that Windows draws itself.
-	[ThreadStatic]
-	private static List<long> looking;
-
-	[ThreadStatic]
-	private static List<Control> seeing;
-
-	private static void Look(Control area, int w, int h)
-	{
-		(looking ??= new List<long>()).Clear();
-		(seeing ??= new List<Control>()).Clear();
-		looking.Add(w);
-		looking.Add(h);
-		looking.Add(windows);
-		Look(area);
-	}
-
-	// The same way through the controls as Compose.
-	private static void Look(Control c)
-	{
-		if (all.TryGetValue(c, out Retained r) && (r.Unchanged() || r.Render()))
-		{
-			looking.Add(1);
-			looking.Add(r.drawing);
-		}
-		else if (Plain(c))
-		{
-			looking.Add(2);
-			looking.Add(c.BackColor.ToArgb());
-		}
-		else
-		{
-			looking.Add(3);
-			seeing.Add(c);
-			return;
-		}
-		// How many children show comes before them, so that the numbers can be read in one way only.
-		int count = looking.Count, shown = 0;
-		looking.Add(0);
-		foreach (Control child in c.Controls)
-		{
-			if (child.Visible && child.IsHandleCreated)
-			{
-				shown++;
-				looking.Add(((long)child.Left << 32) | (uint)child.Top);
-				looking.Add(((long)child.Width << 32) | (uint)child.Height);
-				Look(child);
-			}
-		}
-		looking[count] = shown;
-	}
-
-	// A panel that is one colour and nothing else, or that only shows what its parent draws under it. (A colour that is
-	// half see-through, or a picture as background, is left to Windows.)
-	private static bool Plain(Control c)
-	{
-		return (c.GetType() == typeof(Panel) || c.GetType() == typeof(FlowLayoutPanel) || c is MacroPage) && c.BackColor.A is 0 or 255 && c.BackgroundImage == null;
-	}
-
-	private static int Rgb(Color c)
-	{
-		return c.R | (c.G << 8) | (c.B << 16);
-	}
-
-	// The colour of the nearest parent that has one.
-	private static int Behind(Control c)
-	{
-		for (Control p = c.Parent; p != null; p = p.Parent)
-		{
-			if (p.BackColor.A == 255)
-			{
-				return Rgb(p.BackColor);
-			}
-		}
-		return 0;
-	}
-
-	private static IEnumerable<(Control, Rectangle)> Places(List<Control> controls, Control area)
-	{
-		foreach (Control c in controls)
-		{
-			Rectangle at = c.Bounds;
-			for (Control p = c.Parent; p != null && p != area; p = p.Parent)
-			{
-				at.Intersect(p.ClientRectangle);
-				at.Offset(p.Location);
-			}
-			yield return (c, at);
-		}
-	}
-
-	// c with everything in it, at a place in the page; clip is the part of the page it may touch. A see-through panel
-	// shows what the nearest parent that is not see-through draws in its place, as Windows has it drawn: the picture of
-	// under, which lies at underAt, or else one colour.
-	private static void Compose(Control c, nint page, nint from, Rectangle clip, Point at, List<Control> others, Retained under, Point underAt, int colour)
-	{
-		if (all.TryGetValue(c, out Retained r) && r.Ready())
-		{
-			under = r;
-			underAt = at;
-			Copy(r);
-		}
-		else if (Plain(c))
-		{
-			if (c.BackColor.A == 255)
-			{
-				under = null;
-				colour = Rgb(c.BackColor);
-			}
-			if (under == null || !under.Ready() || !Copy(under))
-			{
-				RECT area = new RECT { Left = clip.Left, Top = clip.Top, Right = clip.Right, Bottom = clip.Bottom };
-				SetDCBrushColor(page, colour);
-				FillRect(page, ref area, GetStockObject(DcBrush));
-			}
-		}
-		else
-		{
-			others.Add(c);
-			return;
-		}
-
-		bool Copy(Retained one)
-		{
-			nint before = SelectObject(from, one.picture);
-			bool copied = BitBlt(page, clip.X, clip.Y, clip.Width, clip.Height, from, clip.X - underAt.X, clip.Y - underAt.Y, SourceCopy);
-			SelectObject(from, before);
-			return copied;
-		}
-
-		// The first is on top.
-		for (int i = c.Controls.Count - 1; i >= 0; i--)
-		{
-			Control child = c.Controls[i];
-			if (!child.Visible || !child.IsHandleCreated)
-			{
-				continue;
-			}
-			Point place = new Point(at.X + child.Left, at.Y + child.Top);
-			Rectangle part = Rectangle.Intersect(clip, new Rectangle(place, child.Size));
-			if (part.Width > 0 && part.Height > 0)
-			{
-				Compose(child, page, from, part, place, others, under, underAt, colour);
-			}
-		}
-	}
-
 	private bool Ready()
 	{
-		return (picture != 0 && Unchanged()) || Render();
+		// Asked first: a control with looks may find that it is in a look whose picture was given up, with only its number left.
+		return (Unchanged() && picture != 0) || Render();
 	}
 
 	// The picture is what the control would draw now.
 	private bool Unchanged()
 	{
+		if (looks != null && !current)
+		{
+			Adopt();
+		}
 		if (!current || width != control.Width || height != control.Height || settings != windows)
 		{
 			return false;
@@ -620,7 +684,7 @@ internal sealed class Retained : NativeWindow
 		{
 			return false;
 		}
-		if (through && (control.Parent != under || (underKept != null && (underKept.drawing != underDrawing || !underKept.Unchanged()))))
+		if (through && (control.Parent != under || (underKept != null && (!underKept.Unchanged() || underKept.Number() != underDrawing))))
 		{
 			return false;
 		}
@@ -638,9 +702,11 @@ internal sealed class Retained : NativeWindow
 		{
 			if (through)
 			{
-				x -= c.Left;
-				y -= c.Top;
-				part.Intersect(new Rectangle(new Point(x, y), p.ClientSize));
+				// Where its parents are going to be, while a page change is looked at ahead.
+				Point place = (foreseen != null) ? foreseen.Where(c).Location : c.Location;
+				x -= place.X;
+				y -= place.Y;
+				part.Intersect(new Rectangle(new Point(x, y), (foreseen != null) ? foreseen.Inside(p) : p.ClientSize));
 			}
 			Color back = p.BackColor;
 			if (back.A == 255)
@@ -648,6 +714,32 @@ internal sealed class Retained : NativeWindow
 				colour = back.ToArgb();
 				return;
 			}
+		}
+	}
+
+	// A see-through control shows what its parents draw under it, and they draw as they are now. While a page change is
+	// looked at ahead its picture can only be made if as much of it lies in them now as will then: a panel that was
+	// never shown, say, still has the size it was made with.
+	private bool Placed()
+	{
+		Ahead plan = foreseen;
+		if (plan == null || control.BackColor.A == 255)
+		{
+			return true;
+		}
+		bool was = through;
+		through = true;
+		try
+		{
+			Outside(out int then, out Rectangle part);
+			foreseen = null;
+			Outside(out int now, out Rectangle real);
+			return then == now && part == real;
+		}
+		finally
+		{
+			foreseen = plan;
+			through = was;
 		}
 	}
 
@@ -664,6 +756,79 @@ internal sealed class Retained : NativeWindow
 			RECT whole = new RECT { Right = w, Bottom = h };
 			SetDCBrushColor(dc, 0);
 			FillRect(dc, ref whole, GetStockObject(DcBrush));
+		}
+	}
+
+	[DllImport("user32")]
+	private static extern bool ValidateRect(nint window, nint area);
+
+	// ---- The panels around the pages ------------------------------------------------------------------------
+
+	// A panel that is not kept as a picture, or the window itself: while the picture of the next page is on the window it
+	// wipes nothing away when it is told to erase, draws nothing when it is told to draw before the change is over, and
+	// takes no pixels along when it moves. Windows has a panel erase at once, in the middle of a page change, for
+	// whatever a moved or hidden control uncovered; a label has the panel under it erase the label's place the moment
+	// its text is set (it is a Windows STATIC, which draws again inside WM_SETTEXT); and to Windows the page is not
+	// there while it is held, so the window would fill its place. The change ends with everything drawn (ShowAll,
+	// Settle).
+	private sealed class Calm : NativeWindow
+	{
+		public Calm(Control panel)
+		{
+			panel.HandleCreated += (object _, EventArgs _) => Take(panel);
+			if (panel.IsHandleCreated)
+			{
+				Take(panel);
+			}
+		}
+
+		private void Take(Control panel)
+		{
+			if (Handle != 0)
+			{
+				ReleaseHandle();
+			}
+			AssignHandle(panel.Handle);
+		}
+
+		protected override void WndProc(ref Message m)
+		{
+			// WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE
+			if (m.Msg is 0x0231 or 0x0232)
+			{
+				moving = m.Msg == 0x0231;
+			}
+			if (early != null)
+			{
+				// WM_PRINTCLIENT too: the other way a control asks for what is under it.
+				if (m.Msg is WmEraseBackground or 0x0318)
+				{
+					m.Result = 1;
+					return;
+				}
+				if (m.Msg == WmPaint && m.WParam == 0)
+				{
+					ValidateRect(Handle, 0);
+					m.Result = 0;
+					return;
+				}
+				if (m.Msg == WmWindowPosChanging)
+				{
+					NoCopy(m.LParam);
+				}
+			}
+			base.WndProc(ref m);
+		}
+	}
+
+	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, Calm> calmed = new();
+
+	// For the panels outside the pages, which stay on the screen through a page change.
+	public static void Still(Control panel)
+	{
+		if (!calmed.TryGetValue(panel, out _))
+		{
+			calmed.Add(panel, new Calm(panel));
 		}
 	}
 
@@ -702,36 +867,13 @@ internal sealed class Retained : NativeWindow
 			{
 				System.Threading.Interlocked.Increment(ref windows);
 			}
-			base.WndProc(ref m);
-		}
-	}
-
-	// The page has them now, and keeping them twice is most of the memory. A big one that is asked for on its own is drawn again.
-	private static void DropBig(Control c)
-	{
-		if (all.TryGetValue(c, out Retained r))
-		{
-			r.Release();
-		}
-		foreach (Control child in c.Controls)
-		{
-			DropBig(child);
-		}
-	}
-
-	// A panel's own scroll bars are in its border, which is not part of the picture.
-	private static void ScrollBars(Control c)
-	{
-		foreach (Control child in c.Controls)
-		{
-			if (child.Visible && child is ScrollableControl s && child.IsHandleCreated)
+			if (m.Msg == WmEraseBackground && early != null)
 			{
-				if (s.AutoScroll)
-				{
-					Native.DrawBorder(child.Handle);
-				}
-				ScrollBars(child);
+				// The picture of the next page is on the window: nothing of it is wiped away.
+				m.Result = 1;
+				return;
 			}
+			base.WndProc(ref m);
 		}
 	}
 
@@ -782,21 +924,14 @@ internal sealed class Retained : NativeWindow
 				found.Add(s);
 			}
 		}
-		foreach (KeyValuePair<Control, Page> p in pages.ToList())
-		{
-			string s = Judge(p.Key, p.Value);
-			if (s != null)
-			{
-				found.Add(s);
-			}
-		}
+		JudgeFrames(found);
 		return found;
 	}
 
 	private string Judge()
 	{
 		// Only a picture that would be used as it is.
-		if (Handle == 0 || (picture == 0 && proof == 0) || !Unchanged())
+		if (Handle == 0 || !Unchanged() || (picture == 0 && proof == 0))
 		{
 			return null;
 		}
@@ -847,56 +982,6 @@ internal sealed class Retained : NativeWindow
 		return now;
 	}
 
-	private static string Judge(Control shown, Page page)
-	{
-		Control area = page.Area;
-		if (page.Picture == 0 || area == null || area.IsDisposed || !area.IsHandleCreated || shown.IsDisposed || !shown.Visible)
-		{
-			return null;
-		}
-		int w = area.ClientSize.Width, h = area.ClientSize.Height;
-		if (w != page.Width || h != page.Height)
-		{
-			return null;
-		}
-		// Only a picture that would be shown again as it is.
-		Look(area, w, h);
-		if (!page.Same(looking, seeing))
-		{
-			return null;
-		}
-		nint screen = GetDC(0);
-		nint bitmap = CreateCompatibleBitmap(screen, w, h);
-		nint memory = CreateCompatibleDC(screen);
-		nint before = SelectObject(memory, bitmap);
-		List<Control> others = new List<Control>();
-		Compose(area, memory, Memory(screen), new Rectangle(0, 0, w, h), Point.Empty, others, null, Point.Empty, Behind(area));
-		SelectObject(memory, before);
-		DeleteDC(memory);
-		int[] now = Pixels(bitmap, w, h), kept = Pixels(page.Picture, w, h);
-		DeleteObject(bitmap);
-		ReleaseDC(0, screen);
-		DropBig(area);
-		// What Windows draws itself is not in the picture.
-		foreach ((Control _, Rectangle place) in Places(others, area))
-		{
-			Rectangle part = Rectangle.Intersect(place, new Rectangle(0, 0, w, h));
-			for (int y = part.Top; y < part.Bottom; y++)
-			{
-				Array.Clear(now, y * w + part.Left, part.Width);
-				Array.Clear(kept, y * w + part.Left, part.Width);
-			}
-		}
-		JudgedPages++;
-		string differs = Different(kept, now, w);
-		if (differs == null)
-		{
-			return null;
-		}
-		page.Look = null;
-		return $"the page {shown.GetType().Name} \"{shown.Name}\", {w}x{h}, {differs}{Save(kept, now, w, h)}";
-	}
-
 	// Set while the judge has Windows draw the whole window the plain way: no kept picture is used, and none is made.
 	private static bool Plainly;
 
@@ -925,7 +1010,18 @@ internal sealed class Retained : NativeWindow
 			Plainly = false;
 		}
 		int[] plain = Seen(form.Handle, w, h);
-		// The blinking line in a text box is Windows' own and may be on in one and off in the other.
+		Caret(form, seen, plain, w, h);
+		// A text box draws its own scroll bars, and Wine draws only a part of one again when text is added to the box
+		// (the same with no kept picture in use at all): its border, where they are, is left out.
+		Edges(form, form, seen, plain, w, h);
+		JudgedWindows++;
+		string differs = Different(seen, plain, w);
+		return (differs == null) ? null : $"the window {w}x{h}, {differs}{Save(seen, plain, w, h)}";
+	}
+
+	// The blinking line in a text box is Windows' own and may be on in one and off in the other.
+	private static void Caret(Form form, int[] seen, int[] plain, int w, int h)
+	{
 		GUITHREADINFO gui = new GUITHREADINFO { Size = Marshal.SizeOf<GUITHREADINFO>() };
 		if (GetGUIThreadInfo(0, ref gui) && gui.Caret != 0)
 		{
@@ -938,12 +1034,6 @@ internal sealed class Retained : NativeWindow
 				Array.Clear(plain, y * w + part.Left, part.Width);
 			}
 		}
-		// A text box draws its own scroll bars, and Wine draws only a part of one again when text is added to the box
-		// (the same with no kept picture in use at all): its border, where they are, is left out.
-		Edges(form, form, seen, plain, w, h);
-		JudgedWindows++;
-		string differs = Different(seen, plain, w);
-		return (differs == null) ? null : $"the window {w}x{h}, {differs}{Save(seen, plain, w, h)}";
 	}
 
 	private static void Edges(Form form, Control c, int[] seen, int[] plain, int w, int h)
@@ -1085,17 +1175,6 @@ internal sealed class Retained : NativeWindow
 		b.Save(file);
 	}
 
-	private struct BITMAPINFO
-	{
-		public int Size, Width, Height;
-
-		public short Planes, BitCount;
-
-		public int Compression, SizeImage, X, Y, Used, Important, Red, Green, Blue;
-	}
-
-	[DllImport("gdi32")]
-	private static extern int GetDIBits(nint dc, nint bitmap, int start, int lines, [Out] int[] bits, ref BITMAPINFO info, int usage);
 #endif
 
 	// ---- Windows ---------------------------------------------------------------------------------------
@@ -1117,6 +1196,97 @@ internal sealed class Retained : NativeWindow
 			DeleteDC(shared);
 			shared = 0;
 		}
+		read = null;
+	}
+
+	// Every picture is made and given back here.
+	private static nint NewPicture(int w, int h)
+	{
+		nint screen = GetDC(0);
+		nint bitmap = CreateCompatibleBitmap(screen, w, h);
+		ReleaseDC(0, screen);
+#if UISTRESS
+		if (bitmap != 0)
+		{
+			System.Threading.Interlocked.Increment(ref alive);
+		}
+#endif
+		return bitmap;
+	}
+
+	private static void Free(nint bitmap)
+	{
+		DeleteObject(bitmap);
+#if UISTRESS
+		System.Threading.Interlocked.Decrement(ref alive);
+#endif
+	}
+
+#if UISTRESS
+	private static int alive;
+
+	// How many pictures there are in memory: of controls, of their looks and of pages.
+	public static int Alive => alive;
+#endif
+
+	[ThreadStatic]
+	private static int[] read;
+
+	// One number from the pixels of a picture and its size. Never 0.
+	private static long NumberOf(nint bitmap, int w, int h)
+	{
+		// A strip at a time: a whole page would be megabytes.
+		int lines = Math.Max(1, Math.Min(h, 65536 / w));
+		if (read == null || read.Length < w * lines)
+		{
+			read = new int[w * lines];
+		}
+		const ulong Odd = 0x9E3779B97F4A7C15UL;
+		ulong sum = Odd ^ (((ulong)(uint)w << 32) | (uint)h);
+		BITMAPINFO info = new BITMAPINFO { Size = 40, Width = w, Height = h, Planes = 1, BitCount = 32 };
+		nint memory = Memory(0);
+		for (int start = 0; start < h; start += lines)
+		{
+			int n = Math.Min(lines, h - start);
+			if (GetDIBits(memory, bitmap, start, n, read, ref info, 0) == 0)
+			{
+				break;
+			}
+			int count = w * n;
+			ReadOnlySpan<ulong> two = MemoryMarshal.Cast<int, ulong>(read.AsSpan(0, count & ~1));
+			foreach (ulong v in two)
+			{
+				// Without the byte that no drawing sets the same way twice.
+				sum = (sum ^ (v & 0x00FFFFFF00FFFFFFUL)) * Odd;
+				sum ^= sum >> 32;
+			}
+			if ((count & 1) != 0)
+			{
+				sum = (sum ^ (uint)(read[count - 1] & 0xFFFFFF)) * Odd;
+				sum ^= sum >> 32;
+			}
+		}
+		return (sum == 0) ? 1 : (long)sum;
+	}
+
+	private struct BITMAPINFO
+	{
+		public int Size, Width, Height;
+
+		public short Planes, BitCount;
+
+		public int Compression, SizeImage, X, Y, Used, Important, Red, Green, Blue;
+	}
+
+	[DllImport("gdi32")]
+	private static extern int GetDIBits(nint dc, nint bitmap, int start, int lines, [Out] int[] bits, ref BITMAPINFO info, int usage);
+
+	// While the picture of the next page is on the window, a control that is moved must not take along what the screen
+	// shows where it was: SWP_NOCOPYBITS in the WINDOWPOS of WM_WINDOWPOSCHANGING.
+	internal static void NoCopy(nint position)
+	{
+		int flags = 2 * IntPtr.Size + 16;
+		Marshal.WriteInt32(position, flags, Marshal.ReadInt32(position, flags) | 0x0100);
 	}
 
 	private const int SourceCopy = 0x00CC0020;
@@ -1201,6 +1371,26 @@ internal sealed class Retained : NativeWindow
 
 // A control that draws all of itself in OnPaint or Paint and may be kept as a picture.
 internal interface IRetained
+{
+}
+
+// A control whose every look has a number. Look names all that its drawing shows but its size, its colours, its font and
+// whether it is enabled; less than 0: it has no number just now. A look that was drawn before is then known again without
+// drawing, and As draws the control in a look it is not in and leaves it as it was. Such a control has a colour of its
+// own behind all of it, no controls inside it, and none lying over it.
+internal interface ILooks
+{
+	long Look { get; }
+
+	// How many pictures of looks it is not in are worth their memory. Of the other looks only the numbers are kept, which
+	// tell that a picture of the window with the control in it is right.
+	int Pictures { get; }
+
+	void As(long look, Action draw);
+}
+
+// A panel of ours that is one colour and nothing else, though it is not a plain Panel.
+internal interface IPlain
 {
 }
 

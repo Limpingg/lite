@@ -113,6 +113,39 @@ internal sealed class PerfPage
 		return pages[Math.Max(0, Math.Min(pages.Length - 1, pill))];
 	}
 
+	// Showing the page reads nothing from the PC: it is filled, or everything it shows was read and it only has to be
+	// filled again (the end of any reading marks the other pages for that).
+	public bool Steady(int pill)
+	{
+		int i = Math.Max(0, Math.Min(pages.Length - 1, pill));
+		if (busy)
+		{
+			return false;
+		}
+		if (loaded[i])
+		{
+			return true;
+		}
+		return i switch
+		{
+			0 => app.Razer.Deep,
+			1 => app.Tuning.Checked,
+			2 => settingsRead,
+			_ => app.Scan.Checked && !app.ScanStale,
+		};
+	}
+
+	// Fills a page that does not show with what showing it would fill it with (Show), from what was read before.
+	// Nothing is read, and Show does its part as always.
+	public void FillAhead(int pill)
+	{
+		int i = Math.Max(0, Math.Min(pages.Length - 1, pill));
+		if (!loaded[i] && Steady(i))
+		{
+			Refresh(i);
+		}
+	}
+
 	// Called when the page becomes visible. Reading the PC costs a moment (every service, a signature per
 	// start-up program, a PowerShell start), so it happens once per window rather than on every tab click,
 	// and CHECK AGAIN re-reads on demand.
@@ -493,6 +526,8 @@ internal sealed class PerfPage
 				owner.BeginInvoke((Action)(() =>
 				{
 					busy = false;
+					// What the pages show is something else now.
+					Retained.Touch();
 					foreach (PillButton b in buttons)
 					{
 						b.Enabled = true;

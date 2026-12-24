@@ -20,6 +20,52 @@ internal class SmoothLabel : Label
 	}
 }
 
+// The title over the pages says one of a few things, each with its own number: the picture of one that was drawn before is
+// known again when the title goes back to it (Retained).
+internal sealed class TitleLabel : SmoothLabel, ILooks
+{
+	[System.ThreadStatic]
+	private static System.Collections.Generic.List<string> said;
+
+	private string pretend;
+
+	public static long LookOf(string text)
+	{
+		said ??= new System.Collections.Generic.List<string>();
+		int at = said.IndexOf(text ?? "");
+		if (at < 0)
+		{
+			at = said.Count;
+			said.Add(text ?? "");
+		}
+		return at;
+	}
+
+	public long Look => LookOf(base.Text);
+
+	// As wide as the window, and never seen in another look for long: the numbers of its other looks are enough.
+	public int Pictures => 1;
+
+	public override string Text
+	{
+		get => pretend ?? base.Text;
+		set => base.Text = value;
+	}
+
+	public void As(long look, System.Action draw)
+	{
+		pretend = said[(int)look];
+		try
+		{
+			draw();
+		}
+		finally
+		{
+			pretend = null;
+		}
+	}
+}
+
 internal class SmoothLink : LinkLabel
 {
 	protected override void OnPaint(PaintEventArgs e)

@@ -15,7 +15,7 @@ using static LiteSynapse.Theme;
 
 namespace LiteSynapse;
 
-internal class MainForm : AppWindow
+internal class MainForm : AppWindow, IMessageFilter
 {
 	private readonly Service app;
 
@@ -26,6 +26,9 @@ internal class MainForm : AppWindow
 	private readonly Panel titleRow;
 
 	private readonly Panel bar;
+
+	// The line under the bar.
+	private readonly LinePanel line;
 
 	private readonly DarkCombo cbProfile;
 
@@ -197,7 +200,7 @@ internal class MainForm : AppWindow
 		((Control)topTabs).Dock = (DockStyle)1;
 		((Control)topTabs).Height = Px(40);
 		top = topTabs;
-		lblTitle = new SmoothLabel
+		lblTitle = new TitleLabel
 		{
 			Dock = (DockStyle)5,
 			TextAlign = (ContentAlignment)32,
@@ -425,12 +428,13 @@ internal class MainForm : AppWindow
 			mainForm.PlacePills();
 		};
 		base.Controls.Add((Control)(object)host);
-		base.Controls.Add((Control)new LinePanel
+		line = new LinePanel
 		{
 			Dock = (DockStyle)1,
 			Height = Px(2),
 			BackColor = Color.FromArgb(10, 10, 10)
-		});
+		};
+		base.Controls.Add(line);
 		base.Controls.Add((Control)(object)bar);
 		base.Controls.Add((Control)(object)titleRow);
 		base.Controls.Add((Control)(object)top);
@@ -451,11 +455,30 @@ internal class MainForm : AppWindow
 		BuildMemory();
 		top.Changed += () =>
 		{
-			mainForm.HoldPage();
-			mainForm.SetPills();
-			mainForm.ShowPage();
+			mainForm.PictureFirst(mainForm.top.Selected, 0);
+			try
+			{
+				mainForm.HoldPage();
+				mainForm.SetPills();
+				mainForm.ShowPage();
+			}
+			finally
+			{
+				Retained.Settle(mainForm);
+			}
 		};
-		pills.Changed += ShowPage;
+		pills.Changed += () =>
+		{
+			mainForm.PictureFirst(mainForm.top.Selected, mainForm.pills.Selected);
+			try
+			{
+				mainForm.ShowPage();
+			}
+			finally
+			{
+				Retained.Settle(mainForm);
+			}
+		};
 		cbProfile.SelectedIndexChanged += () =>
 		{
 			if (!mainForm.loading && mainForm.cbProfile.SelectedItem != null)
@@ -485,6 +508,9 @@ internal class MainForm : AppWindow
 			{
 				((Control)mainForm).BeginInvoke((Action)(() =>
 				{
+					// What the pages show may be something else now.
+					Retained.Touch();
+					mainForm.NoPicturesInGame();
 					mainForm.Sync();
 					// Not while minimized: a profile switch in a game must not cost a log read.
 					if (mainForm.top.Selected == 5 && ((Form)mainForm).WindowState != FormWindowState.Minimized && ((Control)mainForm).Visible)
@@ -499,7 +525,16 @@ internal class MainForm : AppWindow
 		{
 			app.Changed -= onChanged;
 			warm?.Dispose();
-			Retained.ForgetPages();
+			Application.RemoveMessageFilter(this);
+			Retained.Stirs(null);
+			// One line about how the page changes went. Not as the window gets out of a game's way.
+			string times = Retained.Times();
+			if (times != null && !UiHost.ClosingForGame && !app.InGame)
+			{
+				Cfg.Log("window: " + times);
+			}
+			// Nothing of the pictures stays when the window is gone.
+			Retained.ForgetAll();
 			// Pages that were never opened do not belong to the window, which so does not dispose them.
 			foreach (Panel page in new Panel[8] { pHome, pMacro, pGames, pSettings, pNagaCustom, pNagaPerf, pNagaLight, pNagaCalib })
 			{
@@ -517,11 +552,19 @@ internal class MainForm : AppWindow
 		{
 			Retained.Attach(part);
 		}
+		// The window and the plain panels around the pages.
+		foreach (Control panel in new Control[5] { this, titleRow, bar, autoOff, line })
+		{
+			Retained.Still(panel);
+		}
 		host.Controls.Add(assign);
 		host.Controls.Add(memPanel);
 		assign.Hide();
 		SetPills();
 		ShowPage();
+		base.Activated += (object _, EventArgs _) => Retained.Touch();
+		base.Resize += (object _, EventArgs _) => aheadTried.Clear();
+		Application.AddMessageFilter(this);
 	}
 
 	protected override void OnHandleCreated(EventArgs e)
@@ -681,29 +724,61 @@ internal class MainForm : AppWindow
 		warm = new System.Windows.Forms.Timer { Interval = 60 };
 		warm.Tick += (object _, EventArgs _) =>
 		{
-			if (closing || steps.Count == 0)
+			if (closing)
 			{
 				warm.Stop();
 				return;
 			}
 			// Never during a game, and not under someone's hands: it can wait.
 			bool held = app.InGame || !base.Visible || base.WindowState == FormWindowState.Minimized || !base.CanFocus;
-			// A game or a window put away can hold this up for hours: it then looks again once a second, not 16 times.
-			warm.Interval = held ? 1000 : 60;
-			if (held || Native.InputIdleMs() < 250)
+			if (held && steps.Count == 0)
 			{
+				// The pictures wait for the next thing that happens in the window (Stirred), not for a timer.
+				warm.Stop();
 				return;
 			}
+			// A game or a window put away can hold this up for hours: it then looks again once a second, not 16 times.
+			int next = held ? 1000 : 60;
 			try
 			{
-				steps.Dequeue()();
+				// Not with a mouse button down either: a slider or a scroll bar held still is still being dragged.
+				if (held || Control.MouseButtons != MouseButtons.None)
+				{
+				}
+				else if (steps.Count > 0)
+				{
+					// Making a page takes long enough to be felt: only while the mouse and the keyboard rest.
+					if (Native.InputIdleMs() >= 250)
+					{
+						steps.Dequeue()();
+					}
+				}
+				else if (Environment.TickCount64 - touchedAt < 250)
+				{
+					// In the middle of clicking or typing.
+				}
+				else if (!PicturesAhead())
+				{
+					warm.Stop();
+				}
+				else if (!aheadWaits)
+				{
+					// More to do: in small pieces, between whatever else the window has to do (a timer comes last).
+					next = 15;
+				}
 			}
 			catch (Exception ex)
 			{
 				Cfg.Log("window: page made ready ahead: " + ex.Message);
+				warm.Stop();
+			}
+			if (warm.Enabled && warm.Interval != next)
+			{
+				warm.Interval = next;
 			}
 		};
 		warm.Start();
+		Retained.Stirs(Stirred);
 	}
 
 	private void Warm(Panel page)
@@ -808,21 +883,32 @@ internal class MainForm : AppWindow
 			// A number that is no tab: 4 was the keyboard's up to 1.2.34, and --page takes anything.
 			return;
 		}
-		top.Selected = page;
-		((Control)top).Invalidate();
-		HoldPage();
-		SetPills();
-		pills.Selected = Math.Min(tab, Math.Max(0, pills.Items.Length - 1));
-		((Control)pills).Invalidate();
-		ShowPage();
+		PictureFirst(page, Math.Min(tab, Math.Max(0, PillsOf(page).Length - 1)));
+		try
+		{
+			top.Selected = page;
+			HoldPage();
+			SetPills();
+			pills.Selected = Math.Min(tab, Math.Max(0, pills.Items.Length - 1));
+			ShowPage();
+		}
+		finally
+		{
+			Retained.Settle(this);
+		}
+	}
+
+	private void PlacePills()
+	{
+		pills.Bounds = PillsAt(pills.Items, IsDevice, bar.Width);
 	}
 
 	// Centred, but never over the profile picker and its buttons on a narrow window.
-	private void PlacePills()
+	private Rectangle PillsAt(string[] items, bool device, int barWidth)
 	{
-		int w = pills.TotalWidth();
-		int left = Math.Max((((Control)bar).Width - w) / 2, IsDevice ? ((Control)memBtn).Right + Px(12) : 0);
-		((Control)pills).SetBounds(left, Px(8), w + Px(2), Px(34));
+		int w = pills.TotalWidth(items);
+		int left = Math.Max((barWidth - w) / 2, device ? ((Control)memBtn).Right + Px(12) : 0);
+		return new Rectangle(left, Px(8), w + Px(2), Px(34));
 	}
 
 	// Esc closes the on-board memory panel from anywhere in it.
@@ -857,25 +943,22 @@ internal class MainForm : AppWindow
 		LoadAll();
 	}
 
-	private void SetPills()
+	// The same captions are the same array each time: the pills know a look they had before by it.
+	private static readonly string[] NagaPills = new string[4] { "CUSTOMIZE", "PERFORMANCE", "LIGHTING", "CALIBRATION" };
+
+	private static string[] PillsOf(int tab)
 	{
-		PillTabs pillTabs = pills;
-		pillTabs.Items = top.Selected switch
+		return tab switch
 		{
-			3 => new string[4] { "CUSTOMIZE", "PERFORMANCE", "LIGHTING", "CALIBRATION" }, 
+			3 => NagaPills, 
 			PagePerf => PerfPage.Pills, 
 			_ => Array.Empty<string>(), 
 		};
-		pills.Selected = 0;
-		((Control)pills).Invalidate();
-		((Control)bar).Visible = IsDevice || top.Selected == PagePerf;
-		// The profile picker and the on-board memory button belong to a device page only.
-		((Control)cbProfile).Visible = IsDevice;
-		((Control)btnMore).Visible = IsDevice;
-		((Control)bar).Width = ((Control)bar).Width;
-		PlacePills();
-		Label val = lblTitle;
-		((Control)val).Text = top.Selected switch
+	}
+
+	private static string TitleOf(int tab)
+	{
+		return tab switch
 		{
 			0 => "HOME", 
 			1 => "MACRO", 
@@ -884,6 +967,371 @@ internal class MainForm : AppWindow
 			PagePerf => "PERFORMANCE", 
 			_ => "SETTINGS", 
 		};
+	}
+
+	// Null: that page is not made yet.
+	private Panel PageOf(int tab, int pill)
+	{
+		return tab switch
+		{
+			0 => pHome, 
+			1 => pMacro, 
+			2 => pGames, 
+			5 => pSettings, 
+			PagePerf => perf?.Page(pill), 
+			_ => pill switch
+			{
+				0 => pNagaCustom, 
+				1 => pNagaPerf, 
+				2 => pNagaLight, 
+				_ => pNagaCalib, 
+			}, 
+		};
+	}
+
+	private void SetPills()
+	{
+		pills.Items = PillsOf(top.Selected);
+		pills.Selected = 0;
+		((Control)bar).Visible = IsDevice || top.Selected == PagePerf;
+		// The profile picker and the on-board memory button belong to a device page only.
+		((Control)cbProfile).Visible = IsDevice;
+		((Control)btnMore).Visible = IsDevice;
+		((Control)bar).Width = ((Control)bar).Width;
+		PlacePills();
+		lblTitle.Text = TitleOf(top.Selected);
+	}
+
+	// ---- The picture first -------------------------------------------------------------------------------
+
+	private readonly Retained.Ahead plan = new Retained.Ahead();
+
+	// The first thing in a page change: the finished picture of the page it leads to goes on the window at once, if
+	// there is one that is known to be right (Retained.Early). The change itself follows as always.
+	private void PictureFirst(int tab, int pill)
+	{
+		Retained.Begins();
+		Retained.Ahead to = null;
+		try
+		{
+#if UISTRESS
+			Retained.Why = !Retained.On ? "off" : app.InGame ? "a game is in front" : (closing || pageHeld || !IsHandleCreated || !Visible || WindowState == FormWindowState.Minimized || !host.Visible) ? "window not ready"
+				: PageOf(tab, pill) == null ? "page not made" : PageOf(tab, pill) == shownPage ? "the page shows already" : (assign.Visible || memPanel.Visible) ? "a panel is open"
+				: (tab == PagePerf && !perf.Steady(pill)) ? "a Performance page not read yet" : "the keyboard is on something that goes away";
+#endif
+			if (MayShowAhead(tab, pill))
+			{
+				// What the service found out by itself in the meantime, and tells nobody: a line that changes with it
+				// is then known to need drawing, and its page gets no picture first.
+				lblCalibWarn.Text = LiveLine();
+				ShowStatus();
+				if (tab == 5 && LogLength() != logLength)
+				{
+					// The log has lines that its box does not show yet.
+					Retained.Touch();
+				}
+				if (Foresee(tab, pill, clicked: false))
+				{
+					to = plan;
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			Cfg.Log("window: picture first: " + ex.Message);
+		}
+		Retained.Early(to);
+	}
+
+	// Not while anything is going on that the picture could not have foreseen.
+	private bool MayShowAhead(int tab, int pill)
+	{
+		if (!Retained.On || closing || pageHeld || app.InGame || !IsHandleCreated || !Visible || WindowState == FormWindowState.Minimized || !host.Visible)
+		{
+			return false;
+		}
+		Panel page = PageOf(tab, pill);
+		if (page == null || page == shownPage || assign.Visible || memPanel.Visible)
+		{
+			return false;
+		}
+		// The first time a Performance page shows it starts reading the PC, and that changes it.
+		if (tab == PagePerf && !perf.Steady(pill))
+		{
+			return false;
+		}
+		// The keyboard on something that goes away with the old page moves on to something else, and that shows a ring.
+		if (host.ContainsFocus)
+		{
+			return false;
+		}
+		return !bar.ContainsFocus || (pills.Focused && (tab == 3 || tab == PagePerf));
+	}
+
+	// Tells the plan what the window will show after a change to this page: what a page change does (SetPills,
+	// SwitchPage, ShowAutoOff) and how the window then lays itself out, without doing any of it. clicked: with the
+	// mouse and the keyboard on the tab or the pill, as a click leaves them, for the pictures made ahead; otherwise
+	// where they are now.
+	private bool Foresee(int tab, int pill, bool clicked)
+	{
+		Panel page = PageOf(tab, pill);
+		if (page == null || !page.IsHandleCreated)
+		{
+			return false;
+		}
+		string[] items = PillsOf(tab);
+		bool device = tab == 3, barShown = device || tab == PagePerf, off = device && !app.Auto;
+		int w = ClientSize.Width, h = ClientSize.Height;
+		// From the top: the tabs, the title, the bar if it shows, the line, and the page in what is left.
+		int y = top.Height + titleRow.Height;
+		int barTall = barShown ? barHeight + (off ? autoOff.Height : 0) : 0;
+		int pageTop = y + barTall + line.Height;
+		Size inside = new Size(w, Math.Max(0, h - pageTop));
+		plan.Start(this, page);
+		plan.Show(bar, barShown);
+		if (barShown)
+		{
+			plan.Place(bar, new Rectangle(0, y, w, barTall), keepsInside: true);
+			plan.Show(cbProfile, device);
+			plan.Show(btnMore, device);
+			plan.Show(memBtn, device);
+			plan.Show(autoOff, off);
+			if (off)
+			{
+				plan.Place(autoOff, new Rectangle(0, barHeight, w, autoOff.Height), keepsInside: true);
+			}
+			plan.Place(pills, PillsAt(items, device, w));
+			plan.Look(pills, !clicked ? pills.LookWith(items, pill) : (pill == 0) ? pills.LookAlone(items, 0) : pills.LookClicked(items, pill));
+		}
+		plan.Place(line, new Rectangle(0, y + barTall, w, line.Height));
+		plan.Place(host, new Rectangle(0, pageTop, inside.Width, inside.Height));
+		if (shownPage != null && shownPage != page)
+		{
+			plan.Show(shownPage, false);
+		}
+		plan.Show(page, true);
+		plan.Place(page, new Rectangle(Point.Empty, inside));
+		plan.Show(assign, false);
+		plan.Show(memPanel, false);
+		plan.Look(top, !clicked ? top.LookWith(tab) : (pill == 0) ? top.LookClicked(tab) : top.LookAlone(tab));
+		plan.Look(lblTitle, TitleLabel.LookOf(TitleOf(tab)));
+		return true;
+	}
+
+	// When something in the window last changed, or asked to be drawn again.
+	private long stirredAt;
+
+	// Set while the pictures are made ahead: what that changes is its own doing.
+	private bool composing;
+
+	// The pages that could not be made ahead since the last page change: not tried again until the next.
+	private readonly HashSet<Control> aheadTried = new HashSet<Control>();
+
+	private long aheadTriedAt = -1;
+
+	// The count of changes (Retained.Changes) at which each page was last filled ahead.
+	private readonly Dictionary<Control, long> filledAhead = new Dictionary<Control, long>();
+
+	// What Retained.Changes was when the page that shows was last filled.
+	private long arrivedAt = -1;
+
+	// A page that was touched while it showed holds things that filling it again may put back (a half-made change, a
+	// place in a list): what arriving at it will show is not known until it has been filled ahead and looked at.
+	private void LeavePage(Panel old)
+	{
+		if (old != null && Retained.Changes != arrivedAt)
+		{
+			Retained.Unsure(old);
+			filledAhead.Remove(old);
+		}
+	}
+
+	// The window can stay open while a game is in front (Settings): none of the pages' pictures stays in memory then.
+	private void NoPicturesInGame()
+	{
+		if (app.InGame)
+		{
+			Retained.ForgetPages();
+		}
+	}
+
+	// Something in the window changed (Retained.Stirs): the pictures are looked at again once it has been quiet.
+	private void Stirred()
+	{
+		if (composing)
+		{
+			return;
+		}
+		stirredAt = Environment.TickCount64;
+		if (warm != null && !warm.Enabled && !closing)
+		{
+			warm.Interval = 60;
+			warm.Start();
+		}
+	}
+
+	// A little of the work that gets the pictures ready for the page changes one click away: the tabs, and the pills of
+	// this tab. Each page is filled with what arriving at it would fill it with, drawn, and put together with everything
+	// around it as the change would leave the window. False: nothing is left to do until something changes.
+	private bool PicturesAhead()
+	{
+		aheadWaits = false;
+		if (!Retained.On || shownPage == null || pageHeld)
+		{
+			return false;
+		}
+		if (dpi.Unsaved || nagaBright.Unsaved)
+		{
+			// Filling a page ahead also fills what every page shares, and would put the slider back under the key.
+			aheadWaits = true;
+			return true;
+		}
+		// The page that shows is looked at once nothing on it has changed for a moment (the mouse moving over it lights
+		// up one control after another). The pages a click leads to do not wait for that: they do not show it.
+		bool still = Environment.TickCount64 - stirredAt >= 250;
+		if (aheadTriedAt != Retained.Changes)
+		{
+			aheadTriedAt = Retained.Changes;
+			aheadTried.Clear();
+		}
+		long until = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency * 8 / 1000;
+		composing = true;
+		try
+		{
+			// The page that shows first: coming back to it needs its picture as it is now.
+			bool waits = false;
+			if (!aheadTried.Contains(shownPage) && !Retained.UpToDate(this, shownPage))
+			{
+				if (still)
+				{
+					if (!Retained.Prepare(this, shownPage, null))
+					{
+						aheadTried.Add(shownPage);
+					}
+					return true;
+				}
+				waits = true;
+			}
+			int tabNow = top.Selected, pillNow = pills.Selected;
+			int pillCount = pills.Items.Length;
+			for (int i = 0; i < top.Order.Count + pillCount; i++)
+			{
+				int tab = (i < top.Order.Count) ? top.Order[i] : tabNow;
+				int pill = (i < top.Order.Count) ? 0 : i - top.Order.Count;
+				if (tab == tabNow && (i < top.Order.Count || pill == pillNow))
+				{
+					// The tab that shows leads nowhere, and its other pills come after the tabs.
+					continue;
+				}
+				Panel page = PageOf(tab, pill);
+				if (page == null || page == shownPage || aheadTried.Contains(page) || !page.IsHandleCreated || page.Parent != host)
+				{
+					continue;
+				}
+				if (tab == PagePerf && !perf.Steady(pill))
+				{
+					continue;
+				}
+				if (!Foresee(tab, pill, clicked: true))
+				{
+					continue;
+				}
+				if (Retained.Prepared(plan))
+				{
+					continue;
+				}
+				// As big as it is going to be: what is on it finds its place now, unseen.
+				Rectangle place = plan.Where(page);
+				if (page.Bounds != place)
+				{
+					page.Bounds = place;
+				}
+				if (!bar.Visible && (tab == 3 || tab == PagePerf))
+				{
+					// The pills can only be drawn at the size they are going to have.
+					pills.Bounds = plan.Where(pills);
+				}
+				if (!filledAhead.TryGetValue(page, out long filled) || filled != Retained.Changes)
+				{
+					filledAhead[page] = Retained.Changes;
+					LoadAll(tab, pill, ahead: true);
+					if (tab == PagePerf)
+					{
+						perf.FillAhead(pill);
+					}
+					// What that put on the page has no window yet, and no place.
+					MakeWindows(page);
+					page.PerformLayout();
+				}
+				Retained.Draw(page);
+				// Filling it may have changed the window around it.
+				if (!Foresee(tab, pill, clicked: true) || !Retained.Prepare(this, page, plan))
+				{
+					aheadTried.Add(page);
+				}
+				if (System.Diagnostics.Stopwatch.GetTimestamp() > until)
+				{
+					return true;
+				}
+			}
+			aheadWaits = waits;
+			return waits;
+		}
+		finally
+		{
+			composing = false;
+		}
+	}
+
+	// PicturesAhead has nothing to do but wait for the page that shows to be still.
+	private bool aheadWaits;
+
+	// When a key, a mouse button or the wheel was last used in the window.
+	private long touchedAt;
+
+#if UISTRESS
+	// For the bench and the stress test: no picture is waiting to be made ahead.
+	internal bool AheadIdle => warm != null && !warm.Enabled;
+
+	// All the pictures that can be made ahead, now.
+	internal void AheadNow()
+	{
+		for (int i = 0; i < 400; i++)
+		{
+			stirredAt = 0;
+			if (!PicturesAhead())
+			{
+				break;
+			}
+		}
+	}
+
+	internal TopTabs Tabs => top;
+
+	internal Control FastSwitch => tgFastPages;
+
+	internal PillTabs Pills => pills;
+#endif
+
+	// A click, a key or the wheel anywhere but on the tabs and the pills may change what the pages show.
+	public bool PreFilterMessage(ref Message m)
+	{
+		// WM_KEYDOWN, WM_SYSKEYDOWN, WM_LBUTTONDOWN to WM_MBUTTONDBLCLK, WM_MOUSEWHEEL, WM_MOUSEHWHEEL
+		if (m.Msg is 0x0100 or 0x0104 or 0x020A or 0x020E || (m.Msg >= 0x0201 && m.Msg <= 0x0209))
+		{
+			touchedAt = Environment.TickCount64;
+			if (top.IsHandleCreated && m.HWnd != top.Handle && !(pills.IsHandleCreated && m.HWnd == pills.Handle))
+			{
+				Retained.Touch();
+			}
+		}
+		else if (m.Msg is 0x02A3 or 0x02A2)
+		{
+			// WM_MOUSELEAVE, WM_NCMOUSELEAVE: with the mouse gone from a list or a text box, it can be looked at.
+			Retained.Retry(shownPage);
+			Stirred();
+		}
+		return false;
 	}
 
 	// The page on screen.
@@ -933,17 +1381,19 @@ internal class MainForm : AppWindow
 			}
 			else
 			{
-				LoadAll();
+				LoadAll(top.Selected, pills.Selected, ahead: false);
 			}
+			arrivedAt = Retained.Changes;
 		}
 		finally
 		{
+			aheadTried.Clear();
 			if (pageUndrawn)
 			{
 				pageUndrawn = false;
 				try
 				{
-					Retained.ShowAll(host, shownPage);
+					Retained.ShowAll(this, host, shownPage);
 				}
 				catch (Exception ex)
 				{
@@ -951,6 +1401,9 @@ internal class MainForm : AppWindow
 					Native.ResumeDrawing(host.Handle);
 				}
 			}
+			// Whatever happened: no picture shown ahead is left standing for the page.
+			Retained.Settle(this);
+			NoPicturesInGame();
 		}
 	}
 
@@ -961,27 +1414,14 @@ internal class MainForm : AppWindow
 			// First time in: build the five pages. Nothing is read from the PC until one of them is shown.
 			perf ??= new PerfPage(app, (Form)(object)this);
 		}
-		Panel page = top.Selected switch
-		{
-			0 => pHome, 
-			1 => pMacro, 
-			2 => pGames, 
-			5 => pSettings, 
-			PagePerf => perf.Page(pills.Selected), 
-			_ => pills.Selected switch
-			{
-				0 => pNagaCustom, 
-				1 => pNagaPerf, 
-				2 => pNagaLight, 
-				_ => pNagaCalib, 
-			}, 
-		};
+		Panel page = PageOf(top.Selected, pills.Selected);
 		StopFinding();
 		if (page != shownPage)
 		{
 			// Pages stay in the window and are only hidden: taking one out and putting it back makes Windows move and lay out
 			// every control on it. The new one is there before the old one goes, so nothing shows through.
 			Panel old = shownPage;
+			LeavePage(old);
 			shownPage = page;
 			page.Visible = true;
 			if (page.Parent != host)
@@ -1058,7 +1498,7 @@ internal class MainForm : AppWindow
 	// One fact on the Naga card: a small caption and its value below, drawn the way the card draws its title so the
 	// three start on one line (a Label sets its text in by an amount that grows with the font). A value too long
 	// for its column, a long profile name, ends in "...".
-	private sealed class HomeFact : Control
+	private sealed class HomeFact : Control, IRetained
 	{
 		public string Caption = "";
 
@@ -1185,12 +1625,13 @@ internal class MainForm : AppWindow
 	// The line under the title and the bar: it moves when the bar comes and goes. It draws its colour when it is
 	// painted, not in the erasing before that. A window that was erased while it waited to be painted and is moved
 	// then is not always erased again where it lands (Wine does not), and the line would stay missing there.
-	private sealed class LinePanel : Panel
+	private sealed class LinePanel : Panel, IPlain
 	{
 		public LinePanel()
 		{
 			SetStyle(ControlStyles.AllPaintingInWmPaint, true);
 		}
+
 	}
 
 	// A row of the games list. Its controls (five windows each, and there can be fifty games) are only made when the
@@ -1219,7 +1660,8 @@ internal class MainForm : AppWindow
 	private void FillNearRows()
 	{
 		int page = gamesList.ClientSize.Height;
-		List<GameRowPanel> near = GameRows().Where((GameRowPanel r) => r.Fill != null && r.Visible && r.Bottom > -page && r.Top < 2 * page).ToList();
+		// Not Visible: that is false for every row while the page is filled ahead of being shown.
+		List<GameRowPanel> near = GameRows().Where((GameRowPanel r) => r.Fill != null && MatchesSearch((GameRule)r.Tag) && r.Bottom > -page && r.Top < 2 * page).ToList();
 		foreach (GameRowPanel row in near)
 		{
 			row.EnsureFilled();
@@ -2802,10 +3244,80 @@ internal class MainForm : AppWindow
 		}
 	}
 
+	// After something was changed: what the pages show may be something else now.
 	private void LoadAll()
+	{
+		Retained.Touch();
+		LoadAll(top.Selected, pills.Selected, ahead: false);
+	}
+
+	// The count of changes (Retained.Changes) at which what every page shares was last filled.
+	private long sharedAt = -1;
+
+	// Fills the page that shows; or, ahead, a page that does not show yet with what arriving at it would fill it with.
+	private void LoadAll(int tab, int pill, bool ahead)
 	{
 		loading = true;
 		try
+		{
+			if (!ahead || sharedAt != Retained.Changes)
+			{
+				sharedAt = Retained.Changes;
+				LoadShared();
+			}
+			// Only when it is on screen: this runs on every page and profile change, and filling the table is slow.
+			if (tab == 3 && pill == 3)
+			{
+				FillCalibration();
+			}
+			// The profile's own values, not HID reads: this runs on the UI thread on every profile change (also
+			// while a game is in front), and every device transfer belongs to the Service's device worker.
+			MouseProfile mpNow = app.Store.Mouse.FirstOrDefault((MouseProfile x) => x.Name == app.ActiveMouse);
+			string dpiNow = (mpNow != null) ? mpNow.Dpi.ToString() : "?";
+			string hz = (mpNow != null) ? mpNow.PollingRate.ToString() : "?";
+			if (tab == 0)
+			{
+				homeFacts[0].Text = app.ActiveMouse;
+				homeFacts[1].Text = dpiNow;
+				homeFacts[2].Text = hz + " Hz";
+				homeFacts[3].Text = (mpNow?.Buttons.Count ?? 0).ToString();
+			}
+			if (tab == 5)
+			{
+				ShowSettingsState();
+				if (!ahead && shownLog == null && IsHandleCreated)
+				{
+					// The first time Windows has to wrap all of it: after the page is on screen.
+					BeginInvoke(() =>
+					{
+						Update();
+						LoadLog();
+					});
+				}
+				else
+				{
+					LoadLog();
+				}
+			}
+			if (tab == 2)
+			{
+				FillGames();
+			}
+			if (tab != 1)
+			{
+				return;
+			}
+			macroPage?.Reload();
+		}
+		finally
+		{
+			loading = false;
+		}
+	}
+
+	// What every page shares: the profile picker, the mouse's buttons and settings, the status lines.
+	private void LoadShared()
+	{
 		{
 			if (lastMouse != app.ActiveMouse)
 			{
@@ -2840,53 +3352,6 @@ internal class MainForm : AppWindow
 				}
 				ShowNagaLighting(mp);
 			}
-			// Only when it is on screen: this runs on every page and profile change, and filling the table is slow.
-			if (IsMouse && pills.Selected == 3)
-			{
-				FillCalibration();
-			}
-			// The profile's own values, not HID reads: this runs on the UI thread on every profile change (also
-			// while a game is in front), and every device transfer belongs to the Service's device worker.
-			MouseProfile mpNow = app.Store.Mouse.FirstOrDefault((MouseProfile x) => x.Name == app.ActiveMouse);
-			string dpiNow = (mpNow != null) ? mpNow.Dpi.ToString() : "?";
-			string hz = (mpNow != null) ? mpNow.PollingRate.ToString() : "?";
-			if (top.Selected == 0)
-			{
-				homeFacts[0].Text = app.ActiveMouse;
-				homeFacts[1].Text = dpiNow;
-				homeFacts[2].Text = hz + " Hz";
-				homeFacts[3].Text = (mpNow?.Buttons.Count ?? 0).ToString();
-			}
-			if (top.Selected == 5)
-			{
-				ShowSettingsState();
-				if (shownLog == null && IsHandleCreated)
-				{
-					// The first time Windows has to wrap all of it: after the page is on screen.
-					BeginInvoke(() =>
-					{
-						Update();
-						LoadLog();
-					});
-				}
-				else
-				{
-					LoadLog();
-				}
-			}
-			if (top.Selected == 2)
-			{
-				FillGames();
-			}
-			if (top.Selected != 1)
-			{
-				return;
-			}
-			macroPage?.Reload();
-		}
-		finally
-		{
-			loading = false;
 		}
 	}
 
@@ -2999,6 +3464,27 @@ internal class MainForm : AppWindow
 	// What the log box holds.
 	private string shownLog;
 
+	// How long the log file was when the log box was last filled from it.
+	private long logLength = -1;
+
+	// The length of the log file. -2: lines are still on their way into it, or it cannot be told.
+	private static long LogLength()
+	{
+		try
+		{
+			if (Cfg.LogWaiting)
+			{
+				return -2;
+			}
+			FileInfo file = new FileInfo(Cfg.LogFile);
+			return file.Exists ? file.Length : -3;
+		}
+		catch
+		{
+			return -2;
+		}
+	}
+
 	private void LoadLog()
 	{
 		// Not while minimised, hidden or with a game in front: a game starting raises several changes at once,
@@ -3007,18 +3493,24 @@ internal class MainForm : AppWindow
 		{
 			return;
 		}
+		// Before reading, with the lines that are on their way given a moment to get there (reading waits for them
+		// too): a line that comes in meanwhile then counts as not shown.
+		Cfg.FlushLog(20);
+		long length = LogLength();
 		try
 		{
 			if (!File.Exists(Cfg.LogFile))
 			{
 				((Control)txtLog).Text = "(empty)";
 				shownLog = null;
+				logLength = length;
 				return;
 			}
 			// Only the last lines, not the whole file (it grows to 1 MB): this is the UI thread.
 			string text = Cfg.ReadLogTail(200).Replace("\n", Environment.NewLine);
 			// Usually nothing or a few lines are new. Now and then from scratch, so the box does not grow for ever.
 			string added = (shownLog?.Length < 300000) ? LogTail.Added(shownLog, text) : null;
+			logLength = length;
 			if (added == "")
 			{
 				return;

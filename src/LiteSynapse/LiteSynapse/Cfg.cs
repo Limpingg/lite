@@ -277,6 +277,9 @@ public static class Cfg
 		}
 	}
 
+	// Lines are on their way to the file that are not in it yet.
+	public static bool LogWaiting => Volatile.Read(ref logPending) > 0;
+
 	// Waits (up to timeoutMs) until every queued line is on disk. Used before the process exits.
 	public static bool FlushLog(int timeoutMs = 1000)
 	{
