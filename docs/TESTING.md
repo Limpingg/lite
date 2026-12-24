@@ -1,5 +1,58 @@
 # Testing LiteSynapse
 
+## 1.3.1: the page is there at the click
+
+Milliseconds in Wine on the build machine (`uibench 6`, the builds taking turns, twice each); Windows itself is not
+measured. "Page drawn" is the time from the click until all of the page is drawn, 1.2.33 / 1.3.0 / 1.3.1. "Picture" is
+the time until the finished picture of the page is on the window in 1.3.1, on later visits.
+
+| Page | Page drawn, first visit | Page drawn, later visits | Picture | 1.2.33 / picture |
+|---|---|---|---|---|
+| Home | 51 / 28 / 11 | 62 / 32 / 21 | 2.4 | 26x |
+| Macro | 222 / 93 / 34 | 85 / 30 / 30 | 2.4 | 36x |
+| Linked Games | 744 / 167 / 42 | 233 / 40 / 35 | 2.3 | 99x |
+| Naga, Customize | 210 / 70 / 25 | 113 / 38 / 30 | 2.6 | 43x |
+| Naga, Performance | 153 / 43 / 38 | 61 / 15 / 10 | 2.8 | 22x |
+| Naga, Lighting | 125 / 52 / 49 | 62 / 22 / 19 | 2.2 | 28x |
+| Naga, Calibration | 134 / 53 / 41 | 113 / 43 / 36 | 2.4 | 46x |
+| Settings | 249 / 87 / 44 | 226 / 51 / 40 | 2.3 | 96x |
+| Performance, first tab | 216 / 73 / 62 | 88 / 43 / 32 | 2.1 | 41x |
+| Performance, second tab | 165 / 55 / 48 | 53 / 15 / 12 | 2.7 | 20x |
+
+100 times 1.2.33 is reached or nearly reached by Linked Games and Settings only. The other pages never took 200 ms, and
+the picture takes about 2 ms whatever the page. On the first visit Macro, Linked Games, Calibration, Settings and the
+Performance tabs have no picture yet (20 to 66 ms); the others do.
+
+- The finished picture first (`RetainedWindow.cs`). The window is kept as one picture per page. At a click on a tab or a
+  pill it goes on the window in one copy; the real change is made right behind it and held against it. A page gets its
+  picture first only when everything on it is known to be what the change will show, otherwise it opens as in 1.3.0.
+- How often that is, in a walk that clicks like a person and changes settings, macros and profiles in between: 80 % of
+  the clicks in the first run (537 clicks), 70 % in the second (356). Settings gets it for about half of the clicks and
+  Calibration for a third: Wine prints their lists and scroll bars differently from what it shows.
+- 691 pictures shown first in those two walks were held against the window after the change: none was wrong. In the
+  speed runs one of 138 was: the "Razer Synapse" line on Home changed between the picture and the page, and was right
+  about 10 ms later.
+- A second click 5 to 30 ms after the click on a tab reached the control on the new page 120 times of 120, at 100, 125
+  and 150 %.
+- Random stress, 12 rounds of 40 actions at 100, 125 and 150 %, with "Fast pages" on, off and changed in between: no
+  wrong pixel. Photos of every page at 100 and 150 % are the same as in 1.3.0, pixel for pixel, but for the version and
+  the log on the Settings page.
+- Found in review and fixed: getting the pages ready while the window rests put the DPI slider back under an arrow key
+  that was still held.
+- The note under the macro steps no longer sits a line too high after the window was maximised.
+- Nothing of it runs while the window is left alone (0 wake-ups in 40 s, window open) or while a game is in front (no
+  pictures kept; the same wake-ups as 1.3.0).
+- Memory in Wine, private: 42 MB in the tray, 83 MB with the window open and every page ready, 61 MB after it closed
+  (1.3.0: 42, 70 and 62). At 150 % or with a very large window the pictures may take up to 96 MB while it is open.
+- One Windows drawing object (a font) stays for every time the window is opened, as in 1.3.0. In Wine it is made by
+  Wine's own text box code; not checked on Windows.
+- When the window closes, one log line tells how the page changes went: `window: 60 page changes, 45 with the picture
+  first: to the picture median 2.2 ms ...`.
+
+Check on the real PC: pages look right when changing them quickly, also right after changing something on a page; if one
+does not, turn "Fast pages" off in Settings and say which page it was. The `window: ... page changes` line in the log
+has the real times.
+
 ## 1.3.0: mouse only, smooth drawing, pages from kept pictures
 
 Milliseconds in Wine on the build machine, from the click until the page is fully drawn, 1.2.33 / 1.2.34 / 1.3.0
